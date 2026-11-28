@@ -20,14 +20,15 @@
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Check, ClipboardPaste, Minus, Plus } from 'lucide-react-native';
-import { useMemo, useState } from 'react';
+import { Check, ChevronDown, ClipboardPaste, Minus, Plus, X } from 'lucide-react-native';
+import { useCallback, useMemo, useState } from 'react';
 import type { ParsedVoice } from '@/lib/contract/v1';
 import { payeeOf, readPaymentAlert } from '@/lib/payments/alert';
 import { Platform, Pressable, TextInput, View } from 'react-native';
 import { inferCategory } from '@/lib/categoryInference';
-import { resolveSplits, type SplitRequest, type SplitType } from '@/lib/expenseSplits';
+import { resolveSplits, type SplitRequest } from '@/lib/expenseSplits';
 import { checkPayers, mainPayer } from '@/lib/payers';
+import { lockedFromShares, planSplit, restPhrase, settleRestOn } from '@/lib/splitModel';
 import { sharesByWeight } from '@/lib/splits';
 import { useAuth } from '~/auth/AuthProvider';
 import { ME, type Expense, type Group } from '~/data/ledger';
@@ -53,8 +54,11 @@ import { useToast } from '~/ui/Toast';
 import { VoiceButton } from '~/ui/VoiceEntry';
 
 type Share = { userId: string; amount: number };
-/** The ways to split: the server's three, and shares, which become exact amounts. */
-type SplitMode = SplitType | 'shares';
+/**
+ * The ways to split. `amounts` is the everyday one (src/lib/splitModel.ts): tick who's in, type an
+ * amount for anyone, the rest shared equally. Percent and shares sit behind "More ways to split".
+ */
+type SplitMode = 'amounts' | 'percentage' | 'shares';
 
 /** "1,234.5" → 123450 paise; anything that isn't a number is nothing. */
 const toPaise = (text: string | undefined) => {
@@ -88,14 +92,16 @@ const SEVERAL = '__several__';
 const typedAmount = (paise: number) => (paise / 100).toFixed(2).replace(/\.00$/, '').replace(/(\.\d)0$/, '$1');
 
 /** The split as the screen holds it, from an expense being changed. */
-function splitFrom(expense: Expense, group: Group): { mode: SplitMode; among: string[]; typed: Record<string, string> } {
-    if (expense.weights) return { mode: 'shares', among: group.memberIds, typed: Object.fromEntries(group.memberIds.map((id) => [id, String(expense.weights?.[id] ?? 0)])) };
-    if (expense.splitType === 'equal') return { mode: 'equal', among: expense.splits.map((share) => share.userId), typed: {} };
-    if (expense.splitType === 'custom') return { mode: 'custom', among: group.memberIds, typed: Object.fromEntries(expense.splits.map((share) => [share.userId, typedAmount(share.amount)])) };
+function splitFrom(expense: Expense, group: Group): { mode: SplitMode; among: string[]; typed: Record<string, string>; locked: Record<string, string> } {
+    if (expense.weights) return { mode: 'shares', among: group.memberIds, typed: Object.fromEntries(group.memberIds.map((id) => [id, String(expense.weights?.[id] ?? 0)])), locked: {} };
+    if (expense.splitType === 'equal' || expense.splitType === 'custom') {
+        const start = lockedFromShares(expense.splits, expense.splitType === 'equal');
+        return { mode: 'amounts', among: start.included, typed: {}, locked: Object.fromEntries(Object.entries(start.locked).map(([id, paise]) => [id, typedAmount(paise)])) };
+    }
     // Percentages back from paise, to two places, the last taking what rounding left so they add to 100.
     const percents = expense.splits.map((share) => ({ id: share.userId, value: Math.round((share.amount / expense.amount) * 10_000) / 100 }));
     const rest = Math.round((100 - percents.slice(0, -1).reduce((sum, entry) => sum + entry.value, 0)) * 100) / 100;
-    return { mode: 'percentage', among: group.memberIds, typed: Object.fromEntries(percents.map((entry, index) => [entry.id, String(index === percents.length - 1 ? rest : entry.value)])) };
+    return { mode: 'percentage', among: group.memberIds, typed: Object.fromEntries(percents.map((entry, index) => [entry.id, String(index === percents.length - 1 ? rest : entry.value)])), locked: {} };
 }
 
 export default function AddExpense() {
@@ -151,14 +157,18 @@ function ExpenseForm({ original, startGroup, scanned }: { original?: Expense; st
     // Several payers (Phase 6 step 2): each one's part, as typed.
     const [several, setSeveral] = useState(() => Boolean(original?.payers && original.payers.length > 1));
     const [paidTyped, setPaidTyped] = useState<Record<string, string>>(() => (original?.payers ? Object.fromEntries(original.payers.map((part) => [part.userId, typedAmount(part.amount)])) : {}));
-    const [splitType, setSplitType] = useState<SplitMode>(start?.mode ?? 'equal');
+    const [splitType, setSplitType] = useState<SplitMode>(start?.mode ?? 'amounts');
     const [among, setAmong] = useState<string[]>(start?.among ?? group.memberIds);
+    // Percent or shares: what's typed for each person.
     const [typed, setTyped] = useState<Record<string, string>>(start?.typed ?? {});
+    // Amounts: what's typed for anyone, in rupees; the rest is shared by everyone else who's in.
+    const [locked, setLocked] = useState<Record<string, string>>(start?.locked ?? {});
+    const [moreWays, setMoreWays] = useState(Boolean(start && start.mode !== 'amounts'));
 
     const paise = toPaise(amount);
     const guessed = inferCategory(title);
     const category = picked ?? guessed ?? 'general';
-    const firstName = (id: string) => (id === ME ? 'You' : personOf(id).first);
+    const firstName = useCallback((id: string) => (id === ME ? 'You' : personOf(id).first), [personOf]);
 
     const chooseGroup = (id: string) => {
         const next = ledger.groups.find((candidate) => candidate.id === id);
@@ -168,32 +178,55 @@ function ExpenseForm({ original, startGroup, scanned }: { original?: Expense; st
         setSeveral(false);
         setPaidTyped({});
         setAmong(next.memberIds);
-        setTyped(splitType === 'equal' ? {} : evenly(next.memberIds, paise, splitType));
+        setLocked({});
+        setTyped(splitType === 'amounts' ? {} : evenly(next.memberIds, paise, splitType));
     };
 
     const chooseSplit = (type: SplitMode) => {
         setSplitType(type);
-        setTyped(type === 'equal' ? {} : evenly(group.memberIds, paise, type));
+        setTyped(type === 'amounts' ? {} : evenly(group.memberIds, paise, type));
     };
+
+    /** In or out of the split; out also forgets what was typed for them. */
+    const toggleIn = (id: string) => {
+        tap();
+        setAmong((current) => (current.includes(id) ? current.filter((other) => other !== id) : [...current, id]));
+        setLocked((current) => {
+            if (!(id in current)) return current;
+            const next = { ...current };
+            delete next[id];
+            return next;
+        });
+    };
+
+    /** Typing an amount fixes it for that person; clearing it lets them share the rest again. */
+    const typeFor = (id: string, value: string) =>
+        setLocked((current) => {
+            const next = { ...current };
+            if (value === '') delete next[id];
+            else next[id] = value;
+            return next;
+        });
+
+    const lockedPaise = useMemo(() => Object.fromEntries(Object.entries(locked).map(([id, value]) => [id, toPaise(value)])), [locked]);
+    const plan = useMemo(() => planSplit(paise, group.memberIds, among, lockedPaise), [paise, group.memberIds, among, lockedPaise]);
 
     /** The split as it stands: whether it can be saved, what to say about it, and each share. */
     const split = useMemo((): { ok: boolean; note: string; shares: Share[] } => {
         if (paise <= 0) return { ok: false, note: 'Type the amount on the keypad', shares: [] };
         let request: SplitRequest;
-        if (splitType === 'equal') {
-            if (among.length === 0) return { ok: false, note: 'Pick at least one person to share it', shares: [] };
-            request = { amount: paise, splitType, splitAmong: group.memberIds.filter((id) => among.includes(id)) };
+        if (splitType === 'amounts') {
+            const problem = plan.problem;
+            if (problem?.kind === 'none_in') return { ok: false, note: 'Tick at least one person to share it', shares: [] };
+            if (problem?.kind === 'over') return { ok: false, note: `${rupees(problem.by)} more than the expense: lower someone’s amount`, shares: plan.shares };
+            if (problem?.kind === 'unplaced') return { ok: false, note: `${rupees(problem.left)} isn’t anyone’s yet`, shares: plan.shares };
+            if (!plan.request) return { ok: false, note: 'Type the amount on the keypad', shares: [] };
+            request = plan.request;
         } else if (splitType === 'shares') {
             const weights = group.memberIds.map((id) => ({ userId: id, weight: Number(typed[id] || 0) }));
             const count = weights.reduce((sum, entry) => sum + entry.weight, 0);
             if (count <= 0) return { ok: false, note: 'Give someone at least one share', shares: [] };
             request = { amount: paise, splitType: 'custom', splits: sharesByWeight(paise, weights).filter((share) => share.amount > 0) };
-        } else if (splitType === 'custom') {
-            const shares = group.memberIds.map((id) => ({ userId: id, amount: toPaise(typed[id]) }));
-            const total = shares.reduce((sum, share) => sum + share.amount, 0);
-            if (total < paise) return { ok: false, note: `${rupees(paise - total)} still to share out`, shares };
-            if (total > paise) return { ok: false, note: `${rupees(total - paise)} more than the expense`, shares };
-            request = { amount: paise, splitType, splits: shares.filter((share) => share.amount > 0) };
         } else {
             const percents = group.memberIds.map((id) => ({ userId: id, weight: Number(typed[id] || 0) }));
             const total = Math.round(percents.reduce((sum, entry) => sum + entry.weight, 0) * 100) / 100;
@@ -201,14 +234,27 @@ function ExpenseForm({ original, startGroup, scanned }: { original?: Expense; st
             request = { amount: paise, splitType, splits: sharesByWeight(paise, percents).filter((share) => share.amount > 0) };
         }
         const resolved = resolveSplits(request, group.memberIds);
-        return resolved.ok ? { ok: true, note: 'Adds up exactly', shares: resolved.splits } : { ok: false, note: resolved.error, shares: [] };
-    }, [paise, splitType, among, typed, group.memberIds]);
+        if (!resolved.ok) return { ok: false, note: resolved.error, shares: [] };
+        // What it means, in a few words: an equal split, or who takes what's left.
+        const people = (count: number) => (count === 1 ? '1 person' : `${count} people`);
+        const note =
+            splitType !== 'amounts'
+                ? 'Adds up exactly'
+                : Object.keys(lockedPaise).some((id) => among.includes(id))
+                  ? plan.sharingRest.length > 0
+                      ? `Adds up · ${restPhrase(plan.sharingRest.map(firstName))}`
+                      : 'Adds up exactly'
+                  : `${rupees(resolved.splits[0]?.amount ?? 0)} each · ${people(resolved.splits.length)}`;
+        return { ok: true, note, shares: resolved.splits };
+    }, [paise, splitType, typed, group.memberIds, plan, lockedPaise, among, firstName]);
 
     const paidParts = several ? group.memberIds.map((id) => ({ userId: id, amount: toPaise(paidTyped[id]) })).filter((part) => part.amount > 0) : [];
     const paidTotal = paidParts.reduce((sum, part) => sum + part.amount, 0);
     const payersProblem = several ? (paise > 0 ? checkPayers(paise, paidParts, group.memberIds) : 'Type the amount first') : null;
 
     const shareOf = (id: string) => split.shares.find((share) => share.userId === id)?.amount ?? 0;
+    // Money that's nobody's yet goes, in one tap, to the last person given an amount: they're who you were thinking of.
+    const fixFor = plan.problem?.kind === 'unplaced' ? ([...Object.keys(locked)].reverse().find((id) => among.includes(id)) ?? among[0]) : undefined;
 
     const save = () => {
         if (!split.ok || payersProblem) return;
@@ -220,9 +266,9 @@ function ExpenseForm({ original, startGroup, scanned }: { original?: Expense; st
                 amount: paise,
                 payerId: several && paidParts.length > 0 ? mainPayer(paidParts) : payerId,
                 payers: several ? paidParts : undefined,
-                splitType: splitType === 'shares' ? 'custom' : splitType,
-                among: splitType === 'equal' ? group.memberIds.filter((id) => among.includes(id)) : undefined,
-                shares: splitType === 'equal' ? undefined : split.shares,
+                splitType: splitType === 'shares' ? 'custom' : splitType === 'amounts' ? (plan.request?.splitType ?? 'equal') : splitType,
+                among: splitType === 'amounts' && plan.request?.splitType === 'equal' ? plan.request.splitAmong?.slice() : undefined,
+                shares: splitType === 'amounts' && plan.request?.splitType === 'equal' ? undefined : split.shares,
                 weights: splitType === 'shares' ? Object.fromEntries(group.memberIds.filter((id) => Number(typed[id] || 0) > 0).map((id) => [id, Number(typed[id])])) : undefined,
             };
             if (original) {
@@ -256,13 +302,12 @@ function ExpenseForm({ original, startGroup, scanned }: { original?: Expense; st
             setSeveral(false);
         }
         const people = parsed.members.map((member) => ({ id: idOf(member.name), amount: member.amount })).filter((member): member is { id: string; amount: number | null | undefined } => Boolean(member.id));
-        if (parsed.splitType === 'custom' && people.length > 0) {
-            setSplitType('custom');
-            setTyped(Object.fromEntries(people.map((member) => [member.id, member.amount ? String(member.amount) : ''])));
-        } else if (people.length > 0) {
-            setSplitType('equal');
+        if (people.length > 0) {
+            setSplitType('amounts');
+            setMoreWays(false);
             setAmong(people.map((member) => member.id));
             setTyped({});
+            setLocked(parsed.splitType === 'custom' ? Object.fromEntries(people.filter((member) => member.amount).map((member) => [member.id, String(member.amount)])) : {});
         }
         toast(`Heard “${parsed.rawTranscript}”`);
         for (const warning of parsed.warnings ?? []) toast(warning, 'info');
@@ -404,19 +449,20 @@ function ExpenseForm({ original, startGroup, scanned }: { original?: Expense; st
 
             <View style={{ gap: 10 }}>
                 <Text variant="eyebrow" tone="secondary" onLiquid>
-                    Split
+                    {splitType === 'amounts' ? 'Who’s in' : 'Split'}
                 </Text>
-                <Segmented<SplitMode>
-                    compact
-                    options={[
-                        { id: 'equal', label: 'Equally' },
-                        { id: 'custom', label: 'Exact ₹' },
-                        { id: 'percentage', label: 'Percent' },
-                        { id: 'shares', label: 'Shares' },
-                    ]}
-                    value={splitType}
-                    onChange={chooseSplit}
-                />
+                {moreWays ? (
+                    <Segmented<SplitMode>
+                        compact
+                        options={[
+                            { id: 'amounts', label: 'Amounts' },
+                            { id: 'percentage', label: 'Percent' },
+                            { id: 'shares', label: 'Shares' },
+                        ]}
+                        value={splitType}
+                        onChange={chooseSplit}
+                    />
+                ) : null}
                 <GlassSurface style={{ paddingHorizontal: 16, paddingVertical: 4 }}>
                     {group.memberIds.map((id, index) => {
                         const included = among.includes(id);
@@ -429,27 +475,58 @@ function ExpenseForm({ original, startGroup, scanned }: { original?: Expense; st
                                 </Text>
                             </>
                         );
-                        if (splitType === 'equal') {
+                        if (splitType === 'amounts') {
+                            const fixed = locked[id] !== undefined;
                             return (
-                                <Pressable
-                                    key={id}
-                                    accessibilityRole="checkbox"
-                                    accessibilityState={{ checked: included }}
-                                    accessibilityLabel={`${firstName(id)} shares it`}
-                                    onPress={() => {
-                                        tap();
-                                        setAmong((current) => (current.includes(id) ? current.filter((other) => other !== id) : [...current, id]));
-                                    }}
-                                    style={row}
-                                >
-                                    {name}
-                                    <Text variant="label" tabular tone={included ? 'primary' : 'muted'}>
-                                        {included ? rupees(shareOf(id)) : 'Not in it'}
-                                    </Text>
-                                    <View style={{ width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: included ? tokens.accent : 'transparent', borderWidth: included ? 0 : 1.5, borderColor: tokens.borderStrong }}>
-                                        {included ? <Check size={16} color={tokens.onAccent} strokeWidth={3} /> : null}
-                                    </View>
-                                </Pressable>
+                                <View key={id} style={row}>
+                                    <Pressable
+                                        accessibilityRole="checkbox"
+                                        accessibilityState={{ checked: included }}
+                                        accessibilityLabel={`In the split: ${firstName(id)}`}
+                                        onPress={() => toggleIn(id)}
+                                        style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}
+                                    >
+                                        <View>
+                                            <View style={{ opacity: included ? 1 : 0.4 }}>
+                                                <Avatar name={personOf(id).name} image={personOf(id).image} size={34} />
+                                            </View>
+                                            {included ? (
+                                                <View style={{ position: 'absolute', right: -4, bottom: -4, width: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: tokens.accent }}>
+                                                    <Check size={11} color={tokens.onAccent} strokeWidth={3.4} />
+                                                </View>
+                                            ) : null}
+                                        </View>
+                                        <Text variant="label" align="left" tone={included ? 'primary' : 'muted'} style={{ flex: 1 }} numberOfLines={1}>
+                                            {firstName(id)}
+                                        </Text>
+                                    </Pressable>
+                                    {included ? (
+                                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, width: 128, height: 40, paddingHorizontal: 12, borderRadius: 14, backgroundColor: tokens.chip, borderWidth: fixed ? 1.5 : 0, borderColor: tokens.accentText }}>
+                                            <Text variant="label" tone="secondary">
+                                                ₹
+                                            </Text>
+                                            <TextInput
+                                                value={locked[id] ?? ''}
+                                                onChangeText={(value) => typeFor(id, decimal(value))}
+                                                keyboardType="decimal-pad"
+                                                placeholder={paise > 0 ? typedAmount(shareOf(id)) : '0'}
+                                                placeholderTextColor={tokens.fg3}
+                                                accessibilityLabel={`${id === ME ? 'Your' : `${firstName(id)}’s`} amount in rupees; leave empty to share the rest`}
+                                                maxLength={10}
+                                                style={{ flex: 1, minWidth: 0, color: tokens.fg, fontFamily: FONT.semibold, fontSize: 15, textAlign: 'right', fontVariant: ['tabular-nums'], padding: 0 }}
+                                            />
+                                            {fixed ? (
+                                                <Pressable accessibilityRole="button" accessibilityLabel={`Let ${firstName(id)} share the rest again`} onPress={() => typeFor(id, '')} hitSlop={10}>
+                                                    <X size={14} color={tokens.fg2} strokeWidth={2.6} />
+                                                </Pressable>
+                                            ) : null}
+                                        </View>
+                                    ) : (
+                                        <Text variant="caption" tone="muted">
+                                            Not in it
+                                        </Text>
+                                    )}
+                                </View>
                             );
                         }
                         if (splitType === 'shares') {
@@ -479,36 +556,26 @@ function ExpenseForm({ original, startGroup, scanned }: { original?: Expense; st
                                 </View>
                             );
                         }
-                        const percent = splitType === 'percentage';
                         return (
                             <View key={id} style={row}>
                                 {name}
-                                {percent ? (
-                                    <Text variant="caption" tone="secondary" tabular>
-                                        {rupees(shareOf(id))}
-                                    </Text>
-                                ) : null}
-                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, minWidth: 104, height: 40, paddingHorizontal: 12, borderRadius: 14, backgroundColor: tokens.chip }}>
-                                    {percent ? null : (
-                                        <Text variant="label" tone="secondary">
-                                            ₹
-                                        </Text>
-                                    )}
+                                <Text variant="caption" tone="secondary" tabular>
+                                    {rupees(shareOf(id))}
+                                </Text>
+                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, width: 96, height: 40, paddingHorizontal: 12, borderRadius: 14, backgroundColor: tokens.chip }}>
                                     <TextInput
                                         value={typed[id] ?? ''}
                                         onChangeText={(text) => setTyped((current) => ({ ...current, [id]: decimal(text) }))}
                                         keyboardType="decimal-pad"
                                         placeholder="0"
                                         placeholderTextColor={tokens.muted}
-                                        accessibilityLabel={percent ? `${firstName(id)}'s percentage` : `${firstName(id)}'s amount in rupees`}
-                                        maxLength={percent ? 6 : 10}
-                                        style={{ flex: 1, color: tokens.fg, fontFamily: FONT.semibold, fontSize: 15, textAlign: 'right', fontVariant: ['tabular-nums'], padding: 0 }}
+                                        accessibilityLabel={`${id === ME ? 'Your' : `${firstName(id)}’s`} percentage`}
+                                        maxLength={6}
+                                        style={{ flex: 1, minWidth: 0, color: tokens.fg, fontFamily: FONT.semibold, fontSize: 15, textAlign: 'right', fontVariant: ['tabular-nums'], padding: 0 }}
                                     />
-                                    {percent ? (
-                                        <Text variant="label" tone="secondary">
-                                            %
-                                        </Text>
-                                    ) : null}
+                                    <Text variant="label" tone="secondary">
+                                        %
+                                    </Text>
                                 </View>
                             </View>
                         );
@@ -517,6 +584,39 @@ function ExpenseForm({ original, startGroup, scanned }: { original?: Expense; st
                 <Text variant="caption" tone={split.ok ? 'in' : 'secondary'} onLiquid accessibilityLiveRegion="polite">
                     {split.note}
                 </Text>
+                {splitType === 'amounts' && fixFor && plan.problem?.kind === 'unplaced' ? (
+                    <GlassButton
+                        kind="thin"
+                        style={{ alignSelf: 'center' }}
+                        contentStyle={{ height: 40, paddingHorizontal: 18 }}
+                        accessibilityLabel={`Give the ${rupees(plan.problem.left)} left to ${firstName(fixFor)}`}
+                        onPress={() => {
+                            const next = settleRestOn(lockedPaise, plan, fixFor);
+                            setLocked((current) => ({ ...current, [fixFor]: typedAmount(next[fixFor]) }));
+                        }}
+                    >
+                        <Text variant="caption" weight="bold">
+                            Give {rupees(plan.problem.left)} to {firstName(fixFor)}
+                        </Text>
+                    </GlassButton>
+                ) : null}
+                {moreWays ? null : (
+                    <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel="More ways to split: by percent or by shares"
+                        onPress={() => {
+                            tap();
+                            setMoreWays(true);
+                        }}
+                        hitSlop={8}
+                        style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, alignSelf: 'center', paddingVertical: 6 }}
+                    >
+                        <Text variant="caption" weight="bold" tone="secondary" onLiquid>
+                            More ways to split
+                        </Text>
+                        <ChevronDown size={14} color={tokens.fg2} strokeWidth={2.6} />
+                    </Pressable>
+                )}
             </View>
 
             <GlassButton kind="accent" contentStyle={{ height: 58 }} disabled={!split.ok || Boolean(payersProblem)} onPress={save} accessibilityLabel={original ? 'Save changes' : 'Save expense'}>

@@ -20,7 +20,7 @@
 import { Canvas, Picture, Skia, type SkPicture } from '@shopify/react-native-skia';
 import { useFocusEffect, useIsFocused } from 'expo-router';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Keyboard, PixelRatio, useWindowDimensions, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
+import { Keyboard, PixelRatio, Platform, useWindowDimensions, View, type LayoutChangeEvent, type StyleProp, type ViewStyle } from 'react-native';
 import { useAnimatedReaction, useFrameCallback, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { blendPose, coinPose, restingPose, type CoinKind } from '@shared/glass/coins';
@@ -500,8 +500,10 @@ function Strips({ root, relayout, entries, kit, offset }: StripsProps) {
     if (box.width > 0 && !released) for (let index = range.first; index <= lastIndex; index++) indices.push(index);
 
     return (
-        // The content's own box: the strips sit in it, behind the words, and scroll with them.
-        <View ref={ref} onLayout={laidOut} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0 }}>
+        // The content's own box: the strips sit in it, behind the words, and scroll with them. A
+        // browser counts what sticks out of it (a strip past the end, the shadow margin at the sides)
+        // as more page to scroll, so there it is clipped to the content; a phone's scroll view ignores it.
+        <View ref={ref} onLayout={laidOut} pointerEvents="none" style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, overflow: Platform.OS === 'web' ? 'hidden' : 'visible' }}>
             {indices.map((index) => (
                 <StripCanvas key={index} index={index} top={index * stripHeight} width={width} height={stripHeight} register={register} />
             ))}
