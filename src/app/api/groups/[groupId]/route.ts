@@ -45,6 +45,7 @@ export async function GET(
                             include: {
                                 payer: { select: { id: true, name: true } },
                                 splits: { include: { user: { select: { id: true, name: true } } } },
+                                payers: { select: { userId: true, amount: true, user: { select: { name: true } } }, orderBy: { amount: 'desc' } },
                             },
                             orderBy: { createdAt: 'desc' },
                         },

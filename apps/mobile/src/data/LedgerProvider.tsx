@@ -413,8 +413,8 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
             const before = ledger.expenses.find((expense) => expense.id === id);
             const target = ledger.groups.find((group) => group.id === before?.groupId);
             if (!before || !target) throw new Error('That expense is gone');
-            // Who paid and the group stay as they are; the rest is split again by the same rules.
-            const after: Expense = { ...makeExpense({ ...input, id, groupId: before.groupId, payerId: before.payerId, createdAt: before.createdAt }, target, real ? serverId : undefined), receipt: before.receipt, updatedAt: before.updatedAt };
+            // The group stays as it is; who paid can change (one payer or several), and the rest is split again by the same rules.
+            const after: Expense = { ...makeExpense({ ...input, id, groupId: before.groupId, payerId: input.payerId ?? before.payerId, payers: input.payers, createdAt: before.createdAt }, target, real ? serverId : undefined), receipt: before.receipt, updatedAt: before.updatedAt };
             if (!real) {
                 setDemo((current) => ({ ...current, expenses: current.expenses.map((expense) => (expense.id === id ? after : expense)) }));
                 return after;
@@ -426,7 +426,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
             if (kept.current?.changes.some((change) => change.kind === 'expense' && change.id === id)) {
                 update(userId, (current) => ({
                     ...current,
-                    changes: current.changes.map((change) => (change.kind === 'expense' && change.id === id ? { ...change, local: after, body: { ...change.body, ...sharesBody(after, among, serverId) } } : change)),
+                    changes: current.changes.map((change) => (change.kind === 'expense' && change.id === id ? { ...change, local: after, body: { ...change.body, payerId: serverId(after.payerId), payers: undefined, ...sharesBody(after, among, serverId) } } : change)),
                 }));
                 void flush();
                 return after;

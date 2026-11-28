@@ -49,6 +49,7 @@ export function accountLedger(groups: SyncGroup[], meId: string): Ledger {
                 category: expense.category,
                 amount: expense.amount,
                 payerId: local(expense.payerId),
+                ...(expense.payers && expense.payers.length > 1 ? { payers: expense.payers.map((part) => ({ userId: local(part.userId), amount: part.amount })) } : {}),
                 splitType: splitType(expense.splitType),
                 splits: expense.splits.map((split) => ({ userId: local(split.userId), amount: split.amount })),
                 receipt: expense.receiptUrl,

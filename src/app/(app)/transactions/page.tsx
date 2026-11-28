@@ -33,6 +33,7 @@ import { getNetworkErrorCopy, NetworkTaggedError } from '@/lib/networkErrors';
 import { cn, formatCurrency, formatDate } from '@/lib/utils';
 import { equalSharesById } from '@/lib/splits';
 import styles from './transactions.module.css';
+import { whoPaid } from '@/lib/payers';
 
 interface GroupMemberRef {
     userId: string;
@@ -48,6 +49,8 @@ interface TransactionData {
     createdAt: string;
     updatedAt?: string;
     payer: { id: string; name: string | null };
+    /** Several payers' parts with their names (Phase 6 step 2); absent or one: payer paid it all. */
+    payers?: { userId: string; amount: number; user?: { name: string | null } | null }[];
     splits: { userId: string; amount: number; user: { id: string; name: string | null } }[];
     splitType?: string;
     trip?: { group: { id?: string; name?: string; emoji?: string; ownerId?: string; members: GroupMemberRef[] } };
@@ -55,7 +58,6 @@ interface TransactionData {
 
 type SortKey = 'time' | 'amount';
 
-const firstName = (name?: string | null) => (name || 'Someone').split(' ')[0];
 
 function dayKey(iso: string) {
     return new Date(iso).toDateString();
@@ -369,7 +371,7 @@ function TransactionRow({
     showDate?: boolean;
 }) {
     const position = positionFor(txn, userId);
-    const payer = txn.payer.id === userId ? 'You' : firstName(txn.payer.name);
+    const payer = whoPaid(txn, userId);
     const when = showDate ? formatDate(txn.createdAt) : timeLabel(txn.createdAt);
     const groupLabel = txn.trip?.group.name ? ` · ${txn.trip.group.emoji ?? ''} ${txn.trip.group.name}` : '';
 
@@ -531,7 +533,7 @@ function ExpenseSheetBody({
                     </>
                 )}
                 <span className={styles.sheetMeta}>
-                    Paid by {txn.payer.id === currentUserId ? 'you' : txn.payer.name || 'someone'} · {formatDate(txn.createdAt)}, {timeLabel(txn.createdAt)}
+                    Paid by {txn.payers && txn.payers.length > 1 ? txn.payers.map((part) => `${part.userId === currentUserId ? 'you' : part.user?.name || 'someone'} ${formatCurrency(part.amount)}`).join(' · ') : txn.payer.id === currentUserId ? 'you' : txn.payer.name || 'someone'} · {formatDate(txn.createdAt)}, {timeLabel(txn.createdAt)}
                 </span>
                 <div className={styles.sheetTags}>
                     <Tag tone="accent">{category.label}</Tag>

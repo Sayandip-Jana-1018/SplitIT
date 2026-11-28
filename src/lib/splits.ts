@@ -31,3 +31,24 @@ export function equalSharesById(amount: number, userIds: readonly string[]): Map
     const shares = equalShares(amount, ordered.length);
     return new Map(ordered.map((userId, i) => [userId, shares[i]]));
 }
+
+/**
+ * Weights (percentages or shares: "Ravi 2, the rest 1") into whole paise that add up to the
+ * amount exactly; the paise left over go one each to the largest remainders. The phone and the
+ * website both split by percent and by shares with this, so they always agree.
+ */
+export function sharesByWeight(amount: number, weights: readonly { userId: string; weight: number }[]): { userId: string; amount: number }[] {
+    const total = weights.reduce((sum, entry) => sum + entry.weight, 0);
+    if (total <= 0) return weights.map(({ userId }) => ({ userId, amount: 0 }));
+    const parts = weights.map(({ userId, weight }) => {
+        const exact = (amount * weight) / total;
+        return { userId, amount: Math.floor(exact), remainder: exact - Math.floor(exact) };
+    });
+    let left = amount - parts.reduce((sum, part) => sum + part.amount, 0);
+    for (const part of [...parts].sort((a, b) => b.remainder - a.remainder)) {
+        if (left <= 0) break;
+        part.amount += 1;
+        left -= 1;
+    }
+    return parts.map(({ userId, amount: share }) => ({ userId, amount: share }));
+}

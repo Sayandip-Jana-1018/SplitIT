@@ -36,6 +36,7 @@ import { getNetworkErrorCopy, NetworkTaggedError } from '@/lib/networkErrors';
 import { openAssistant } from '@/lib/uiEvents';
 import { cn, formatCurrency, getGreeting, timeAgo } from '@/lib/utils';
 import styles from './dashboard.module.css';
+import { whoPaid } from '@/lib/payers';
 
 interface GroupSummary {
     id: string;
@@ -268,14 +269,13 @@ export default function DashboardPage() {
                                     <ListGroup>
                                         {transactions.map((transaction) => {
                                             const share = transaction.splits?.find((split) => split.userId === balances.userId)?.amount;
-                                            const payerIsMe = transaction.payer?.id === balances.userId;
                                             return (
                                                 <ListRow
                                                     key={transaction.id}
                                                     href={`/transactions?focus=${transaction.id}`}
                                                     leading={<CategoryTile category={transaction.category} />}
                                                     title={transaction.title}
-                                                    subtitle={`${payerIsMe ? 'You' : firstName(transaction.payer?.name)} paid · ${timeAgo(transaction.createdAt)}`}
+                                                    subtitle={`${whoPaid(transaction, balances.userId)} paid · ${timeAgo(transaction.createdAt)}`}
                                                     trailing={<Amount value={transaction.amount} />}
                                                     trailingSub={typeof share === 'number' ? `Your share ${formatCurrency(share)}` : 'Not in split'}
                                                 />

@@ -83,8 +83,13 @@ export function sharesBody(expense: Expense, among: string[], serverId: ServerId
         ...(expense.splitType === 'equal'
             ? { splitAmong: among.map(serverId) }
             : { splits: expense.splits.map((split) => ({ userId: serverId(split.userId), amount: split.amount })) }),
+        ...(expense.payers && expense.payers.length > 1 ? { payers: expense.payers.map((part) => ({ userId: serverId(part.userId), amount: part.amount })) } : {}),
     };
 }
+
+/** Who paid, as the server takes it: one part (they paid it all) or several. */
+const payersOf = (expense: Expense, serverId: ServerId) =>
+    expense.payers && expense.payers.length > 1 ? expense.payers.map((part) => ({ userId: serverId(part.userId), amount: part.amount })) : [{ userId: serverId(expense.payerId), amount: expense.amount }];
 
 const sameShares = (a: Expense['splits'], b: Expense['splits']) => {
     const key = (shares: Expense['splits']) => shares.map((share) => `${share.userId}:${share.amount}`).sort((a, b) => a.localeCompare(b)).join(',');
@@ -106,6 +111,9 @@ export function editBody(before: Expense, after: Expense, among: string[], serve
         if ('splitAmong' in shares) body.splitAmong = shares.splitAmong;
         else body.splits = shares.splits;
     }
+    // Who paid changed, or the amount did under several payers (whose parts must add up again).
+    const paidKey = (expense: Expense) => payersOf(expense, serverId).map((part) => `${part.userId}:${part.amount}`).sort((a, b) => a.localeCompare(b)).join(',');
+    if (paidKey(after) !== paidKey(before) && (after.payerId !== before.payerId || (after.payers?.length ?? 0) > 1 || (before.payers?.length ?? 0) > 1)) body.payers = payersOf(after, serverId);
     if (Object.keys(body).length === 0) return null;
     if (before.updatedAt) body.expectedUpdatedAt = before.updatedAt;
     return body;
@@ -148,12 +156,12 @@ export async function send(api: Api, change: Change): Promise<Sent> {
         switch (change.kind) {
             case 'expense': {
                 const { expense } = await api.saveExpense(change.body);
-                const item = { id: expense.id, title: expense.title, category: expense.category, amount: expense.amount, payerId: expense.payerId, splitType: expense.splitType, splits: expense.splits, receiptUrl: null, createdAt: expense.createdAt };
+                const item = { id: expense.id, title: expense.title, category: expense.category, amount: expense.amount, payerId: expense.payerId, payers: expense.payers, splitType: expense.splitType, splits: expense.splits, receiptUrl: null, createdAt: expense.createdAt };
                 return { outcome: 'saved', patch: inGroup(change.body.groupId, (group) => ({ ...group, expenses: [...group.expenses.filter((e) => e.id !== item.id), item] })) };
             }
             case 'edit_expense': {
                 const { expense } = await api.editExpense(change.expenseId, change.body);
-                const item = { title: expense.title, category: expense.category, amount: expense.amount, payerId: expense.payerId, splitType: expense.splitType, splits: expense.splits, updatedAt: expense.updatedAt };
+                const item = { title: expense.title, category: expense.category, amount: expense.amount, payerId: expense.payerId, payers: expense.payers, splitType: expense.splitType, splits: expense.splits, updatedAt: expense.updatedAt };
                 return { outcome: 'saved', patch: inGroup(change.groupId, (group) => ({ ...group, expenses: group.expenses.map((e) => (e.id === expense.id ? { ...e, ...item } : e)) })) };
             }
             case 'delete_expense': {

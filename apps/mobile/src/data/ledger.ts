@@ -7,6 +7,7 @@
  */
 import { resolveSplits, type SplitType } from '@/lib/expenseSplits';
 import { computeGroupBalances, simplifyGroupBalances, type FinanceMember, type SimplifiedTransfer } from '@/lib/groupFinance';
+import { paidBy, paidByPerson, payersPhrase } from '@/lib/payers';
 import { isCompletedSettlementStatus } from '@/lib/settlementStatus';
 
 export const ME = 'me';
@@ -51,6 +52,8 @@ export interface Expense {
     category: string;
     amount: number;
     payerId: string;
+    /** Several payers' parts, adding up to the amount (src/lib/payers.ts); absent when payerId paid it all. */
+    payers?: { userId: string; amount: number }[];
     splitType: SplitType;
     splits: { userId: string; amount: number }[];
     /** Split by shares (2 for Ravi, 1 each for the rest): stored as exact amounts, with the shares kept to show. */
@@ -240,9 +243,9 @@ export function activity(ledger: Ledger, groupId?: string): ActivityItem[] {
     for (const expense of ledger.expenses) {
         if (groupId && expense.groupId !== groupId) continue;
         const share = expense.splits.find((split) => split.userId === ME)?.amount ?? 0;
-        const paid = expense.payerId === ME ? expense.amount : 0;
-        const payer = expense.payerId === ME ? 'You' : first(expense.payerId);
-        const who = [...new Set([expense.payerId, ...expense.splits.map((split) => split.userId)])].map((id) => (id === ME ? 'You' : first(id)));
+        const paid = paidByPerson(expense, ME);
+        const payer = payersPhrase(paidBy(expense), (id) => (id === ME ? 'You' : first(id)));
+        const who = [...new Set([...paidBy(expense).map((part) => part.userId), ...expense.splits.map((split) => split.userId)])].map((id) => (id === ME ? 'You' : first(id)));
         items.push({ id: expense.id, kind: 'expense', title: expense.title, groupId: expense.groupId, note: expense.pending ? 'Sending…' : `${payer} paid`, category: expense.category, yours: paid - share, amount: expense.amount, who, at: expense.createdAt });
     }
     for (const settlement of ledger.settlements) {

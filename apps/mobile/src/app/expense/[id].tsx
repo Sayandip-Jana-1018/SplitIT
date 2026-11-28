@@ -24,6 +24,7 @@ import { Skeleton } from '~/ui/Skeleton';
 import { Text } from '~/ui/Text';
 import { when } from '~/ui/time';
 import { useToast } from '~/ui/Toast';
+import { paidBy, paidByPerson, payersPhrase } from '@/lib/payers';
 
 function howSplit(expense: Expense, members: number): string {
     if (expense.weights) return 'by shares';
@@ -56,12 +57,14 @@ export default function ExpenseScreen() {
     }
 
     const group = ledger.groups.find((candidate) => candidate.id === expense.groupId);
-    const payer = expense.payerId === ME ? 'You' : personOf(expense.payerId).first;
+    // Who paid: one person, or several (Phase 6 step 2), each with their part.
+    const parts = paidBy(expense);
+    const payer = payersPhrase(parts, (id) => (id === ME ? 'You' : personOf(id).first));
     const share = expense.splits.find((split) => split.userId === ME)?.amount ?? 0;
-    const paid = expense.payerId === ME ? expense.amount : 0;
+    const paid = paidByPerson(expense, ME);
     const effect = paid - share;
     // As the server allows: whoever paid, or the group's owner (anyone, among the demo's made-up groups).
-    const canChange = expense.payerId === ME || !group?.ownerId || group.ownerId === ME;
+    const canChange = parts.some((part) => part.userId === ME) || !group?.ownerId || group.ownerId === ME;
     /** The group's own order, which starts with you. */
     const order = (userId: string) => group?.memberIds.indexOf(userId) ?? 0;
 
@@ -152,9 +155,9 @@ export default function ExpenseScreen() {
                                     <Text variant="label" align="left">
                                         {split.userId === ME ? 'You' : person.first}
                                     </Text>
-                                    {split.userId === expense.payerId || weight ? (
+                                    {parts.some((part) => part.userId === split.userId) || weight ? (
                                         <Text variant="caption" tone="secondary" align="left">
-                                            {[split.userId === expense.payerId ? `paid ${rupees(expense.amount)}` : null, weight ? `${weight} ${weight === 1 ? 'share' : 'shares'}` : null].filter(Boolean).join(' · ')}
+                                            {[parts.some((part) => part.userId === split.userId) ? `paid ${rupees(paidByPerson(expense, split.userId))}` : null, weight ? `${weight} ${weight === 1 ? 'share' : 'shares'}` : null].filter(Boolean).join(' · ')}
                                         </Text>
                                     ) : null}
                                 </View>

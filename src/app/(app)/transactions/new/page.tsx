@@ -34,7 +34,8 @@ import { inferCategory } from '@/lib/categoryInference';
 import { newIdempotencyKey } from '@/lib/idempotency';
 import { refreshMoneyData } from '@/lib/swr';
 import { CATEGORIES, PAYMENT_METHODS, formatCurrency, toPaise, cn } from '@/lib/utils';
-import { equalSharesById } from '@/lib/splits';
+import { checkPayers, mainPayer } from '@/lib/payers';
+import { equalSharesById, sharesByWeight } from '@/lib/splits';
 
 import styles from './quickadd.module.css';
 import VoiceInput from '@/components/features/VoiceInput';
@@ -61,7 +62,15 @@ interface MemberItem {
     image?: string | null;
 }
 
-type SplitMode = 'equal' | 'custom';
+type SplitMode = 'equal' | 'custom' | 'percentage' | 'shares';
+
+/** An even start for percentages (adding up to 100) or shares (one each), as the phone does. */
+function evenWeights(ids: readonly string[], mode: 'percentage' | 'shares'): Record<string, string> {
+    if (mode === 'shares') return Object.fromEntries(ids.map((id) => [id, '1']));
+    const base = Math.floor(10_000 / Math.max(ids.length, 1)) / 100;
+    const last = Math.round((100 - base * (ids.length - 1)) * 100) / 100;
+    return Object.fromEntries(ids.map((id, index) => [id, String(index === ids.length - 1 ? last : base)]));
+}
 
 const EXPENSE_DRAFT_KEY = 'splitx:add-expense-draft:v1';
 const RECENT_GROUPS_KEY = 'splitx:recent-groups:v1';
@@ -118,6 +127,11 @@ function QuickAddContent() {
     }, [isCustomCategory]);
     const [splitType, setSplitType] = useState<SplitMode>('equal');
     const [customSplits, setCustomSplits] = useState<{ userId: string; amount: number }[]>([]);
+    // Percent or shares: what's typed for each person.
+    const [weights, setWeights] = useState<Record<string, string>>({});
+    // Several payers (Phase 6 step 2): each one's part, in paise.
+    const [severalPaid, setSeveralPaid] = useState(false);
+    const [paidParts, setPaidParts] = useState<Record<string, number>>({});
     const [expression, setExpression] = useState('');
 
     const voiceAppliedRef = useRef(false);
@@ -415,6 +429,14 @@ function QuickAddContent() {
         };
     }, [customSplits, selectedMemberIds, splitType, totalPaise]);
 
+    /** Percent or shares: each person's weight into exact paise (src/lib/splits.ts, as the phone). */
+    const weightPlan = useMemo(() => {
+        if ((splitType !== 'percentage' && splitType !== 'shares') || selectedMemberIds.length === 0) return null;
+        const entries = selectedMemberIds.map((id) => ({ userId: id, weight: Math.max(0, Number(weights[id] ?? 0) || 0) }));
+        const total = Math.round(entries.reduce((sum, entry) => sum + entry.weight, 0) * 100) / 100;
+        return { splits: sharesByWeight(totalPaise, entries), total, ok: splitType === 'percentage' ? total === 100 : total > 0 };
+    }, [selectedMemberIds, splitType, totalPaise, weights]);
+
     // The same function the server uses, so the preview shows exactly what gets saved.
     const equalShares = useMemo(
         () => (selectedCount === 0 ? new Map<string, number>() : equalSharesById(totalPaise, selectedMemberIds)),
@@ -423,8 +445,18 @@ function QuickAddContent() {
 
     const shareFor = useCallback((memberId: string) => {
         if (splitType === 'custom') return customPlan?.splits.find((split) => split.userId === memberId)?.amount ?? 0;
+        if (splitType === 'percentage' || splitType === 'shares') return weightPlan?.splits.find((split) => split.userId === memberId)?.amount ?? 0;
         return equalShares.get(memberId) ?? 0;
-    }, [customPlan, equalShares, splitType]);
+    }, [customPlan, equalShares, splitType, weightPlan]);
+
+    /** Several payers: the parts given, the main payer, and what's wrong with them, if anything (src/lib/payers.ts). */
+    const paidList = useMemo(() => members.map((member) => ({ userId: member.id, amount: paidParts[member.id] ?? 0 })).filter((part) => part.amount > 0), [members, paidParts]);
+    const paidTotal = paidList.reduce((sum, part) => sum + part.amount, 0);
+    const payersProblem = severalPaid && totalPaise > 0 ? checkPayers(totalPaise, paidList, members.map((member) => member.id)) : null;
+    const paidByMember = useCallback(
+        (memberId: string) => (severalPaid ? (paidParts[memberId] ?? 0) : memberId === payerId ? totalPaise : 0),
+        [paidParts, payerId, severalPaid, totalPaise]
+    );
 
     const categoryConfig = getCategoryConfig(category);
     const categoryLabel = CATEGORIES[category]?.label || categoryConfig.label;
@@ -432,12 +464,12 @@ function QuickAddContent() {
 
     const impactPreview = useMemo(() => {
         if (!numericAmount || selectedMemberIds.length === 0) return [];
-        const involved = new Set([...selectedMemberIds, payerId]);
+        const involved = new Set([...selectedMemberIds, ...(severalPaid ? paidList.map((part) => part.userId) : [payerId])]);
         return members
             .filter((member) => involved.has(member.id))
             .map((member) => {
                 const share = selectedMembers.has(member.id) ? shareFor(member.id) : 0;
-                const delta = (member.id === payerId ? totalPaise : 0) - share;
+                const delta = paidByMember(member.id) - share;
                 return {
                     memberId: member.id,
                     name: member.id === currentUser?.id ? 'You' : member.name.split(' ')[0],
@@ -447,7 +479,7 @@ function QuickAddContent() {
                 };
             })
             .filter((entry) => entry.delta !== 0);
-    }, [currentUser?.id, members, numericAmount, payerId, selectedMemberIds, selectedMembers, shareFor, totalPaise]);
+    }, [currentUser?.id, members, numericAmount, paidByMember, paidList, payerId, selectedMemberIds, selectedMembers, severalPaid, shareFor]);
 
     const duplicateCandidates = useMemo(() => {
         if (!effectiveTitle || !numericAmount) return [];
@@ -490,6 +522,10 @@ function QuickAddContent() {
         setSelectedMembers(next);
         if (splitType === 'custom') {
             resetCustomEvenly(members.filter((member) => next.has(member.id)).map((member) => member.id), totalPaise);
+        } else if (splitType === 'percentage') {
+            setWeights(evenWeights(members.filter((member) => next.has(member.id)).map((member) => member.id), 'percentage'));
+        } else if (splitType === 'shares') {
+            setWeights((prev) => ({ ...prev, [memberId]: prev[memberId] || '1' }));
         }
     }, [haptics, members, resetCustomEvenly, selectedMembers, splitType, toast, totalPaise]);
 
@@ -498,7 +534,8 @@ function QuickAddContent() {
         haptics.light();
         setSplitType(mode);
         if (mode === 'equal') setCustomSplits([]);
-        else resetCustomEvenly(selectedMemberIds, totalPaise);
+        else if (mode === 'custom') resetCustomEvenly(selectedMemberIds, totalPaise);
+        else setWeights(evenWeights(selectedMemberIds, mode));
     };
 
     const handleNumPad = useCallback((key: string) => {
@@ -658,6 +695,14 @@ function QuickAddContent() {
                 return;
             }
         }
+        if ((splitType === 'percentage' || splitType === 'shares') && !weightPlan?.ok) {
+            toast(splitType === 'percentage' ? `The percentages add up to ${weightPlan?.total ?? 0}%, not 100%` : 'Give someone at least one share', 'error');
+            return;
+        }
+        if (payersProblem) {
+            toast(payersProblem, 'error');
+            return;
+        }
 
         let tripId = activeTripId;
         if (!tripId) {
@@ -687,13 +732,17 @@ function QuickAddContent() {
                 amount: totalPaise,
                 category,
                 method,
-                splitType,
-                payerId,
+                // Shares are saved as the exact amounts they come to, as the phone saves them.
+                splitType: splitType === 'shares' ? 'custom' : splitType,
+                payerId: severalPaid && paidList.length > 0 ? mainPayer(paidList) : payerId,
+                ...(severalPaid ? { payers: paidList } : {}),
             };
             const receiptUrl = searchParams.get('receiptUrl');
             if (receiptUrl) payload.receiptUrl = receiptUrl;
             if (splitType === 'custom' && customPlan) {
                 payload.splits = customPlan.splits.filter((split) => split.amount > 0);
+            } else if ((splitType === 'percentage' || splitType === 'shares') && weightPlan) {
+                payload.splits = weightPlan.splits.filter((split) => split.amount > 0);
             } else {
                 payload.splitAmong = selectedMemberIds;
             }
@@ -759,7 +808,7 @@ function QuickAddContent() {
     // ── Render ──
     const selectedGroup = groups.find((group) => group.id === selectedGroupId);
     const payerMember = members.find((member) => member.id === payerId);
-    const payerName = payerMember ? (payerMember.id === currentUser?.id ? 'You' : payerMember.name.split(' ')[0]) : 'Select';
+    const payerName = severalPaid ? (paidList.length > 1 ? `${paidList.length} people` : 'Several people') : payerMember ? (payerMember.id === currentUser?.id ? 'You' : payerMember.name.split(' ')[0]) : 'Select';
     const methodData = PAYMENT_METHODS[method] || PAYMENT_METHODS.cash;
     const recentGroups = recentGroupIds
         .map((groupId) => groups.find((group) => group.id === groupId))
@@ -906,7 +955,7 @@ function QuickAddContent() {
                 <button type="button" className={styles.picker} data-glass="thin" onClick={() => setSheet('payer')}>
                     <span className={styles.pickerLabel}>Paid by <ChevronDown size={12} /></span>
                     <span className={styles.pickerValue}>
-                        {payerMember && <Avatar name={payerMember.name} image={payerMember.image} size="xs" />}
+                        {severalPaid ? <Users size={15} style={{ flexShrink: 0 }} /> : payerMember && <Avatar name={payerMember.name} image={payerMember.image} size="xs" />}
                         <span className={styles.pickerText}>{payerName}</span>
                     </span>
                 </button>
@@ -919,7 +968,56 @@ function QuickAddContent() {
                 </button>
             </div>
 
-            {recentPayers.length > 0 && (
+            {/* ── Several payers: each one's part ── */}
+            {severalPaid && (
+                <section className={styles.card} data-glass="reg" aria-label="Who paid">
+                    <div className={styles.cardHead}>
+                        <span className={styles.cardTitle}>Who paid how much</span>
+                        <button type="button" className={styles.recentChip} onClick={() => setSeveralPaid(false)}>
+                            One person paid
+                        </button>
+                    </div>
+                    <div className={styles.customRows}>
+                        {members.map((member) => (
+                            <div key={member.id} className={styles.customRow}>
+                                <Avatar name={member.name} image={member.image} size="sm" />
+                                <span className={styles.customName}>{member.id === currentUser?.id ? 'You' : member.name.split(' ')[0]}</span>
+                                <label className={styles.customInputWrap} data-glass="thin">
+                                    ₹<input
+                                        className={styles.customInput}
+                                        type="number"
+                                        inputMode="decimal"
+                                        min="0"
+                                        placeholder="0"
+                                        value={paidParts[member.id] ? paidParts[member.id] / 100 : ''}
+                                        onChange={(event) => {
+                                            const paise = Math.max(0, Math.round(Number.parseFloat(event.target.value || '0') * 100));
+                                            setPaidParts((prev) => ({ ...prev, [member.id]: paise }));
+                                        }}
+                                        aria-label={`What ${member.name} paid`}
+                                    />
+                                </label>
+                            </div>
+                        ))}
+                    </div>
+                    <div className={styles.allocation}>
+                        <Progress value={totalPaise > 0 ? Math.min(100, (paidTotal / totalPaise) * 100) : 0} tone={paidTotal > totalPaise ? 'danger' : payersProblem === null && totalPaise > 0 ? 'success' : 'accent'} />
+                        <span className={styles.allocationText} style={{ color: payersProblem === null && totalPaise > 0 ? 'var(--color-success)' : 'var(--fg-secondary)' }}>
+                            {totalPaise === 0
+                                ? 'Type the amount first'
+                                : paidTotal < totalPaise
+                                  ? `${formatCurrency(totalPaise - paidTotal)} left to place`
+                                  : paidTotal > totalPaise
+                                    ? `Over by ${formatCurrency(paidTotal - totalPaise)}`
+                                    : paidList.length < 2
+                                      ? 'Add a second person, or choose one payer'
+                                      : `${formatCurrency(totalPaise)} paid by ${paidList.length} people`}
+                        </span>
+                    </div>
+                </section>
+            )}
+
+            {!severalPaid && recentPayers.length > 0 && (
                 <div className={styles.recentRow}>
                     {recentPayers.map((member) => (
                         <button key={member.id} type="button" className={styles.recentChip} onClick={() => setPayerId(member.id)}>
@@ -944,6 +1042,8 @@ function QuickAddContent() {
                                 options={[
                                     { value: 'equal', label: 'Equally' },
                                     { value: 'custom', label: 'Custom' },
+                                    { value: 'percentage', label: 'Percent' },
+                                    { value: 'shares', label: 'Shares' },
                                 ]}
                             />
                         </div>
@@ -952,7 +1052,7 @@ function QuickAddContent() {
                     <div className={styles.members}>
                         {members.map((member) => {
                             const on = selectedMembers.has(member.id);
-                            const isPayer = member.id === payerId;
+                            const isPayer = severalPaid ? (paidParts[member.id] ?? 0) > 0 : member.id === payerId;
                             return (
                                 <motion.button
                                     key={member.id}
@@ -983,6 +1083,48 @@ function QuickAddContent() {
                                 <span><strong>{formatCurrency(equalShares.get(selectedMemberIds[0]) ?? 0)}</strong> each</span>
                             </div>
                         )
+                    ) : splitType === 'percentage' || splitType === 'shares' ? (
+                        <>
+                            <div className={styles.customRows}>
+                                {selectedMemberIds.map((memberId) => {
+                                    const member = members.find((item) => item.id === memberId);
+                                    if (!member) return null;
+                                    return (
+                                        <div key={memberId} className={styles.customRow}>
+                                            <Avatar name={member.name} image={member.image} size="sm" />
+                                            <span className={styles.customName}>
+                                                {member.id === currentUser?.id ? 'You' : member.name.split(' ')[0]}
+                                                {totalPaise > 0 && <span className={styles.customHint}>{formatCurrency(shareFor(memberId))}</span>}
+                                            </span>
+                                            <label className={styles.customInputWrap} data-glass="thin">
+                                                <input
+                                                    className={styles.customInput}
+                                                    type="number"
+                                                    inputMode="decimal"
+                                                    min="0"
+                                                    placeholder="0"
+                                                    value={weights[memberId] ?? ''}
+                                                    onChange={(event) => setWeights((prev) => ({ ...prev, [memberId]: event.target.value }))}
+                                                    aria-label={`${splitType === 'percentage' ? 'Percent' : 'Shares'} for ${member.name}`}
+                                                />
+                                                {splitType === 'percentage' ? '%' : '×'}
+                                            </label>
+                                        </div>
+                                    );
+                                })}
+                            </div>
+                            <div className={styles.allocation}>
+                                <Progress
+                                    value={splitType === 'percentage' ? Math.min(100, weightPlan?.total ?? 0) : weightPlan?.ok ? 100 : 0}
+                                    tone={weightPlan?.ok ? 'success' : (weightPlan?.total ?? 0) > 100 ? 'danger' : 'accent'}
+                                />
+                                <span className={styles.allocationText} style={{ color: weightPlan?.ok ? 'var(--color-success)' : 'var(--color-error)' }}>
+                                    {splitType === 'percentage'
+                                        ? weightPlan?.ok ? '100% shared out' : `${weightPlan?.total ?? 0}% of 100% shared out`
+                                        : weightPlan?.ok ? `${weightPlan.total} shares in all` : 'Give someone at least one share'}
+                                </span>
+                            </div>
+                        </>
                     ) : (
                         <>
                             <div className={styles.customRows}>
@@ -1226,16 +1368,32 @@ function QuickAddContent() {
                         <button
                             key={member.id}
                             type="button"
-                            className={cn(styles.option, payerId === member.id && styles.optionActive)} data-glass="thin"
-                            onClick={() => { setPayerId(member.id); setSheet(null); }}
+                            className={cn(styles.option, !severalPaid && payerId === member.id && styles.optionActive)} data-glass="thin"
+                            onClick={() => { setPayerId(member.id); setSeveralPaid(false); setSheet(null); }}
                         >
                             <Avatar name={member.name} image={member.image} size="md" />
                             <span className={styles.optionText}>
                                 {member.id === currentUser?.id ? `${member.name} (you)` : member.name}
                             </span>
-                            {payerId === member.id && <Check size={18} className={styles.optionCheck} />}
+                            {!severalPaid && payerId === member.id && <Check size={18} className={styles.optionCheck} />}
                         </button>
                     ))}
+                    {members.length > 1 && (
+                        <button
+                            type="button"
+                            className={cn(styles.option, severalPaid && styles.optionActive)} data-glass="thin"
+                            onClick={() => {
+                                // A start that already adds up: whoever was paying, the whole amount.
+                                if (!severalPaid) setPaidParts(payerId && totalPaise > 0 ? { [payerId]: totalPaise } : {});
+                                setSeveralPaid(true);
+                                setSheet(null);
+                            }}
+                        >
+                            <span className={styles.optionIcon}><Users size={20} /></span>
+                            <span className={styles.optionText}>Several people paid</span>
+                            {severalPaid && <Check size={18} className={styles.optionCheck} />}
+                        </button>
+                    )}
                 </div>
             </Modal>
 

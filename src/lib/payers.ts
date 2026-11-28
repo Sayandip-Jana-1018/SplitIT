@@ -51,3 +51,18 @@ export function payersPhrase(parts: readonly PayerPart[], nameOf: (userId: strin
     const ordered = [...parts].sort((a, b) => b.amount - a.amount).map((part) => nameOf(part.userId));
     return ordered.length <= 1 ? (ordered[0] ?? '') : `${ordered.slice(0, -1).join(', ')} and ${ordered[ordered.length - 1]}`;
 }
+
+/** A row as the website's APIs send it: the main payer, and each part with the payer's name when several paid. */
+interface PaidRow {
+    payer: { id: string; name: string | null } | null;
+    payers?: readonly { userId: string; amount: number; user?: { name: string | null } | null }[];
+}
+
+/** Who paid, for a screen: "You", "Ravi", or "Ravi and You" when several did (first names, main payer first). */
+export function whoPaid(row: PaidRow, me: string | null | undefined): string {
+    const first = (name: string | null | undefined) => (name ?? '').trim().split(/\s+/)[0] || 'Someone';
+    if (row.payers && row.payers.length > 1) {
+        return payersPhrase(row.payers, (userId) => (userId === me ? 'You' : first(row.payers?.find((part) => part.userId === userId)?.user?.name)));
+    }
+    return row.payer?.id === me ? 'You' : first(row.payer?.name);
+}

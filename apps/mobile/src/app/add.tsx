@@ -27,6 +27,8 @@ import { payeeOf, readPaymentAlert } from '@/lib/payments/alert';
 import { Platform, Pressable, TextInput, View } from 'react-native';
 import { inferCategory } from '@/lib/categoryInference';
 import { resolveSplits, type SplitRequest, type SplitType } from '@/lib/expenseSplits';
+import { checkPayers, mainPayer } from '@/lib/payers';
+import { sharesByWeight } from '@/lib/splits';
 import { useAuth } from '~/auth/AuthProvider';
 import { ME, type Expense, type Group } from '~/data/ledger';
 import { useLedger } from '~/data/LedgerProvider';
@@ -44,6 +46,7 @@ import { Keypad } from '~/ui/Keypad';
 import { rupees } from '~/ui/money';
 import { Avatar } from '~/ui/Avatar';
 import { Screen } from '~/ui/Screen';
+import { SeveralPayers } from '~/ui/SeveralPayers';
 import { Segmented } from '~/ui/Segmented';
 import { Text } from '~/ui/Text';
 import { useToast } from '~/ui/Toast';
@@ -65,23 +68,6 @@ const decimal = (text: string) => {
     return rest.length ? `${whole}.${rest.join('').slice(0, 2)}` : whole;
 };
 
-/** Weights (percentages or shares) into paise that add up exactly, the leftover paise going to the largest remainders. */
-function byWeight(amount: number, weights: { userId: string; weight: number }[]): Share[] {
-    const total = weights.reduce((sum, entry) => sum + entry.weight, 0);
-    if (total <= 0) return weights.map(({ userId }) => ({ userId, amount: 0 }));
-    const parts = weights.map(({ userId, weight }) => {
-        const exact = (amount * weight) / total;
-        return { userId, amount: Math.floor(exact), remainder: exact - Math.floor(exact) };
-    });
-    let left = amount - parts.reduce((sum, part) => sum + part.amount, 0);
-    for (const part of [...parts].sort((a, b) => b.remainder - a.remainder)) {
-        if (left <= 0) break;
-        part.amount += 1;
-        left -= 1;
-    }
-    return parts.map(({ userId, amount: share }) => ({ userId, amount: share }));
-}
-
 /** An even start for exact amounts, percentages or shares, so a new split already adds up. */
 function evenly(memberIds: string[], amount: number, type: SplitMode): Record<string, string> {
     if (type === 'shares') return Object.fromEntries(memberIds.map((id) => [id, '1']));
@@ -96,6 +82,9 @@ function evenly(memberIds: string[], amount: number, type: SplitMode): Record<st
 }
 
 /** "4800", "3525.75", "12.5": paise as the keypad would have typed them. */
+/** The Paid by chip for "several people paid". */
+const SEVERAL = '__several__';
+
 const typedAmount = (paise: number) => (paise / 100).toFixed(2).replace(/\.00$/, '').replace(/(\.\d)0$/, '$1');
 
 /** The split as the screen holds it, from an expense being changed. */
@@ -159,6 +148,9 @@ function ExpenseForm({ original, startGroup, scanned }: { original?: Expense; st
     const [picked, setPicked] = useState<string | null>(original?.category ?? (scanned?.category && scanned.category !== 'general' ? scanned.category : null));
     const [choosingCategory, setChoosingCategory] = useState(false);
     const [payerId, setPayerId] = useState(original?.payerId ?? ME);
+    // Several payers (Phase 6 step 2): each one's part, as typed.
+    const [several, setSeveral] = useState(() => Boolean(original?.payers && original.payers.length > 1));
+    const [paidTyped, setPaidTyped] = useState<Record<string, string>>(() => (original?.payers ? Object.fromEntries(original.payers.map((part) => [part.userId, typedAmount(part.amount)])) : {}));
     const [splitType, setSplitType] = useState<SplitMode>(start?.mode ?? 'equal');
     const [among, setAmong] = useState<string[]>(start?.among ?? group.memberIds);
     const [typed, setTyped] = useState<Record<string, string>>(start?.typed ?? {});
@@ -173,6 +165,8 @@ function ExpenseForm({ original, startGroup, scanned }: { original?: Expense; st
         if (!next) return;
         setGroupId(id);
         setPayerId(ME);
+        setSeveral(false);
+        setPaidTyped({});
         setAmong(next.memberIds);
         setTyped(splitType === 'equal' ? {} : evenly(next.memberIds, paise, splitType));
     };
@@ -193,7 +187,7 @@ function ExpenseForm({ original, startGroup, scanned }: { original?: Expense; st
             const weights = group.memberIds.map((id) => ({ userId: id, weight: Number(typed[id] || 0) }));
             const count = weights.reduce((sum, entry) => sum + entry.weight, 0);
             if (count <= 0) return { ok: false, note: 'Give someone at least one share', shares: [] };
-            request = { amount: paise, splitType: 'custom', splits: byWeight(paise, weights).filter((share) => share.amount > 0) };
+            request = { amount: paise, splitType: 'custom', splits: sharesByWeight(paise, weights).filter((share) => share.amount > 0) };
         } else if (splitType === 'custom') {
             const shares = group.memberIds.map((id) => ({ userId: id, amount: toPaise(typed[id]) }));
             const total = shares.reduce((sum, share) => sum + share.amount, 0);
@@ -204,23 +198,28 @@ function ExpenseForm({ original, startGroup, scanned }: { original?: Expense; st
             const percents = group.memberIds.map((id) => ({ userId: id, weight: Number(typed[id] || 0) }));
             const total = Math.round(percents.reduce((sum, entry) => sum + entry.weight, 0) * 100) / 100;
             if (total !== 100) return { ok: false, note: `${total}% of 100% shared out`, shares: percents.map(({ userId, weight }) => ({ userId, amount: Math.round((paise * weight) / 100) })) };
-            request = { amount: paise, splitType, splits: byWeight(paise, percents).filter((share) => share.amount > 0) };
+            request = { amount: paise, splitType, splits: sharesByWeight(paise, percents).filter((share) => share.amount > 0) };
         }
         const resolved = resolveSplits(request, group.memberIds);
         return resolved.ok ? { ok: true, note: 'Adds up exactly', shares: resolved.splits } : { ok: false, note: resolved.error, shares: [] };
     }, [paise, splitType, among, typed, group.memberIds]);
 
+    const paidParts = several ? group.memberIds.map((id) => ({ userId: id, amount: toPaise(paidTyped[id]) })).filter((part) => part.amount > 0) : [];
+    const paidTotal = paidParts.reduce((sum, part) => sum + part.amount, 0);
+    const payersProblem = several ? (paise > 0 ? checkPayers(paise, paidParts, group.memberIds) : 'Type the amount first') : null;
+
     const shareOf = (id: string) => split.shares.find((share) => share.userId === id)?.amount ?? 0;
 
     const save = () => {
-        if (!split.ok) return;
+        if (!split.ok || payersProblem) return;
         try {
             const input = {
                 groupId: group.id,
                 title: title.trim() || categoryLabel(category),
                 category,
                 amount: paise,
-                payerId,
+                payerId: several && paidParts.length > 0 ? mainPayer(paidParts) : payerId,
+                payers: several ? paidParts : undefined,
                 splitType: splitType === 'shares' ? 'custom' : splitType,
                 among: splitType === 'equal' ? group.memberIds.filter((id) => among.includes(id)) : undefined,
                 shares: splitType === 'equal' ? undefined : split.shares,
@@ -252,7 +251,10 @@ function ExpenseForm({ original, startGroup, scanned }: { original?: Expense; st
         const kind = parsed.category ? knownCategory(parsed.category) : 'general';
         if (kind !== 'general') setPicked(kind);
         const payer = idOf(parsed.payer);
-        if (payer) setPayerId(payer);
+        if (payer) {
+            setPayerId(payer);
+            setSeveral(false);
+        }
         const people = parsed.members.map((member) => ({ id: idOf(member.name), amount: member.amount })).filter((member): member is { id: string; amount: number | null | undefined } => Boolean(member.id));
         if (parsed.splitType === 'custom' && people.length > 0) {
             setSplitType('custom');
@@ -373,13 +375,31 @@ function ExpenseForm({ original, startGroup, scanned }: { original?: Expense; st
                 <Text variant="eyebrow" tone="secondary" onLiquid>
                     Paid by
                 </Text>
-                {original ? (
-                    <Text variant="caption" tone="secondary" onLiquid style={{ maxWidth: 300, alignSelf: 'center' }}>
-                        {payerId === ME ? 'You paid' : `${firstName(payerId)} paid`}. To change who paid, delete this and add it again.
-                    </Text>
-                ) : (
-                    <Chips label="Paid by" options={group.memberIds.map((id) => ({ id, label: firstName(id), person: personOf(id) }))} value={payerId} onChange={setPayerId} />
-                )}
+                <Chips
+                    label="Paid by"
+                    options={[...group.memberIds.map((id) => ({ id, label: firstName(id), person: personOf(id) })), ...(group.memberIds.length > 1 ? [{ id: SEVERAL, label: 'Several', emoji: '👥' }] : [])]}
+                    value={several ? SEVERAL : payerId}
+                    onChange={(id) => {
+                        if (id === SEVERAL) {
+                            // A start that already adds up: whoever was paying, the whole amount.
+                            if (!several) setPaidTyped(paise > 0 ? { [payerId]: typedAmount(paise) } : {});
+                            setSeveral(true);
+                            return;
+                        }
+                        setSeveral(false);
+                        setPayerId(id);
+                    }}
+                />
+                {several ? (
+                    <SeveralPayers
+                        people={group.memberIds.map((id) => ({ id, label: firstName(id), name: personOf(id).name, image: personOf(id).image }))}
+                        typed={paidTyped}
+                        onType={(id, value) => setPaidTyped((current) => ({ ...current, [id]: value }))}
+                        total={paise}
+                        paid={paidTotal}
+                        problem={payersProblem}
+                    />
+                ) : null}
             </View>
 
             <View style={{ gap: 10 }}>
@@ -499,7 +519,7 @@ function ExpenseForm({ original, startGroup, scanned }: { original?: Expense; st
                 </Text>
             </View>
 
-            <GlassButton kind="accent" contentStyle={{ height: 58 }} disabled={!split.ok} onPress={save} accessibilityLabel={original ? 'Save changes' : 'Save expense'}>
+            <GlassButton kind="accent" contentStyle={{ height: 58 }} disabled={!split.ok || Boolean(payersProblem)} onPress={save} accessibilityLabel={original ? 'Save changes' : 'Save expense'}>
                 <Text variant="heading" tone="onAccent">
                     {original ? 'Save changes' : paise > 0 ? `Save ${rupees(paise)}` : 'Save expense'}
                 </Text>

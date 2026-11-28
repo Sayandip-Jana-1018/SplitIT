@@ -59,6 +59,7 @@ import { sessionEnded } from '@/lib/signOut';
 import { refreshMoneyData } from '@/lib/swr';
 import { cn, formatCurrency, formatDate, timeAgo } from '@/lib/utils';
 import styles from './groupDetail.module.css';
+import { whoPaid } from '@/lib/payers';
 
 interface ContactForInvite {
     id: string;
@@ -658,7 +659,7 @@ export default function GroupDetailPage() {
                                                 href={`/transactions?focus=${transaction.id}`}
                                                 leading={<CategoryTile category={transaction.category} />}
                                                 title={transaction.title}
-                                                subtitle={`${transaction.payer.id === me ? 'You' : firstName(transaction.payer.name)} paid · ${timeAgo(transaction.createdAt)}`}
+                                                subtitle={`${whoPaid(transaction, me)} paid · ${timeAgo(transaction.createdAt)}`}
                                                 trailing={<Amount value={transaction.amount} />}
                                             />
                                         ))}
