@@ -973,7 +973,7 @@ function QuickAddContent() {
                 <section className={styles.card} data-glass="reg" aria-label="Who paid">
                     <div className={styles.cardHead}>
                         <span className={styles.cardTitle}>Who paid how much</span>
-                        <button type="button" className={styles.recentChip} onClick={() => setSeveralPaid(false)}>
+                        <button type="button" className={styles.recentChip} style={{ alignSelf: 'center' }} onClick={() => setSeveralPaid(false)}>
                             One person paid
                         </button>
                     </div>
