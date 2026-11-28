@@ -136,6 +136,23 @@ async function mergeInto(tx: Tx, placeholder: { id: string; name: string | null 
         }
     }
 
+    // Paid parts of expenses several people paid for (Phase 6 step 2): the same, and an expense whose
+    // payers were just the two of you now has one payer again, so it keeps no parts.
+    const theirParts = await tx.transactionPayer.findMany({ where: { userId: from }, select: { id: true, transactionId: true, amount: true } });
+    const yourParts = new Map((await tx.transactionPayer.findMany({ where: { userId, transactionId: { in: theirParts.map((part) => part.transactionId) } }, select: { id: true, transactionId: true } })).map((part) => [part.transactionId, part.id]));
+    for (const part of theirParts) {
+        const existing = yourParts.get(part.transactionId);
+        if (existing) {
+            await tx.transactionPayer.update({ where: { id: existing }, data: { amount: { increment: part.amount } } });
+            await tx.transactionPayer.delete({ where: { id: part.id } });
+        } else {
+            await tx.transactionPayer.update({ where: { id: part.id }, data: { userId } });
+        }
+    }
+    for (const transactionId of new Set(theirParts.map((part) => part.transactionId))) {
+        if ((await tx.transactionPayer.count({ where: { transactionId } })) < 2) await tx.transactionPayer.deleteMany({ where: { transactionId } });
+    }
+
     // Settlements: a payment between the two of you was money moving inside one person, so it goes.
     await tx.settlement.updateMany({ where: { fromId: from }, data: { fromId: userId } });
     await tx.settlement.updateMany({ where: { toId: from }, data: { toId: userId } });

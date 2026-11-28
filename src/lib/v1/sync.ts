@@ -36,6 +36,7 @@ function contentsOf(ledger: GroupLedger, details: Map<string, { category: string
             category: details.get(transaction.id)?.category ?? 'general',
             amount: transaction.amount,
             payerId: transaction.payerId,
+            ...(transaction.payers && transaction.payers.length > 1 ? { payers: transaction.payers } : {}),
             splitType: transaction.splitType,
             // Sorted, so the same expense always hashes the same.
             splits: transaction.splits.map((split) => ({ userId: split.userId, amount: split.amount })).sort((a, b) => (a.userId < b.userId ? -1 : a.userId > b.userId ? 1 : 0)),

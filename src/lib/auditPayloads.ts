@@ -16,6 +16,8 @@ export function serializeTransactionAuditSnapshot(input: {
     updatedAt: Date;
     deletedAt?: Date | null;
     splits: { userId: string; amount: number; user?: { name?: string | null } | null }[];
+    /** Several payers' parts (src/lib/payers.ts); one or none: payerId paid it all. */
+    payers?: { userId: string; amount: number }[];
 }): FinanceTransactionSnapshot {
     return {
         id: input.id,
@@ -26,6 +28,7 @@ export function serializeTransactionAuditSnapshot(input: {
         splitType: input.splitType,
         payerId: input.payerId,
         payerName: input.payerName || 'Unknown',
+        ...(input.payers && input.payers.length > 1 ? { payers: input.payers.map((part) => ({ userId: part.userId, amount: part.amount })) } : {}),
         createdAt: input.createdAt,
         updatedAt: input.updatedAt,
         deletedAt: input.deletedAt || null,

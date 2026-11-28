@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { paidBy } from '@/lib/payers';
 import { prisma } from '@/lib/db';
 import { auth } from '@/lib/auth';
 import { logger } from '@/lib/logger';
@@ -118,6 +119,7 @@ export async function GET(req: Request) {
                 include: {
                     splits: true,
                     payer: { select: { id: true, name: true, image: true } },
+                    payers: { select: { userId: true, amount: true } },
                 },
                 orderBy: { date: 'asc' },
             }),
@@ -158,15 +160,18 @@ export async function GET(req: Request) {
             const key = istMonthKey(new Date(transaction.date));
             monthlyMap.set(key, (monthlyMap.get(key) || 0) + transaction.amount);
 
-            if (!memberSpendMap.has(transaction.payerId)) {
-                memberSpendMap.set(transaction.payerId, {
-                    name: transaction.payer.name || 'Unknown',
-                    image: transaction.payer.image || null,
-                    amount: 0,
-                });
+            // Each payer's own part: the whole amount for one payer (Phase 6 step 2).
+            for (const part of paidBy(transaction)) {
+                if (!memberSpendMap.has(part.userId)) {
+                    const main = part.userId === transaction.payerId;
+                    memberSpendMap.set(part.userId, {
+                        name: main ? transaction.payer.name || 'Unknown' : 'Former member',
+                        image: main ? transaction.payer.image || null : null,
+                        amount: 0,
+                    });
+                }
+                memberSpendMap.get(part.userId)!.amount += part.amount;
             }
-            const payerSpend = memberSpendMap.get(transaction.payerId)!;
-            payerSpend.amount += transaction.amount;
 
             if (key === currentMonth) {
                 const category = transaction.category || 'general';

@@ -1,4 +1,5 @@
 import { planSettlement } from '@/lib/settlementPlanner';
+import { paidBy, type PayerPart } from '@/lib/payers';
 import { isCompletedSettlementStatus } from '@/lib/settlementStatus';
 import { compareCodeUnits } from '@/lib/splits';
 import { formatCurrency } from '@/lib/utils';
@@ -26,6 +27,8 @@ export interface FinanceTransactionSnapshot {
     splitType: string;
     payerId: string;
     payerName: string;
+    /** Several payers' parts, adding up to the amount (src/lib/payers.ts); absent when payerId paid it all. */
+    payers?: PayerPart[];
     createdAt: Date;
     updatedAt: Date;
     deletedAt: Date | null;
@@ -87,7 +90,7 @@ export type BalanceHistoryDateRange = 'all' | '7d' | '30d';
 type BalanceDeltaMap = Record<string, number>;
 
 /** The parts of an expense and a settlement that move money: enough to compute balances from database rows. */
-type BalanceTransaction = Pick<FinanceTransactionSnapshot, 'payerId' | 'amount' | 'deletedAt'> & {
+type BalanceTransaction = Pick<FinanceTransactionSnapshot, 'payerId' | 'amount' | 'deletedAt' | 'payers'> & {
     splits: Pick<FinanceSplitSnapshot, 'userId' | 'amount'>[];
 };
 type BalanceSettlement = Pick<FinanceSettlementSnapshot, 'fromId' | 'toId' | 'amount' | 'status' | 'deletedAt'>;
@@ -132,7 +135,10 @@ function buildTransactionDeltaMap(snapshot: BalanceTransaction | null | undefine
     if (!snapshot) return {};
 
     const deltaByUser: BalanceDeltaMap = {};
-    deltaByUser[snapshot.payerId] = (deltaByUser[snapshot.payerId] || 0) + snapshot.amount;
+    // Each payer gets back what they put in: the whole amount for one payer, their own part when several paid.
+    for (const part of paidBy(snapshot)) {
+        deltaByUser[part.userId] = (deltaByUser[part.userId] || 0) + part.amount;
+    }
 
     for (const split of snapshot.splits) {
         deltaByUser[split.userId] = (deltaByUser[split.userId] || 0) - split.amount;
@@ -673,6 +679,15 @@ function normalizeTransactionSnapshot(value: unknown): FinanceTransactionSnapsho
                 };
             })
             .filter((split): split is FinanceSplitSnapshot => Boolean(split?.userId)),
+        // Saved before several payers existed, a snapshot has none: payerId paid it all, as then.
+        ...(Array.isArray(record.payers)
+            ? {
+                  payers: record.payers
+                      .map((part) => (part && typeof part === 'object' ? (part as Record<string, unknown>) : null))
+                      .filter((part): part is Record<string, unknown> => Boolean(part && typeof part.userId === 'string' && typeof part.amount === 'number'))
+                      .map((part) => ({ userId: part.userId as string, amount: part.amount as number })),
+              }
+            : {}),
     };
 }
 

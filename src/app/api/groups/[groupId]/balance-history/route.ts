@@ -80,6 +80,7 @@ export async function GET(
                 where: { tripId: { in: tripIds } },
                 include: {
                     payer: { select: { id: true, name: true } },
+                    payers: { select: { userId: true, amount: true } },
                     splits: { include: { user: { select: { id: true, name: true } } } },
                 },
                 orderBy: { createdAt: 'asc' },
@@ -127,6 +128,7 @@ export async function GET(
             splitType: transaction.splitType,
             payerId: transaction.payerId,
             payerName: transaction.payer.name || 'Unknown',
+            ...(transaction.payers?.length > 1 ? { payers: transaction.payers.map((part) => ({ userId: part.userId, amount: part.amount })) } : {}),
             createdAt: transaction.createdAt,
             updatedAt: transaction.updatedAt,
             deletedAt: transaction.deletedAt,

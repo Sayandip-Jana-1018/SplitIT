@@ -86,7 +86,10 @@ const BALANCES = `${LIVE},
         WHERE st."deletedAt" IS NULL AND st.status IN ('completed', 'confirmed')
     ),
     deltas AS (
-        SELECT "groupId", "payerId" AS "userId", amount::bigint AS delta FROM live_txns
+        -- Who paid: each payer's part when several paid (TransactionPayer, Phase 6 step 2), else the payer, all of it.
+        SELECT lt."groupId", p."userId", p.amount::bigint AS delta FROM "TransactionPayer" p JOIN live_txns lt ON lt.id = p."transactionId"
+        UNION ALL SELECT "groupId", "payerId" AS "userId", amount::bigint FROM live_txns lt
+            WHERE NOT EXISTS (SELECT 1 FROM "TransactionPayer" p WHERE p."transactionId" = lt.id)
         UNION ALL SELECT lt."groupId", s."userId", -s.amount::bigint FROM "SplitItem" s JOIN live_txns lt ON lt.id = s."transactionId"
         UNION ALL SELECT "groupId", "fromId", amount::bigint FROM completed
         UNION ALL SELECT "groupId", "toId", -amount::bigint FROM completed
@@ -101,6 +104,14 @@ const CHECKS = [
             sums AS (SELECT lt.id, lt.amount, COALESCE(SUM(s.amount), 0) AS shares
                      FROM live_txns lt LEFT JOIN "SplitItem" s ON s."transactionId" = lt.id GROUP BY lt.id, lt.amount)
             SELECT COUNT(*) AS count, COALESCE(SUM(ABS(amount - shares)), 0) AS paise FROM sums WHERE amount <> shares`,
+    },
+    {
+        key: 'payer_parts_not_adding_up',
+        rule: 'An expense several people paid for has two or more parts, adding up to its amount',
+        sql: `WITH ${LIVE.trim()},
+            parts AS (SELECT p."transactionId" AS id, COUNT(*) AS n, SUM(p.amount) AS paid FROM "TransactionPayer" p GROUP BY 1)
+            SELECT COUNT(*) AS count, COALESCE(SUM(ABS(lt.amount - parts.paid)), 0) AS paise
+            FROM parts JOIN live_txns lt ON lt.id = parts.id WHERE parts.n < 2 OR parts.paid <> lt.amount`,
     },
     {
         key: 'expenses_without_shares',

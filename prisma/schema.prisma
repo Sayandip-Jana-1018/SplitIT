@@ -93,6 +93,7 @@ model User {
   memberships    GroupMember[]
   paidTxns       Transaction[]  @relation("Payer")
   splitItems     SplitItem[]
+  paidParts      TransactionPayer[]
   settleFrom     Settlement[]   @relation("SettleFrom")
   settleTo       Settlement[]   @relation("SettleTo")
   contacts       Contact[]      @relation("UserContacts")
@@ -191,6 +192,8 @@ model Transaction {
   trip   Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
   payer  User @relation("Payer", fields: [payerId], references: [id])
   splits SplitItem[]
+  /// Several payers' parts (Phase 6 step 2); none when payerId paid it all. See src/lib/payers.ts.
+  payers TransactionPayer[]
   messages GroupMessage[]
 
   date      DateTime  @default(now())
@@ -201,6 +204,22 @@ model Transaction {
   @@index([tripId])
   @@index([tripId, deletedAt])
   @@index([payerId])
+}
+
+/// One person's part of an expense several people paid for (docs/mobile/ROADMAP.md, Phase 6 step 2).
+/// The parts add up to the expense's amount, and its payerId is the one who paid most. An expense
+/// with one payer has none of these, so every expense from before works exactly as it did.
+model TransactionPayer {
+  id            String @id @default(cuid())
+  transactionId String
+  userId        String
+  amount        Int    // what this person paid (in paise)
+
+  transaction Transaction @relation(fields: [transactionId], references: [id], onDelete: Cascade)
+  user        User        @relation(fields: [userId], references: [id])
+
+  @@unique([transactionId, userId])
+  @@index([userId])
 }
 
 model SplitItem {

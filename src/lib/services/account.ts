@@ -65,7 +65,7 @@ export async function exportAccount(userId: string) {
             orderBy: { createdAt: 'desc' },
         }),
         prisma.transaction.findMany({
-            where: { payerId: user.id },
+            where: { OR: [{ payerId: user.id }, { payers: { some: { userId: user.id } } }] },
             select: {
                 id: true,
                 title: true,

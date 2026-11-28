@@ -22,6 +22,8 @@ const CreateTransactionSchema = z.object({
     description: z.string().max(500).optional(),
     receiptUrl: z.string().refine(isTrustedReceiptUrl, { message: 'receiptUrl must point to SplitIT receipt storage' }).optional(),
     payerId: z.string().max(64).optional(), // who paid — defaults to logged-in user
+    // Several people paid (Phase 6 step 2): each one's part, adding up to the amount.
+    payers: z.array(z.object({ userId: z.string().min(1).max(64), amount: z.number().int().positive() })).max(50).optional(),
     splitType: z.enum(SPLIT_TYPES).default('equal'),
     splitAmong: z.array(z.string().min(1).max(64)).max(200).optional(), // subset of member IDs to split among
     splits: z.array(z.object({
@@ -69,6 +71,7 @@ export async function GET(req: Request) {
                 where: { tripId, deletedAt: null },
                 include: {
                     payer: { select: { id: true, name: true, image: true } },
+                    payers: { select: { userId: true, amount: true, user: { select: { name: true } } }, orderBy: { amount: 'desc' } },
                     splits: {
                         include: { user: { select: { id: true, name: true } } },
                     },
@@ -109,6 +112,7 @@ export async function GET(req: Request) {
             where: { tripId: { in: trips.map(t => t.id) }, deletedAt: null },
             include: {
                 payer: { select: { id: true, name: true, image: true } },
+                payers: { select: { userId: true, amount: true, user: { select: { name: true } } }, orderBy: { amount: 'desc' } },
                 splits: {
                     include: { user: { select: { id: true, name: true } } },
                 },

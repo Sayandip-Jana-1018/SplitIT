@@ -17,7 +17,7 @@ async function actorOf(userId: string) {
     return prisma.user.findUnique({ where: { id: userId }, select: { id: true, name: true } });
 }
 
-type ExpenseRow = { id: string; title: string; amount: number; category: string; payerId: string; splitType: string; splits: { userId: string; amount: number }[]; createdAt: Date; updatedAt: Date };
+type ExpenseRow = { id: string; title: string; amount: number; category: string; payerId: string; payers?: { userId: string; amount: number }[]; splitType: string; splits: { userId: string; amount: number }[]; createdAt: Date; updatedAt: Date };
 
 function expenseOf(expense: ExpenseRow, groupId: string): Expense {
     return {
@@ -27,6 +27,7 @@ function expenseOf(expense: ExpenseRow, groupId: string): Expense {
         amount: expense.amount,
         category: expense.category,
         payerId: expense.payerId,
+        ...(expense.payers && expense.payers.length > 1 ? { payers: expense.payers.map((part) => ({ userId: part.userId, amount: part.amount })) } : {}),
         splitType: expense.splitType,
         splits: expense.splits.map((split) => ({ userId: split.userId, amount: split.amount })),
         createdAt: expense.createdAt.toISOString(),
@@ -58,6 +59,7 @@ export async function saveExpense(userId: string, input: NewExpense): Promise<Wr
             category: input.category,
             method: 'cash',
             payerId: input.payerId,
+            payers: input.payers,
             splitType: input.splitType,
             splitAmong: input.splitAmong,
             splits: input.splits,

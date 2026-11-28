@@ -24,8 +24,9 @@ ORDER BY tablename
 \gexec
 
 -- Every member's balance in every group, by the app's rule (src/lib/ledger.ts):
--- live expenses (the payer is owed the amount, each share owes its part) and
--- completed settlements (the payer's balance rises, the receiver's falls).
+-- live expenses (the payer is owed the amount, or each payer their part when
+-- several paid, and each share owes its part) and completed settlements (the
+-- payer's balance rises, the receiver's falls).
 WITH live_expense AS (
     SELECT t.id, t.amount, t."payerId", tr."groupId"
     FROM "Transaction" t JOIN "Trip" tr ON tr.id = t."tripId"
@@ -37,7 +38,9 @@ done_settlement AS (
     WHERE s."deletedAt" IS NULL AND s.status IN ('completed', 'confirmed')
 ),
 moves AS (
-    SELECT "groupId" AS group_id, "payerId" AS user_id, amount AS delta FROM live_expense
+    SELECT e."groupId" AS group_id, p."userId" AS user_id, p.amount AS delta FROM "TransactionPayer" p JOIN live_expense e ON e.id = p."transactionId"
+    UNION ALL SELECT "groupId", "payerId", amount FROM live_expense e
+        WHERE NOT EXISTS (SELECT 1 FROM "TransactionPayer" p WHERE p."transactionId" = e.id)
     UNION ALL SELECT e."groupId", si."userId", -si.amount FROM "SplitItem" si JOIN live_expense e ON e.id = si."transactionId"
     UNION ALL SELECT "groupId", "fromId", amount FROM done_settlement
     UNION ALL SELECT "groupId", "toId", -amount FROM done_settlement

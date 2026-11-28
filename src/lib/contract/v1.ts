@@ -139,6 +139,9 @@ export type ActivityPage = z.infer<typeof ActivityPage>;
 
 const Share = z.object({ userId: z.string().max(64), amount: z.number().int().nonnegative() });
 
+/** Several payers (Phase 6 step 2): each one's part, in paise, adding up to the amount. Absent or one: payerId paid it all. */
+const Payers = z.array(z.object({ userId: z.string().max(64), amount: z.number().int().positive() })).max(50);
+
 export const NewExpense = z.object({
     /** Made on the phone (a UUID), and the save's key: a retried save never makes a second expense. */
     clientId: z.string().regex(IDEMPOTENCY_KEY_PATTERN),
@@ -148,6 +151,8 @@ export const NewExpense = z.object({
     category: z.string().min(1).max(40).default('general'),
     /** Who paid; you, when left out. */
     payerId: z.string().max(64).optional(),
+    /** Several people paid: each one's part. */
+    payers: Payers.optional(),
     splitType: z.enum(SPLIT_TYPES).default('equal'),
     /** Equal splits: who shares it; everyone, when left out. */
     splitAmong: z.array(z.string().max(64)).max(200).optional(),
@@ -163,6 +168,8 @@ export const Expense = z.object({
     amount: Paise,
     category: z.string(),
     payerId: z.string(),
+    /** Several payers' parts; absent when payerId paid it all. Absent from older servers. */
+    payers: Payers.optional(),
     splitType: z.string(),
     splits: z.array(Share),
     createdAt: z.string(),
@@ -186,6 +193,8 @@ export const ExpenseEdit = z.object({
     splitType: z.enum(SPLIT_TYPES).optional(),
     splitAmong: z.array(z.string().max(64)).max(200).optional(),
     splits: z.array(Share).max(200).optional(),
+    /** Who paid, again: one part (they paid it all) or several adding up to the amount. */
+    payers: Payers.optional(),
     /** The expense's updatedAt as you last saw it: if it changed since, the edit is refused (code "conflict"). */
     expectedUpdatedAt: z.string().datetime().optional(),
 });
@@ -430,6 +439,8 @@ const SyncExpense = z.object({
     category: z.string(),
     amount: Paise,
     payerId: z.string(),
+    /** Several payers' parts; absent when payerId paid it all. */
+    payers: Payers.optional(),
     splitType: z.string(),
     splits: z.array(Share),
     receiptUrl: z.string().nullable(),

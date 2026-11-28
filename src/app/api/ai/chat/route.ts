@@ -7,6 +7,7 @@ import { takeAiQuota } from '@/lib/aiQuota';
 import { generateWithGemini } from '@/lib/gemini';
 import { loadGroupLedgers, planLedgerTransfers } from '@/lib/ledger';
 import { logger } from '@/lib/logger';
+import { paidByPerson } from '@/lib/payers';
 import { formatCurrency } from '@/lib/utils';
 
 /**
@@ -106,9 +107,7 @@ export async function POST(req: Request) {
             }
 
             const spent = ledger.transactions.reduce((sum, transaction) => sum + transaction.amount, 0);
-            const paid = ledger.transactions
-                .filter((transaction) => transaction.payerId === user.id)
-                .reduce((sum, transaction) => sum + transaction.amount, 0);
+            const paid = ledger.transactions.reduce((sum, transaction) => sum + paidByPerson(transaction, user.id), 0);
             const share = ledger.transactions.reduce(
                 (sum, transaction) => sum + (transaction.splits.find((split) => split.userId === user.id)?.amount ?? 0),
                 0

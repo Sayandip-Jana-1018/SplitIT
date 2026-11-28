@@ -3,6 +3,7 @@ import { createAuditLog } from '@/lib/auditLog';
 import { serializeTransactionAuditSnapshot } from '@/lib/auditPayloads';
 import { prisma } from '@/lib/db';
 import { resolveSplits, SPLIT_TYPES, type SplitType } from '@/lib/expenseSplits';
+import { checkPayers, mainPayer, type PayerPart } from '@/lib/payers';
 import { isOwnReceiptUrl } from '@/lib/receiptUrl';
 import { formatCurrency } from '@/lib/utils';
 import { pushToPhones } from '@/lib/notifications';
@@ -15,8 +16,11 @@ import { pushToPhones } from '@/lib/notifications';
  */
 
 /** What a created expense is answered with, the first time and on any repeat. */
+const PAYERS = { select: { userId: true, amount: true }, orderBy: { amount: 'desc' } } as const;
+
 const CREATED_INCLUDE = {
     splits: { include: { user: { select: { id: true, name: true } } } },
+    payers: PAYERS,
     payer: { select: { id: true, name: true } },
     trip: { select: { id: true, title: true } },
 } as const;
@@ -48,6 +52,8 @@ export interface NewExpense {
     receiptUrl?: string;
     /** Who paid; the person saving it when left out. */
     payerId?: string;
+    /** Several people paid (Phase 6 step 2): each one's part, adding up to the amount. Overrides payerId. */
+    payers?: PayerPart[];
     splitType: SplitType;
     splitAmong?: string[];
     splits?: { userId: string; amount: number }[];
@@ -92,11 +98,20 @@ export async function createExpense(actor: { id: string; name: string | null }, 
     });
     if (!trip) return { ok: false, status: 404, error: 'Trip not found or access denied', code: 'no_trip' };
 
-    const { title, amount, category, method, description, receiptUrl, splitType, splitAmong, splits, payerId: requestedPayerId } = input;
+    const { title, amount, category, method, description, receiptUrl, splitType, splitAmong, splits } = input;
+    const allMemberIds: string[] = trip.group.members.map((m: { userId: string }) => m.userId);
+
+    // Several payers: members only, each once, adding up to the amount; the main payer is who paid most.
+    // One part is just one payer.
+    const parts = input.payers && input.payers.length > 1 ? input.payers : null;
+    if (parts) {
+        const problem = checkPayers(amount, parts, allMemberIds);
+        if (problem) return { ok: false, status: 400, error: problem, code: 'bad_payer' };
+    }
+    const requestedPayerId = parts ? mainPayer(parts) : (input.payers?.[0]?.userId ?? input.payerId);
 
     // The payer must be a member. An unknown payer is refused rather than
     // quietly replaced by the person saving the expense.
-    const allMemberIds: string[] = trip.group.members.map((m: { userId: string }) => m.userId);
     if (requestedPayerId && !allMemberIds.includes(requestedPayerId)) {
         return { ok: false, status: 400, error: 'The payer must be a current member of the group', code: 'bad_payer' };
     }
@@ -129,6 +144,7 @@ export async function createExpense(actor: { id: string; name: string | null }, 
                         amount: s.amount,
                     })),
                 },
+                ...(parts ? { payers: { create: parts.map((part) => ({ userId: part.userId, amount: part.amount })) } } : {}),
             },
             include: CREATED_INCLUDE,
         });
@@ -161,6 +177,7 @@ export async function createExpense(actor: { id: string; name: string | null }, 
                 splitType: transaction.splitType,
                 payerId: transaction.payerId,
                 payerName: transaction.payer.name,
+                payers: transaction.payers,
                 createdAt: transaction.createdAt,
                 updatedAt: transaction.updatedAt,
                 deletedAt: transaction.deletedAt,
@@ -210,7 +227,7 @@ export type DeleteExpenseOutcome =
 export async function deleteExpense(actor: { id: string; name: string | null }, id: string): Promise<DeleteExpenseOutcome> {
     const notFound = { ok: false, status: 404, error: 'Transaction not found or access denied', code: 'not_found' } as const;
 
-    // Same rule as editing: a current member, and the payer or the owner.
+    // Same rule as editing: a current member, and one who paid it or the owner.
     const transaction = await prisma.transaction.findFirst({
         where: {
             id,
@@ -224,11 +241,12 @@ export async function deleteExpense(actor: { id: string; name: string | null }, 
                         },
                     },
                 },
-                { OR: [{ payerId: actor.id }, { trip: { group: { ownerId: actor.id } } }] },
+                { OR: [{ payerId: actor.id }, { payers: { some: { userId: actor.id } } }, { trip: { group: { ownerId: actor.id } } }] },
             ],
         },
         include: {
             payer: { select: { id: true, name: true } },
+            payers: PAYERS,
             splits: { include: { user: { select: { id: true, name: true } } } },
             trip: {
                 include: {
@@ -268,6 +286,7 @@ export async function deleteExpense(actor: { id: string; name: string | null }, 
                 splitType: transaction.splitType,
                 payerId: transaction.payerId,
                 payerName: transaction.payer.name,
+                payers: transaction.payers,
                 createdAt: transaction.createdAt,
                 updatedAt: transaction.updatedAt,
                 deletedAt: transaction.deletedAt,
@@ -316,12 +335,15 @@ export interface ExpenseEdit {
     splitType?: SplitType;
     splitAmong?: string[];
     splits?: { userId: string; amount: number }[];
+    /** Who paid, again: one part (that person paid it all) or several adding up to the amount. */
+    payers?: PayerPart[];
     /** The `updatedAt` the editor was looking at: if it changed since, someone else edited first. */
     expectedUpdatedAt?: string;
 }
 
 const EDITED_INCLUDE = {
     payer: { select: { id: true, name: true, image: true } },
+    payers: PAYERS,
     splits: { include: { user: { select: { id: true, name: true } } } },
     trip: { include: { group: { include: { members: true } } } },
 } as const;
@@ -329,7 +351,7 @@ type EditedExpense = Prisma.TransactionGetPayload<{ include: typeof EDITED_INCLU
 
 export type UpdateExpenseOutcome =
     | { ok: true; expense: EditedExpense }
-    | { ok: false; status: 400 | 404 | 409; error: string; code: 'not_found' | 'conflict' | 'bad_split' | 'nothing_to_change' };
+    | { ok: false; status: 400 | 404 | 409; error: string; code: 'not_found' | 'conflict' | 'bad_split' | 'bad_payer' | 'nothing_to_change' };
 
 /** Thrown inside the write when the row changed or disappeared since it was read. */
 class EditConflict extends Error {}
@@ -388,11 +410,12 @@ export async function updateExpense(actor: { id: string; name: string | null }, 
                         },
                     },
                 },
-                { OR: [{ payerId: actor.id }, { trip: { group: { ownerId: actor.id } } }] },
+                { OR: [{ payerId: actor.id }, { payers: { some: { userId: actor.id } } }, { trip: { group: { ownerId: actor.id } } }] },
             ],
         },
         include: {
             payer: { select: { id: true, name: true } },
+            payers: PAYERS,
             trip: { include: { group: { include: { members: true } } } },
             splits: { include: { user: { select: { id: true, name: true } } } },
         },
@@ -436,7 +459,30 @@ export async function updateExpense(actor: { id: string; name: string | null }, 
         newSplits = resolution.splits;
     }
 
+    // Who paid. Sent again, it replaces what was there; left out, it stays, unless the amount changed
+    // under several payers, whose parts would then no longer add up.
+    const memberIds = existing.trip.group.members.map((member) => member.userId);
+    const existingParts = existing.payers ?? [];
+    const currentParts: PayerPart[] = existingParts.length > 1 ? existingParts : [{ userId: existing.payerId, amount: existing.amount }];
+    let newParts: PayerPart[] | null = null;
+    if (edit.payers !== undefined) {
+        const asked = edit.payers.length === 1 ? [{ userId: edit.payers[0].userId, amount }] : edit.payers;
+        if (asked.length === 0) return { ok: false, status: 400, error: 'Say who paid', code: 'bad_payer' };
+        if (asked.length > 1) {
+            const problem = checkPayers(amount, asked, memberIds);
+            if (problem) return { ok: false, status: 400, error: problem, code: 'bad_payer' };
+        } else if (!memberIds.includes(asked[0].userId)) {
+            return { ok: false, status: 400, error: 'The payer must be a current member of the group', code: 'bad_payer' };
+        }
+        const key = (list: PayerPart[]) => list.map((part) => `${part.userId}:${part.amount}`).sort((a, b) => a.localeCompare(b)).join(',');
+        if (key(asked) !== key(currentParts) || asked.length !== currentParts.length) newParts = asked;
+    } else if (existingParts.length > 1 && amount !== existing.amount) {
+        return { ok: false, status: 400, error: 'The amount changed: say again how much each person paid', code: 'bad_payer' };
+    }
+
     const updateData = {
+        ...(newParts ? { payerId: newParts.length > 1 ? mainPayer(newParts) : newParts[0].userId } : {}),
+        ...(edit.amount !== undefined && edit.amount !== existing.amount && !newSplits ? { amount } : {}),
         ...(edit.title !== undefined && edit.title !== existing.title ? { title: edit.title } : {}),
         ...(edit.category !== undefined && edit.category !== existing.category ? { category: edit.category } : {}),
         ...(edit.method !== undefined && edit.method !== existing.method ? { method: edit.method } : {}),
@@ -460,6 +506,10 @@ export async function updateExpense(actor: { id: string; name: string | null }, 
                 await tx.splitItem.createMany({
                     data: newSplits.map((split) => ({ transactionId: id, userId: split.userId, amount: split.amount })),
                 });
+            }
+            if (newParts) {
+                await tx.transactionPayer.deleteMany({ where: { transactionId: id } });
+                if (newParts.length > 1) await tx.transactionPayer.createMany({ data: newParts.map((part) => ({ transactionId: id, userId: part.userId, amount: part.amount })) });
             }
         });
     } catch (error) {
@@ -487,6 +537,7 @@ export async function updateExpense(actor: { id: string; name: string | null }, 
                 splitType: existing.splitType,
                 payerId: existing.payerId,
                 payerName: existing.payer.name,
+                payers: existing.payers,
                 createdAt: existing.createdAt,
                 updatedAt: existing.updatedAt,
                 deletedAt: existing.deletedAt,
@@ -501,6 +552,7 @@ export async function updateExpense(actor: { id: string; name: string | null }, 
                 splitType: full.splitType,
                 payerId: full.payerId,
                 payerName: full.payer.name,
+                payers: full.payers,
                 createdAt: full.createdAt,
                 updatedAt: full.updatedAt,
                 deletedAt: full.deletedAt,

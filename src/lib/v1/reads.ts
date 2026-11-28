@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/db';
 import type { ActivityItem, ActivityPage, ActivityQuery, GroupDetail, GroupSummary } from '@/lib/contract/v1';
 import { balanceOf, loadGroupLedgers, planLedgerTransfers, type GroupLedger } from '@/lib/ledger';
+import { paidByPerson } from '@/lib/payers';
 import { isCompletedSettlementStatus } from '@/lib/settlementStatus';
 
 /**
@@ -83,7 +84,7 @@ export async function activityFeed(userId: string, query: ActivityQuery): Promis
         const nameOf = (id: string) => ledger.people.get(id)?.name ?? 'Former member';
         for (const transaction of ledger.transactions) {
             const share = transaction.splits.find((split) => split.userId === userId)?.amount ?? 0;
-            const paid = transaction.payerId === userId ? transaction.amount : 0;
+            const paid = paidByPerson(transaction, userId);
             items.push({ sortAt: transaction.createdAt, item: {
                 id: transaction.id,
                 kind: 'expense',

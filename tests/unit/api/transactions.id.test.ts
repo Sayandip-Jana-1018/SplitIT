@@ -155,7 +155,7 @@ describe('PUT /api/transactions/:id', () => {
         expect(tx.splitItem.deleteMany).not.toHaveBeenCalled();
     });
 
-    it('only lets a current member who paid, or the owner, edit', async () => {
+    it('only lets a current member who paid it, all or part, or the owner, edit', async () => {
         prisma.transaction.findFirst.mockResolvedValue(null);
 
         const res = await edit({ amount: 1_000 });
@@ -166,7 +166,8 @@ describe('PUT /api/transactions/:id', () => {
             deletedAt: null,
             OR: [{ ownerId: ids.alice }, { members: { some: { userId: ids.alice } } }],
         });
-        expect(where.AND[1]).toEqual({ OR: [{ payerId: ids.alice }, { trip: { group: { ownerId: ids.alice } } }] });
+        // Anyone who paid all or part of it (several payers, Phase 6 step 2), or the owner.
+        expect(where.AND[1]).toEqual({ OR: [{ payerId: ids.alice }, { payers: { some: { userId: ids.alice } } }, { trip: { group: { ownerId: ids.alice } } }] });
     });
 
     it.each([

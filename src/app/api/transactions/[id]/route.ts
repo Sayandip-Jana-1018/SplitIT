@@ -19,6 +19,8 @@ const UpdateTransactionSchema = z.object({
         userId: z.string().min(1).max(64),
         amount: z.number().int().nonnegative(),
     })).max(200).optional(),
+    /** Who paid, again: one part (they paid it all) or several adding up to the amount (Phase 6 step 2). */
+    payers: z.array(z.object({ userId: z.string().min(1).max(64), amount: z.number().int().positive() })).max(50).optional(),
     /** The `updatedAt` the editor was looking at: if it changed since, someone else edited first. */
     expectedUpdatedAt: z.string().datetime().optional(),
 });
@@ -54,6 +56,7 @@ export async function GET(
             },
             include: {
                 payer: { select: { id: true, name: true, image: true } },
+                payers: { select: { userId: true, amount: true, user: { select: { name: true } } }, orderBy: { amount: 'desc' } },
                 splits: {
                     include: { user: { select: { id: true, name: true, image: true } } },
                 },

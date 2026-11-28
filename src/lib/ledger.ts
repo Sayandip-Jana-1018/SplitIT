@@ -88,7 +88,7 @@ export async function loadGroupLedgers(groupIds: readonly string[], db: Db = pri
         : await Promise.all([
             db.transaction.findMany({
                 where: { tripId: { in: tripIds }, deletedAt: null },
-                include: { splits: true },
+                include: { splits: true, payers: { select: { userId: true, amount: true }, orderBy: { amount: 'desc' } } },
                 orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
             }),
             db.settlement.findMany({
@@ -106,6 +106,7 @@ export async function loadGroupLedgers(groupIds: readonly string[], db: Db = pri
     const mentioned = new Set<string>();
     for (const transaction of transactions) {
         mentioned.add(transaction.payerId);
+        for (const part of transaction.payers ?? []) mentioned.add(part.userId);
         for (const split of transaction.splits) mentioned.add(split.userId);
     }
     for (const settlement of settlements) {
@@ -164,6 +165,8 @@ export async function loadGroupLedgers(groupIds: readonly string[], db: Db = pri
             return people.get(userId)!.name;
         };
 
+        // A payer who has since left still has a name and a balance here.
+        for (const transaction of groupTransactions) for (const part of transaction.payers ?? []) nameOf(part.userId);
         const transactionSnapshots: FinanceTransactionSnapshot[] = groupTransactions.map((transaction) => ({
             id: transaction.id,
             tripId: transaction.tripId,
@@ -173,6 +176,7 @@ export async function loadGroupLedgers(groupIds: readonly string[], db: Db = pri
             splitType: transaction.splitType,
             payerId: transaction.payerId,
             payerName: nameOf(transaction.payerId),
+            ...(transaction.payers?.length > 1 ? { payers: transaction.payers.map((part) => ({ userId: part.userId, amount: part.amount })) } : {}),
             createdAt: transaction.createdAt,
             updatedAt: transaction.updatedAt,
             deletedAt: transaction.deletedAt,
