@@ -445,7 +445,7 @@ The phone already keeps every group whole (people, expenses, settlements), so li
 **In steps** (each on the website and the phone, from the shared services; checked in Expo Go, then a build):
 
 1. **Friends who aren't on SplitIT yet (placeholders):** add someone to a group by name only; they're in expenses and balances like anyone. Each placeholder gets a link of their own; whoever opens it and signs in becomes them, with all their history (expenses, splits, settlements). Needs one new database column set, applied by you with the Production database workflow before it goes live.
-2. **Several payers, and split by shares everywhere:** "Ravi paid ₹2,000 and I paid ₹1,000" in one expense.
+2. ✅ **Several payers, and split by shares everywhere** (live 29 November): "Ravi paid ₹2,000 and I paid ₹1,000" in one expense, on the website and the phone; the website gained Percent and Shares. A TransactionPayer row per part (none for one payer, so every older expense is untouched: the live balances' fingerprint was identical before and after the migration), one balance rule for both (`src/lib/payers.ts`), 5,000 random groups in the property test, and edits that can change who paid.
 3. **A personal bucket:** payments that are only yours (most captured ones) kept apart from groups, with Insights; capture's inbox gets a "Personal" choice.
 4. **Recurring expenses:** rent, Wi-Fi and subscriptions added on their day, and suggested from captures ("₹649 every month").
 5. **Reminders that work in India:** scheduled reminders, and a WhatsApp card with your UPI QR.
