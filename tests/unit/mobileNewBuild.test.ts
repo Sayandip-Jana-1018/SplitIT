@@ -26,6 +26,12 @@ describe('reading latest.json', () => {
         }
     });
 
+    it('words the notes for people, not for git', () => {
+        expect(readLatest({ ...latest, notes: 'fix(app): tapping "Not in it" puts that person back in the split' })?.notes).toBe('Tapping "Not in it" puts that person back in the split');
+        expect(readLatest({ ...latest, notes: 'feat: several payers' })?.notes).toBe('Several payers');
+        expect(readLatest({ ...latest, notes: 'Faster sync' })?.notes).toBe('Faster sync');
+    });
+
     it('keeps the notes to one short line and leaves out a size it can’t trust', () => {
         const read = readLatest({ ...latest, notes: `${'x'.repeat(200)}\nsecond line`, sizeBytes: -1 });
         expect(read?.notes).toHaveLength(140);

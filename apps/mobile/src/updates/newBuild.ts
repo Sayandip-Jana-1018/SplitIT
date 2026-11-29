@@ -30,6 +30,12 @@ export interface Snooze {
     until: number;
 }
 
+/** A commit's first line in plain words: "fix(app): tapping …" → "Tapping …". */
+function plainNotes(notes: string): string {
+    const line = notes.split('\n')[0].replace(/^[a-z]+(\([^)]*\))?!?:\s*/i, '').trim();
+    return (line.charAt(0).toUpperCase() + line.slice(1)).slice(0, 140);
+}
+
 /** latest.json as the workflow writes it; null for anything else, including an APK from anywhere but this repository's releases. */
 export function readLatest(value: unknown): NewBuild | null {
     if (!value || typeof value !== 'object') return null;
@@ -42,7 +48,7 @@ export function readLatest(value: unknown): NewBuild | null {
         versionCode,
         runtimeVersion,
         apk,
-        notes: typeof notes === 'string' ? notes.split('\n')[0].slice(0, 140) : '',
+        notes: typeof notes === 'string' ? plainNotes(notes) : '',
         sizeBytes: typeof sizeBytes === 'number' && sizeBytes > 0 ? sizeBytes : null,
     };
 }

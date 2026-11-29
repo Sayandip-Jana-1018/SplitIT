@@ -160,11 +160,14 @@ export function AppUpdatesProvider({ children }: { children: ReactNode }) {
         setProgress(0);
         try {
             const target = new File(Paths.cache, `SplitIT-${offer.versionCode}.apk`);
-            if (target.exists) target.delete();
-            const task = File.createDownloadTask(offer.apk, target, {
-                onProgress: ({ bytesWritten, totalBytes }) => setProgress(totalBytes > 0 ? bytesWritten / totalBytes : null),
-            });
-            const file = await task.downloadAsync();
+            // Already here, whole, from a try that stopped at Android's question: no second download.
+            const whole = target.exists && offer.sizeBytes !== null && target.size === offer.sizeBytes;
+            if (target.exists && !whole) target.delete();
+            const file = whole
+                ? target
+                : await File.createDownloadTask(offer.apk, target, {
+                      onProgress: ({ bytesWritten, totalBytes }) => setProgress(totalBytes > 0 ? bytesWritten / totalBytes : null),
+                  }).downloadAsync();
             if (!file) throw new Error('download stopped');
             setOffer(null);
             await IntentLauncher.startActivityAsync('android.intent.action.VIEW', {
