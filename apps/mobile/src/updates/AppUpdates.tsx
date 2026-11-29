@@ -15,12 +15,13 @@ import * as Application from 'expo-application';
 import { File, Paths } from 'expo-file-system';
 import * as IntentLauncher from 'expo-intent-launcher';
 import * as Updates from 'expo-updates';
-import { RotateCw, X } from 'lucide-react-native';
+import { RotateCw, Sparkles } from 'lucide-react-native';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { AppState, Linking, Platform, Pressable, View } from 'react-native';
+import { AppState, Linking, Platform, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GlassSurface } from '~/glass/GlassSurface';
 import { GlassLayer } from '~/glass/layer';
+import { Appear } from '~/ui/Appear';
 import { useLook } from '~/theme/ThemeProvider';
 import { GlassButton, tap } from '~/ui/GlassButton';
 import { Sheet } from '~/ui/Sheet';
@@ -215,40 +216,56 @@ export function AppUpdatesProvider({ children }: { children: ReactNode }) {
     );
 }
 
-/** "New version ready · Restart", once an over-the-air update has downloaded; it runs at the next start either way. */
+/**
+ * "A new version is ready", once an over-the-air update has downloaded: a card of glass just under
+ * the top bar (never over its buttons), with Later and Restart now. The update runs at the next
+ * start either way; Restart now is for using it straight away.
+ */
 function ReadyNote() {
     const { isUpdatePending, downloadedUpdate } = Updates.useUpdates();
-    const { tokens } = useLook();
-    const insets = useSafeAreaInsets();
     const [dismissed, setDismissed] = useState<string | null>(null);
     const id = downloadedUpdate?.updateId ?? 'pending';
     if (!INSTALLED || !isUpdatePending || dismissed === id) return null;
+    return <ReadyCard onLater={() => setDismissed(id)} onRestart={() => void Updates.reloadAsync().catch(() => undefined)} />;
+}
+
+/** The card itself. */
+function ReadyCard({ onLater, onRestart }: { onLater: () => void; onRestart: () => void }) {
+    const { tokens } = useLook();
+    const insets = useSafeAreaInsets();
     return (
-        <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, top: insets.top + 8, alignItems: 'center' }}>
-            <GlassLayer>
-                <GlassSurface kind="thick" radius={999} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingLeft: 16, paddingRight: 6, paddingVertical: 6 }}>
-                    <Text variant="caption" weight="bold">
-                        New version ready
-                    </Text>
-                    <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel="Restart SplitIT to use the new version"
-                        onPress={() => {
-                            tap();
-                            void Updates.reloadAsync().catch(() => undefined);
-                        }}
-                        style={{ flexDirection: 'row', alignItems: 'center', gap: 6, height: 34, paddingHorizontal: 14, borderRadius: 17, backgroundColor: tokens.accent }}
-                    >
-                        <RotateCw size={14} color={tokens.onAccent} strokeWidth={2.6} />
-                        <Text variant="caption" weight="bold" tone="onAccent">
-                            Restart
+        // Below the top bar: its buttons (you, search, the bell, the look) stay free to tap.
+        <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, top: insets.top + 76, alignItems: 'center', paddingHorizontal: 20 }}>
+            <Appear style={{ width: '100%', maxWidth: 400 }}>
+                <GlassLayer>
+                    <GlassSurface kind="thick" radius={28} style={{ alignItems: 'center', gap: 6, paddingHorizontal: 18, paddingTop: 18, paddingBottom: 14 }}>
+                        <View style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: tokens.accent, marginBottom: 4 }}>
+                            <Sparkles size={20} color={tokens.onAccent} strokeWidth={2.4} />
+                        </View>
+                        <Text variant="heading">A new version is ready</Text>
+                        <Text variant="caption" tone="secondary" style={{ maxWidth: 280 }}>
+                            Restart SplitIT to start using it. It takes a second, and nothing you were doing is lost.
                         </Text>
-                    </Pressable>
-                    <Pressable accessibilityRole="button" accessibilityLabel="Not now" hitSlop={10} onPress={() => setDismissed(id)} style={{ padding: 6 }}>
-                        <X size={16} color={tokens.fg2} strokeWidth={2.6} />
-                    </Pressable>
-                </GlassSurface>
-            </GlassLayer>
+                        <View style={{ flexDirection: 'row', gap: 10, alignSelf: 'stretch', marginTop: 10 }}>
+                            <GlassButton kind="thin" style={{ flex: 1 }} contentStyle={{ height: 46 }} accessibilityLabel="Later: use the new version from the next start" onPress={() => {
+                                tap();
+                                onLater();
+                            }}>
+                                <Text variant="label">Later</Text>
+                            </GlassButton>
+                            <GlassButton kind="accent" style={{ flex: 1.3 }} contentStyle={{ height: 46, flexDirection: 'row', gap: 8 }} accessibilityLabel="Restart SplitIT now to use the new version" onPress={() => {
+                                tap();
+                                onRestart();
+                            }}>
+                                <RotateCw size={16} color={tokens.onAccent} strokeWidth={2.6} />
+                                <Text variant="label" weight="bold" tone="onAccent">
+                                    Restart now
+                                </Text>
+                            </GlassButton>
+                        </View>
+                    </GlassSurface>
+                </GlassLayer>
+            </Appear>
         </View>
     );
 }
