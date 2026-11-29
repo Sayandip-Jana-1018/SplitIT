@@ -83,20 +83,44 @@ export function readingLine(alert: PaymentAlert | null): string {
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const stamp = (at: Date) => `${at.getDate()} ${MONTHS[at.getMonth()]} ${String(at.getHours()).padStart(2, '0')}:${String(at.getMinutes()).padStart(2, '0')}`;
 
-/** The whole week as one masked text, oldest first, ready for the share sheet. */
-export function maskedReport(alerts: KeptAlert[], appName: (id: string) => string, now: Date): string {
-    const apps = new Set(alerts.map((alert) => alert.app)).size;
+/** Words that say money moved. */
+const MOVED = /\b(debited|credited|sent|received|transferred|paid|withdrawn|deposited)\b/i;
+/** Words of the offers, loans, bills and reminders that fill a phone's alerts. */
+const PROMOTION = /cash ?back|\boffer\b|\bloans?\b|\bwin\b|reward|coupon|insurance|\bgold\b|pre-?approved|\bdue\b|statement|\bbill of\b|gift ?card|\bcode\b/i;
+
+/**
+ * An alert the reader turned down, though it is worded like money that moved: worth a person's look,
+ * in case it is a payment in a wording not met before. Offers, loans and bills aren't.
+ */
+export function unsure(alert: Pick<KeptAlert, 'title' | 'text'>): boolean {
+    if (readCaptured(alert) !== null) return false;
+    const words = `${alert.title} ${alert.text}`;
+    return MOVED.test(words) && !PROMOTION.test(words);
+}
+
+/**
+ * The payments as one masked text, oldest first, ready for the share sheet: what was read as a
+ * payment, and what only might be one. Offers, loans, bills and reminders are left out, counted.
+ * `ownNames`: the account holder's own names, hidden wherever they appear ("Asha, ₹15L is ready…").
+ */
+export function maskedReport(alerts: KeptAlert[], appName: (id: string) => string, now: Date, ownNames: readonly string[] = []): string {
+    const kept = alerts.filter((alert) => readCaptured(alert) !== null || unsure(alert));
+    const skipped = alerts.length - kept.length;
+    const apps = new Set(kept.map((alert) => alert.app)).size;
+    const names = ownNames.filter((name) => name.trim().length > 2).map((name) => new RegExp(`\\b${escape(name.trim())}\\b`, 'gi'));
+    const hideOwn = (text: string) => names.reduce((masked, name) => masked.replace(name, 'NAME'), text);
     const lines = [
         `SplitIT capture check · ${stamp(now)}`,
-        `${alerts.length} ${alerts.length === 1 ? 'alert' : 'alerts'} from ${apps} ${apps === 1 ? 'app' : 'apps'}. Masked on the phone: names, UPI IDs, account digits, references, phone numbers and balances.`,
+        `${kept.length} ${kept.length === 1 ? 'alert' : 'alerts'} from ${apps} ${apps === 1 ? 'app' : 'apps'}. Masked on the phone: names, UPI IDs, account digits, references, phone numbers and balances.`,
     ];
-    alerts.forEach((alert, index) => {
+    if (skipped > 0) lines.push(`${skipped} other ${skipped === 1 ? 'message' : 'messages'} (offers, loans, bills, reminders) skipped, not included.`);
+    kept.forEach((alert, index) => {
         const reading = readCaptured(alert);
         // A UPI app's title is often just the person ("Meera Iyer"): a title of only capitalised words
         // is a name, unless it's one capitalised code, an SMS sender ("AX-HDFCBK", "SBIUPI").
         const name = /^\p{Lu}[\p{L}.'-]*(?:\s+\p{Lu}[\p{L}.'-]*){0,3}$/u.test(alert.title.trim()) && !/^[A-Z0-9-]+$/.test(alert.title.trim());
-        const title = alert.title ? `${name ? 'NAME' : maskAlertText(alert.title, reading?.counterparty)} | ` : '';
-        lines.push('', `[${index + 1}] ${appName(alert.app)} · ${stamp(new Date(alert.at))}`, `${title}${maskAlertText(alert.text, reading?.counterparty)}`, `→ ${readingLine(reading)}`);
+        const title = alert.title ? `${name ? 'NAME' : hideOwn(maskAlertText(alert.title, reading?.counterparty))} | ` : '';
+        lines.push('', `[${index + 1}] ${appName(alert.app)} · ${stamp(new Date(alert.at))}`, `${title}${hideOwn(maskAlertText(alert.text, reading?.counterparty))}`, `→ ${reading ? readingLine(reading) : 'not read as a payment, but worded like one'}`);
     });
     return lines.join('\n');
 }

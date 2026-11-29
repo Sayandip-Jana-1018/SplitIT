@@ -55,6 +55,29 @@ describe('what SplitIT read, said without the values', () => {
         expect(report).toContain('AX-HDFCBK | ');
         for (const secret of ['1234', '432111112222', 'RAVI', 'MENON', 'Meera', 'Iyer']) expect(report).not.toContain(secret);
     });
+
+    it('leaves offers, loans and bills out, counted; keeps what might be a payment; hides your own name', () => {
+        const at = new Date(2026, 10, 28, 12, 0).getTime();
+        const report = maskedReport(
+            [
+                { app: 'com.samsung.android.messaging', title: 'AD-HDFCBK-T', text: 'Sent Rs.888.00 From HDFC Bank A/C x1234 To RAVI MENON On 28/11/26 Ref 433311112222', at },
+                { app: 'net.one97.paytm', title: 'Asha, ₹15L is ready to transfer', text: 'Pre-approved • Withdraw in a few taps • No paperwork', at: at + 1 },
+                { app: 'com.phonepe.app', title: 'Why leave your cashback?', text: 'Your guaranteed cashback of up to ₹100* is waiting for you!', at: at + 2 },
+                { app: 'in.amazon.mShop.android.shopping', title: 'Refund Gift Card added', text: 'Refund Gift Card of value Rs.40.00 has been linked to your Amazon Pay balance', at: at + 3 },
+                // Worded like a payment, in a shape the reader doesn't know: kept for a person to look at.
+                { app: 'com.samsung.android.messaging', title: 'VM-NEWBNK', text: 'Asha Sharma, your account was debited towards UPI txn to merchant', at: at + 4 },
+            ],
+            sourceName,
+            new Date(2026, 10, 29, 12, 0),
+            ['Asha', 'Sharma'],
+        );
+        expect(report).toContain('2 alerts from 1 app');
+        expect(report).toContain('3 other messages (offers, loans, bills, reminders) skipped, not included.');
+        expect(report).toContain('→ debit ₹888.00');
+        expect(report).toContain('NAME NAME, your account was debited');
+        expect(report).toContain('→ not read as a payment, but worded like one');
+        for (const left of ['cashback', 'Gift Card', 'Pre-approved', 'Asha', 'Sharma']) expect(report).not.toContain(left);
+    });
 });
 
 describe('the apps capture may read', () => {

@@ -37,6 +37,12 @@ const TRAPS = [
     'Transaction of Rs.900 declined due to insufficient balance',
     'Flat Rs 200 off on your first order. Use code WELCOME200',
     'Dinner at Spice Route was lovely, see you tomorrow', // no money at all
+    // From the owner's test week (masked copy, 29 November), reworded and with made-up numbers:
+    'Refund Gift Card added to your Amazon Pay balance | Refund Gift Card Id XXXX of value Rs.40.00 has been linked to your Amazon Pay balance.',
+    'Bill of INR 4,120.00 for HDFC BANK CREDIT CARD has been generated. Pay 3 days before 13-Dec to avoid late charges.',
+    'From 1 Jan, HDFC Bank will stop UPI SMS alerts up to Rs.500. All UPI email alerts continue.',
+    'Personal Accident Insurance starting @ ₹25/yr*. Buy now!',
+    'Asha, ₹15L is ready to transfer | Pre-approved • Withdraw in a few taps • No paperwork',
 ];
 
 describe('readPaymentAlert', () => {

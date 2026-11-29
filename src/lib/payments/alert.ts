@@ -37,6 +37,9 @@ const NOT_A_PAYMENT = [
     /\bfailed\b|\bdeclined\b|\bunsuccessful\b|\bnot (been )?(processed|completed)\b|\bcould not be\b|\binsufficient\b/i,
     /\brequest(ed|s)? (money|payment|for)\b|\bcollect request\b|\bhas requested\b|\brequested ₹|\brequested rs\b|\bpay request\b/i,
     /\bpre-?approved\b|\bloan of\b|\bcredit limit (of|increased)\b|\beligible\b/i,
+    // A gift card or a store's own balance is no one paying anyone: Amazon Pay's "Refund Gift Card
+    // … of value Rs.40.00 has been linked to your Amazon Pay balance" (a real alert, 28 November).
+    /\bgift ?card\b/i,
 ];
 
 const DEBIT = /\b(debited|deducted|sent|paid|spent|withdrawn|withdrawal|purchase|transferred|txn of|payment of|charged)\b/i;

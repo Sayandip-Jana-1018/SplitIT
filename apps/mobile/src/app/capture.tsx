@@ -5,34 +5,31 @@
  * you to Android's Notification access, shows that it's alive and what it read from each alert,
  * shares a masked copy to check the reading against, and turns off deleting everything.
  *
- * Nothing becomes an expense yet: that comes once the week shows the reading is right for your
- * bank. Where capture can't run (the web preview, iPhone), the same screen shows sample alerts.
+ * Only payments show (ReviewList.tsx): to review, then decided, by day. Offers, loans, bills and
+ * reminders are skipped, counted on the card at the top, never listed. Where capture can't run
+ * (the web preview, iPhone), the same screen shows sample alerts.
  */
 import { useFocusEffect } from 'expo-router';
-import { ArrowDownLeft, ArrowUpRight, Ban, BellRing, Share2, ShieldCheck, Smartphone, Trash2, type LucideIcon } from 'lucide-react-native';
-import { useCallback, useEffect, useState } from 'react';
+import { BellRing, Share2, ShieldCheck, Smartphone, Trash2, type LucideIcon } from 'lucide-react-native';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, AppState, Platform, Pressable, Share, View } from 'react-native';
-import { payeeOf } from '@/lib/payments/alert';
 import { captureAvailable, capturedAlerts, captureStatus, openAppInfo, openNotificationAccess, setCaptureNotify, startCapture, stopCapture, wakeCapture, type CapturedAlert, type CaptureStatus } from '../../modules/payment-alerts';
 import { maskedReport, readCaptured } from '~/capture/mask';
 import { mergeAlerts } from '~/capture/payments';
-import { ReviewList } from '~/capture/ReviewList';
+import { DecidedList, ReviewList, useReviewed } from '~/capture/ReviewList';
 import { SAMPLE_ALERTS } from '~/capture/samples';
 import { CAPTURE_SOURCES, sourceName } from '~/capture/sources';
+import { useAuth } from '~/auth/AuthProvider';
 import { GlassSurface } from '~/glass/GlassSurface';
 import { notificationTime } from '~/notifications/text';
 import { useLook } from '~/theme/ThemeProvider';
 import { GlassButton } from '~/ui/GlassButton';
 import { Header } from '~/ui/Header';
-import { rupees } from '~/ui/money';
 import { Screen } from '~/ui/Screen';
 import { Text } from '~/ui/Text';
 import { useToast } from '~/ui/Toast';
 
 const DAY_MS = 86_400_000;
-const SHOWN = 60;
-/** Alerts shown before "Show all". */
-const FEW = 5;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const day = (at: number) => `${new Date(at).getDate()} ${MONTHS[new Date(at).getMonth()]}`;
 
@@ -79,6 +76,14 @@ export default function Capture() {
     const preview = !captureAvailable;
     const on = Boolean(status?.capturing);
     const now = new Date();
+    const auth = useAuth();
+    const { reviewed, decide } = useReviewed();
+    const shown = preview ? SAMPLE_ALERTS : alerts;
+    // Only payments are listed; everything else is counted, as skipped.
+    const payments = useMemo(() => mergeAlerts(shown), [shown]);
+    const skipped = useMemo(() => shown.filter((alert) => readCaptured(alert) === null).length, [shown]);
+    // Your own name is hidden in the copy too ("Sayandip, ₹15L is ready…").
+    const ownNames = (auth.me?.name ?? '').split(/s+/);
 
     const turnOn = () => {
         if (preview) return toast('Payment capture works in the Android app', 'info');
@@ -101,33 +106,28 @@ export default function Capture() {
             },
         ]);
 
-    const share = () => void Share.share({ message: maskedReport(alerts, sourceName, now) });
+    const share = () => void Share.share({ message: maskedReport(alerts, sourceName, now, ownNames) });
 
     return (
         <Screen tabBar={false} onRefresh={async () => reload()}>
-            <Header title="Payment capture" eyebrow={on ? 'Test week' : 'Android · optional'} />
+            <Header title="Payment capture" eyebrow={on ? 'On · this phone only' : 'Android · optional'} />
 
-            {on && status ? <Health status={status} payments={mergeAlerts(alerts).length} other={alerts.filter((alert) => readCaptured(alert) === null).length} now={now} onChange={reload} /> : <Intro onTurnOn={turnOn} />}
+            {on && status ? <Health status={status} payments={payments.length} skipped={skipped} now={now} onChange={reload} /> : <Intro onTurnOn={turnOn} />}
 
-            {on || preview ? <ReviewList alerts={preview ? SAMPLE_ALERTS : alerts} now={now} /> : null}
-
-            {on || preview ? (
-                <View style={{ gap: 16, marginTop: 6 }}>
-                    <View style={{ alignItems: 'center', gap: 2 }}>
-                        <Text variant="heading" onLiquid>
-                            {preview ? 'What it looks like' : 'What it noticed'}
-                        </Text>
-                        <Text variant="caption" tone="secondary" onLiquid numberOfLines={1} style={{ alignSelf: 'stretch' }}>
-                            Newest first · kept 14 days
-                        </Text>
-                    </View>
-                    <Alerts alerts={preview ? SAMPLE_ALERTS : alerts} now={now} />
-                    {preview ? (
-                        <Text variant="caption" tone="secondary" onLiquid>
-                            Sample alerts. On an Android phone, this shows what it really noticed.
-                        </Text>
-                    ) : null}
-                </View>
+            {(on || preview) && reviewed ? (
+                payments.length === 0 ? (
+                    <NothingYet />
+                ) : (
+                    <>
+                        <ReviewList payments={payments} reviewed={reviewed} decide={decide} now={now} />
+                        <DecidedList payments={payments} reviewed={reviewed} now={now} />
+                    </>
+                )
+            ) : null}
+            {preview ? (
+                <Text variant="caption" tone="secondary" onLiquid>
+                    Sample payments. On an Android phone, these are the ones it really noticed.
+                </Text>
             ) : null}
 
             {on ? (
@@ -174,10 +174,10 @@ function Intro({ onTurnOn }: { onTurnOn: () => void }) {
 
             <GlassSurface kind="thin" style={{ paddingHorizontal: 20, paddingVertical: 16, gap: 6, alignItems: 'center' }}>
                 <Text variant="eyebrow" tone="accent">
-                    This week: a test
+                    How it works
                 </Text>
                 <Text variant="caption" tone="secondary">
-                    For now it only collects, to check it reads your bank’s alerts right. Nothing becomes an expense yet. After a week, share a masked copy so the reading can be checked.
+                    Each payment waits for you in To review: split it, mark what you owed as paid, or ignore it. Offers, loans and bill reminders are skipped. Nothing is saved until you choose.
                 </Text>
             </GlassSurface>
 
@@ -212,8 +212,8 @@ function Point({ icon: Icon, title, body, first }: { icon: LucideIcon; title: st
 }
 
 /** Whether it's alive: access given, alerts arriving, and what to do when they stop. */
-/** `payments`: one per real payment, however many alerts it fired; `other`: alerts that weren't payments. */
-function Health({ status, payments, other, now, onChange }: { status: CaptureStatus; payments: number; other: number; now: Date; onChange: () => void }) {
+/** `payments`: one per real payment, however many alerts it fired; `skipped`: offers, loans, bills and the like. */
+function Health({ status, payments, skipped, now, onChange }: { status: CaptureStatus; payments: number; skipped: number; now: Date; onChange: () => void }) {
     const { tokens } = useLook();
     const lastSign = status.lastAt ?? status.since ?? now.getTime();
     // Android paused the listener after it last connected: nothing arrives until it is woken.
@@ -260,9 +260,8 @@ function Health({ status, payments, other, now, onChange }: { status: CaptureSta
             {status.access ? (
                 <>
                     <View style={{ flexDirection: 'row', borderTopWidth: 1, borderTopColor: tokens.border, paddingTop: 12 }}>
-                        <Figure value={status.count} label="alerts" />
-                        <Figure value={payments} label="payments" />
-                        <Figure value={other} label="not payments" />
+                        <Figure value={payments} label={payments === 1 ? 'payment' : 'payments'} />
+                        <Figure value={skipped} label="skipped" />
                     </View>
                     {/* Its own notification when a payment is noticed, on unless you turn it off. */}
                     <Pressable
@@ -310,71 +309,20 @@ function Figure({ value, label }: { value: number; label: string }) {
     );
 }
 
-/**
- * Newest first: what SplitIT read from each (an amount and who), or that it isn't a payment. Only
- * the newest few unless you ask, so the screen stays short as alerts pile up: every alert is still
- * kept (for the masked copy) until it is 14 days old, and payments you decided leave "To review".
- */
-function Alerts({ alerts, now }: { alerts: CapturedAlert[]; now: Date }) {
+/** No payment noticed yet (offers and the like don't count). */
+function NothingYet() {
     const { tokens } = useLook();
-    const [all, setAll] = useState(false);
-    if (alerts.length === 0) {
-        return (
-            <GlassSurface style={{ alignItems: 'center', gap: 8, paddingHorizontal: 20, paddingVertical: 26 }}>
-                <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: tokens.chip, alignItems: 'center', justifyContent: 'center' }}>
-                    <BellRing size={22} color={tokens.fg2} strokeWidth={2.2} />
-                </View>
-                <Text variant="label" weight="bold">
-                    Nothing yet
-                </Text>
-                <Text variant="caption" tone="secondary" style={{ maxWidth: 260 }}>
-                    Pay someone or get paid, and its alert shows here within a moment.
-                </Text>
-            </GlassSurface>
-        );
-    }
-    const newest = [...alerts].reverse().slice(0, all ? SHOWN : FEW);
     return (
-        <View style={{ gap: 8 }}>
-            <GlassSurface style={{ paddingHorizontal: 18, paddingVertical: 2 }}>
-                {newest.map((alert, index) => {
-                    const payment = readCaptured(alert);
-                    const Icon = payment ? (payment.direction === 'credit' ? ArrowDownLeft : ArrowUpRight) : Ban;
-                    const who = payment ? payeeOf(payment) : '';
-                    const tint = payment ? (payment.direction === 'credit' ? tokens.moneyIn : tokens.moneyOut) : tokens.fg3;
-                    return (
-                        <View key={alert.id} style={{ alignItems: 'center', gap: 4, paddingVertical: 16, borderTopWidth: index === 0 ? 0 : 1, borderTopColor: tokens.border }}>
-                            {/* What SplitIT read, centred: which way, how much, and who. */}
-                            <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8, maxWidth: '100%' }}>
-                                <View style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: tokens.chip, alignItems: 'center', justifyContent: 'center' }}>
-                                    <Icon size={14} color={tint} strokeWidth={2.6} />
-                                </View>
-                                <Text variant="label" weight="bold" tone={payment ? 'primary' : 'muted'} numberOfLines={1} style={{ flexShrink: 1 }}>
-                                    {payment ? `${rupees(payment.amount)} ${payment.direction === 'credit' ? 'from' : 'to'} ${who || payment.vpa || 'someone'}` : 'Not a payment'}
-                                </Text>
-                            </View>
-                            <Text variant="caption" tone="muted" tabular numberOfLines={1} style={{ alignSelf: 'stretch' }}>
-                                {sourceName(alert.app)} · {notificationTime(new Date(alert.at), now)}
-                            </Text>
-                            <Text variant="caption" tone="secondary" numberOfLines={2} style={{ maxWidth: 300 }}>
-                                {alert.text}
-                            </Text>
-                        </View>
-                    );
-                })}
-            </GlassSurface>
-            {alerts.length > FEW ? (
-                <GlassButton kind="thin" contentStyle={{ height: 44, paddingHorizontal: 20 }} style={{ alignSelf: 'center' }} onPress={() => setAll((shown) => !shown)}>
-                    <Text variant="caption" weight="bold">
-                        {all ? 'Show fewer' : `Show all ${Math.min(alerts.length, SHOWN)}`}
-                    </Text>
-                </GlassButton>
-            ) : null}
-            {all && alerts.length > SHOWN ? (
-                <Text variant="caption" tone="secondary" onLiquid>
-                    And {alerts.length - SHOWN} older, all in the masked copy.
-                </Text>
-            ) : null}
-        </View>
+        <GlassSurface style={{ alignItems: 'center', gap: 8, paddingHorizontal: 20, paddingVertical: 26 }}>
+            <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: tokens.chip, alignItems: 'center', justifyContent: 'center' }}>
+                <BellRing size={22} color={tokens.fg2} strokeWidth={2.2} />
+            </View>
+            <Text variant="label" weight="bold">
+                No payments yet
+            </Text>
+            <Text variant="caption" tone="secondary" style={{ maxWidth: 260 }}>
+                Pay someone or get paid, and it shows here within a moment. Offers and bill reminders are skipped.
+            </Text>
+        </GlassSurface>
     );
 }

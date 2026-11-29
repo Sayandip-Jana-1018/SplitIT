@@ -41,7 +41,8 @@ describe('payment capture keeps alert text on the phone', () => {
 
     it('shares only the masked copy, and only when you tap it', () => {
         const screen = read('src/app/capture.tsx');
-        expect([...screen.matchAll(/Share\.share\(([^\n]*)\)/g)].map((match) => match[1])).toEqual(['{ message: maskedReport(alerts, sourceName, now) }']);
+        // ownNames only hides your own name in it too.
+        expect([...screen.matchAll(/Share\.share\(([^\n]*)\)/g)].map((match) => match[1])).toEqual(['{ message: maskedReport(alerts, sourceName, now, ownNames) }']);
         expect(screen).not.toMatch(/from '~\/api'|\bfetch\(|Sentry\.|reportError\(/);
     });
 });
