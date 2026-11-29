@@ -102,6 +102,7 @@ function Frame() {
                             <Stack.Screen name="email-code" />
                             <Stack.Screen name="code" />
                             <Stack.Screen name="your-name" />
+                            <Stack.Screen name="auth" options={{ animation: 'none' }} />
                             <Stack.Screen name="(tabs)" />
                             <Stack.Screen name="group/[id]" />
                             <Stack.Screen name="chat/[id]" />
