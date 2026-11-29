@@ -6,7 +6,7 @@ import { describe, expect, it } from 'vitest';
  * signing part of the app/build.gradle that `expo prebuild` generates.
  */
 
-const { addReleaseSigning } = createRequire(import.meta.url)('../../apps/mobile/plugins/withReleaseSigning.js') as { addReleaseSigning: (gradle: string) => string };
+const { addReleaseSigning } = createRequire(import.meta.url)('../../apps/mobile/plugins/releaseSigning.js') as { addReleaseSigning: (gradle: string) => string };
 
 const GENERATED = `android {
     signingConfigs {
