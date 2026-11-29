@@ -20,6 +20,7 @@ import { ShareReceiver } from '~/ui/ShareReceiver';
 import { ToastProvider } from '~/ui/Toast';
 import { AuthProvider } from '~/auth/AuthProvider';
 import { PushProvider } from '~/notifications/PushProvider';
+import { AppUpdatesProvider } from '~/updates/AppUpdates';
 import { reportError, startMonitoring, wrapRoot } from '~/monitoring';
 
 startMonitoring();
@@ -91,6 +92,7 @@ function Frame() {
                     <AuthProvider>
                     <LedgerProvider>
                     <PushProvider>
+                    <AppUpdatesProvider>
                     <NavigationTheme value={navigationTheme}>
                         <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: 'transparent' }, animation: 'fade' }}>
                             <Stack.Screen name="index" />
@@ -124,6 +126,7 @@ function Frame() {
                         </Stack>
                         <ShareReceiver />
                     </NavigationTheme>
+                    </AppUpdatesProvider>
                     </PushProvider>
                     </LedgerProvider>
                     </AuthProvider>

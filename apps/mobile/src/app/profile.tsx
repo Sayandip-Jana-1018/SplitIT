@@ -2,9 +2,8 @@
  * You. Signed in: your name, email and UPI ID, how the app looks, and signing out, here or on
  * every device. Trying the demo: the made-up account, starting the demo over, and leaving it.
  */
-import Constants from 'expo-constants';
 import { router } from 'expo-router';
-import { Bell, BellRing, ChevronRight, CircleHelp, Contact as ContactIcon, LogOut, Palette, PenLine, RotateCcw, ShieldCheck, type LucideIcon } from 'lucide-react-native';
+import { Bell, BellRing, ChevronRight, CircleHelp, Contact as ContactIcon, Download, LogOut, Palette, PenLine, RotateCcw, ShieldCheck, type LucideIcon } from 'lucide-react-native';
 import { captureAvailable, captureStatus } from '../../modules/payment-alerts';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -23,6 +22,7 @@ import { Screen } from '~/ui/Screen';
 import { Sheet } from '~/ui/Sheet';
 import { Text } from '~/ui/Text';
 import { useToast } from '~/ui/Toast';
+import { buildLabel, useAppUpdates } from '~/updates/AppUpdates';
 
 interface Row {
     icon: LucideIcon;
@@ -35,9 +35,8 @@ interface Row {
 
 type Asking = 'sign_out' | 'everywhere' | 'restart' | null;
 
-/** "0.1.0 · build 12" in an installed app; just the version in Expo Go, which has no build of its own. */
-const config = Constants.expoConfig;
-const VERSION = [config?.version, config?.android?.versionCode ? `build ${config.android.versionCode}` : null].filter(Boolean).join(' · ');
+/** "0.1.0 · build 57 · updated 29 Nov" in the installed app (read from the phone, so an over-the-air update can't change it). */
+const VERSION = buildLabel();
 
 /** Back to Welcome, with nothing to go back to. */
 function toWelcome() {
@@ -61,6 +60,7 @@ export default function Profile() {
 
     const soon = (message: string) => () => toast(message, 'info');
     const push = usePush();
+    const updates = useAppUpdates();
     const notifications = () => {
         if (push.state === 'unsupported') return toast('Notifications work in the installed app, not in this preview', 'info');
         if (push.state === 'off')
@@ -78,6 +78,7 @@ export default function Profile() {
         // Payment capture: Android only, and off until you turn it on.
         { icon: BellRing, label: 'Payment capture', onPress: () => router.push('/capture'), detail: captureAvailable ? (captureStatus()?.capturing ? 'On' : 'Off') : 'Android' },
         { icon: ShieldCheck, label: 'Privacy and data', onPress: () => router.push('/privacy') },
+        { icon: Download, label: 'App updates', onPress: () => void updates.checkNow(), detail: updates.checking ? 'Checking…' : 'Check' },
         { icon: CircleHelp, label: 'Help', onPress: soon('Help arrives before the store release'), soon: true },
         ...(signedIn ? [] : [{ icon: RotateCcw, label: 'Start the demo over', onPress: () => setAsking('restart') }]),
     ];

@@ -1,10 +1,19 @@
-# The phone app as an APK to install, built on GitHub's machines: a native Android build
-# would hold the laptop's CPU at full load for 15-25 minutes, and with one fan it can't take
-# that heat. Every push to feat/app that touches the app, or the website code it shares,
-# builds one; it is the run's "splitit-apk" artifact.
+# How the phone app reaches phones, without the Play Store. Every push to feat/app that touches the
+# app, or the website code it shares, does two things:
+#
+# 1. An over-the-air update (EAS Update, channel "production"): the new code, which installed apps
+#    fetch quietly when they open (apps/mobile/src/updates/AppUpdates.tsx). Needs the EXPO_TOKEN
+#    secret; without it this step is skipped, not failed.
+# 2. A new APK, only when the native parts changed. Over-the-air code only runs on a build with the
+#    same native parts, a "runtime": a fingerprint of them (app.json, runtimeVersion "fingerprint").
+#    When this code's runtime differs from the newest release's, the APK is built here on GitHub's
+#    machines (a native build would hold the laptop's CPU at full load for 15-25 minutes, and with
+#    one fan it can't take that heat) and published as a GitHub release "app-v<run>", with
+#    latest.json beside it. Installed apps read that file and offer the new build (newBuild.ts).
+#    Running this workflow by hand always builds one.
 #
 # The APK is signed with React Native's standard debug key, which is fine for installing on
-# your own phone and not for a store. Each build's versionCode is the run number, so a newer
+# friends' phones and not for a store. Each build's versionCode is the run number, so a newer
 # APK always installs over an older one.
 name: App APK
 
@@ -17,7 +26,7 @@ on:
       - apps/mobile/**
       - src/lib/**
       - .github/workflows/app-apk.yml
-      # Notes don't change the app: a README edit shouldn't cost a 20-minute build.
+      # Notes don't change the app: a README edit shouldn't cost a build or an update.
       - '!**/*.md'
 
 permissions:
@@ -30,9 +39,9 @@ concurrency:
 
 jobs:
   check:
-    # An app that doesn't type-check or breaks its own lint rules isn't built. The app's types
-    # reach into the website code it shares (src/lib, which uses zod), so this job installs the
-    # website's packages as well as the app's. The build below doesn't: its environment stays
+    # An app that doesn't type-check or breaks its own lint rules isn't built or sent. The app's
+    # types reach into the website code it shares (src/lib, which uses zod), so this job installs
+    # the website's packages as well as the app's. The jobs below don't: their environment stays
     # exactly as it was.
     name: Type-check and lint
     runs-on: ubuntu-latest
@@ -65,11 +74,128 @@ jobs:
         working-directory: apps/mobile
         run: npx eslint . --max-warnings 0
 
-  apk:
-    name: Android APK
+  runtime:
+    # The runtime this code needs, and whether a build for it is out yet. The Firebase file is
+    # written here too, as in the build: it is part of the app's config, so part of the fingerprint.
+    name: Runtime
     needs: check
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs:
+      runtime: ${{ steps.runtime.outputs.runtime }}
+      build: ${{ steps.released.outputs.build }}
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Firebase config, as the build has it
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: if [ -n "$GOOGLE_SERVICES_JSON" ]; then printf '%s' "$GOOGLE_SERVICES_JSON" > google-services.json; fi
+
+      - name: This code's runtime
+        id: runtime
+        run: |
+          runtime=$(npx expo-updates runtimeversion:resolve --platform android | node -e "let s = ''; process.stdin.on('data', (d) => (s += d)).on('end', () => console.log(JSON.parse(s.slice(s.indexOf('{'))).runtimeVersion))")
+          test -n "$runtime"
+          echo "runtime=$runtime" >> "$GITHUB_OUTPUT"
+          echo "Runtime: $runtime"
+
+      - name: The newest release's runtime
+        id: released
+        env:
+          RUNTIME: ${{ steps.runtime.outputs.runtime }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          released=$(curl -fsSL "https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/latest.json" | node -e "let s = ''; process.stdin.on('data', (d) => (s += d)).on('end', () => { try { console.log(JSON.parse(s).runtimeVersion ?? '') } catch { console.log('') } })" || true)
+          echo "Released runtime: ${released:-none}"
+          if [ "$EVENT" = "workflow_dispatch" ] || [ "$released" != "$RUNTIME" ]; then
+            echo "build=true" >> "$GITHUB_OUTPUT"
+            echo "A new APK is needed."
+          else
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            echo "Same native parts as the newest release: the over-the-air update is enough."
+          fi
+
+  update:
+    name: Over-the-air update
+    needs: runtime
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - name: Check out
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/mobile/package-lock.json
+
+      - name: Install
+        run: npm ci
+
+      - name: Firebase config, as the build has it
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: if [ -n "$GOOGLE_SERVICES_JSON" ]; then printf '%s' "$GOOGLE_SERVICES_JSON" > google-services.json; fi
+
+      # The update must be for the runtime worked out above, or no installed build would take it.
+      - name: Publish
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          RUNTIME: ${{ needs.runtime.outputs.runtime }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+        run: |
+          if [ -z "$EXPO_TOKEN" ]; then
+            echo "::notice::No EXPO_TOKEN secret: no over-the-air update this time."
+            exit 0
+          fi
+          message="${COMMIT_MESSAGE%%$'\n'*}"
+          npx --yes eas-cli@27.11.0 update --channel production --environment production --platform android \
+            --message "${message:-Update from ${GITHUB_SHA::7}}" --non-interactive --json > update.json
+          published=$(node -e "const seen = new Set(); const walk = (v) => { if (Array.isArray(v)) v.forEach(walk); else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) k === 'runtimeVersion' && typeof x === 'string' ? seen.add(x) : walk(x); }; walk(JSON.parse(require('fs').readFileSync('update.json', 'utf8'))); console.log([...seen].join(','))")
+          echo "Published for runtime: $published"
+          if [ "$published" != "$RUNTIME" ]; then
+            echo "::error::The update was published for runtime '$published', not '$RUNTIME': installed builds won't take it."
+            exit 1
+          fi
+
+      # Crash reports from code that came over the air read as code, not as minified lines.
+      - name: Source maps for crash reports
+        continue-on-error: true
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+        run: |
+          if [ -z "$SENTRY_AUTH_TOKEN" ] || [ -z "$EXPO_TOKEN" ] || [ ! -d dist ]; then exit 0; fi
+          npx sentry-expo-upload-sourcemaps dist
+
+  apk:
+    name: Android APK
+    needs: runtime
+    if: needs.runtime.outputs.build == 'true'
+    runs-on: ubuntu-latest
     timeout-minutes: 60
+    permissions:
+      contents: write
     defaults:
       run:
         working-directory: apps/mobile
@@ -132,6 +258,18 @@ jobs:
           if [ -z "$SENTRY_AUTH_TOKEN" ]; then export SENTRY_DISABLE_AUTO_UPLOAD=true; fi
           ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon
 
+      # The runtime the build embedded must be the one the updates are published for.
+      - name: Check the APK's runtime
+        env:
+          RUNTIME: ${{ needs.runtime.outputs.runtime }}
+        run: |
+          if unzip -p android/app/build/outputs/apk/release/app-release.apk | grep -aq "$RUNTIME"; then
+            echo "The APK is built for runtime $RUNTIME."
+          else
+            echo "::error::The APK doesn't carry runtime $RUNTIME: over-the-air updates wouldn't reach it."
+            exit 1
+          fi
+
       - name: Keep the APK
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
@@ -139,3 +277,29 @@ jobs:
           path: apps/mobile/android/app/build/outputs/apk/release/app-release.apk
           retention-days: 30
           if-no-files-found: error
+
+      # A public release: installed apps read latest.json from the newest one and offer the APK.
+      - name: Publish it as a release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUNTIME: ${{ needs.runtime.outputs.runtime }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message }}
+          RUN: ${{ github.run_number }}
+        run: |
+          notes="${COMMIT_MESSAGE%%$'\n'*}"
+          notes="${notes:-Build $RUN}"
+          cp android/app/build/outputs/apk/release/app-release.apk "SplitIT-$RUN.apk"
+          NOTES="$notes" node -e "
+            const fs = require('fs');
+            const run = Number(process.env.RUN);
+            fs.writeFileSync('latest.json', JSON.stringify({
+              versionCode: run,
+              runtimeVersion: process.env.RUNTIME,
+              apk: 'https://github.com/' + process.env.GITHUB_REPOSITORY + '/releases/download/app-v' + run + '/SplitIT-' + run + '.apk',
+              notes: process.env.NOTES,
+              sizeBytes: fs.statSync('SplitIT-' + run + '.apk').size,
+              publishedAt: new Date().toISOString(),
+            }, null, 2));
+          "
+          gh release create "app-v$RUN" "SplitIT-$RUN.apk" latest.json \
+            --title "SplitIT build $RUN" --notes "$notes" --target "$GITHUB_SHA" --latest

@@ -8,6 +8,18 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "backgroundColor": "#000000",
+    "owner": "sayandip-sjs-team",
+    "runtimeVersion": {
+      "policy": "fingerprint"
+    },
+    "updates": {
+      "url": "https://u.expo.dev/253a6925-cb60-4616-8f3f-a0dbaa890b68",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0,
+      "requestHeaders": {
+        "expo-channel-name": "production"
+      }
+    },
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "app.splitit"
@@ -30,7 +42,8 @@
           "category": ["DEFAULT"],
           "data": [{ "mimeType": "image/*" }]
         }
-      ]
+      ],
+      "permissions": ["android.permission.REQUEST_INSTALL_PACKAGES"]
     },
     "web": {
       "favicon": "./assets/favicon.png",
@@ -92,6 +105,11 @@
           "url": "https://sentry.io/"
         }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "253a6925-cb60-4616-8f3f-a0dbaa890b68"
+      }
+    }
   }
 }
