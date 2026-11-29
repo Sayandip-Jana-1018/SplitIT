@@ -522,9 +522,12 @@ function ExpenseForm({ original, startGroup, scanned }: { original?: Expense; st
                                             ) : null}
                                         </View>
                                     ) : (
-                                        <Text variant="caption" tone="muted">
-                                            Not in it
-                                        </Text>
+                                        // The whole right side brings them back in, not just their name.
+                                        <Pressable accessibilityRole="button" accessibilityLabel={`Put ${firstName(id)} back in the split`} onPress={() => toggleIn(id)} hitSlop={8} style={{ minWidth: 112, height: 40, alignItems: 'flex-end', justifyContent: 'center' }}>
+                                            <Text variant="caption" tone="muted">
+                                                Not in it
+                                            </Text>
+                                        </Pressable>
                                     )}
                                 </View>
                             );
