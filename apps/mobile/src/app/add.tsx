@@ -487,9 +487,9 @@ function ExpenseForm({ original, startGroup, scanned }: { original?: Expense; st
                                         style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}
                                     >
                                         <View>
-                                            <View style={{ opacity: included ? 1 : 0.4 }}>
-                                                <Avatar name={personOf(id).name} image={personOf(id).image} size={34} />
-                                            </View>
+                                            <Avatar name={personOf(id).name} image={personOf(id).image} size={34} />
+                                            {/* Out: dimmed by a veil, not made see-through, so the initials under a photo stay hidden. */}
+                                            {included ? null : <View style={{ position: 'absolute', top: 0, left: 0, width: 34, height: 34, borderRadius: 17, backgroundColor: tokens.bg, opacity: 0.6 }} />}
                                             {included ? (
                                                 <View style={{ position: 'absolute', right: -4, bottom: -4, width: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: tokens.accent }}>
                                                     <Check size={11} color={tokens.onAccent} strokeWidth={3.4} />

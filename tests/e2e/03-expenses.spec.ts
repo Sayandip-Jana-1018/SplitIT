@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { addExpense, memberRow, test, twoInAGroup } from './support';
+import { addExpense, amountField, memberRow, test, twoInAGroup } from './support';
 
 /*
  * Flow 3: expenses, split equally and by chosen amounts, and what each leaves
@@ -13,7 +13,7 @@ test('an equal and a custom expense leave each person owing what they should', a
     await addExpense(ashaPhone, group.id, { title: 'Dinner', rupees: 900 });
     await expect(ashaPhone.getByRole('button', { name: /Dinner/ })).toBeVisible();
 
-    // ₹300 by amounts: Asha's ₹100, and the last person gets the remainder, ₹200.
+    // ₹300 by amounts: Asha types her ₹100, and Bala shares the rest, ₹200.
     await addExpense(ashaPhone, group.id, { title: 'Snacks', rupees: 300, custom: { [asha.name]: 100 }, remainder: { [bala.name]: 200 } });
     await expect(ashaPhone.getByRole('button', { name: /Snacks/ })).toBeVisible();
 
@@ -32,8 +32,8 @@ test('a custom split that comes to more than the amount can\'t be saved', async 
     await ashaPhone.goto(`/transactions/new?groupId=${group.id}`);
     await ashaPhone.getByLabel('Amount in rupees').fill('300');
     await ashaPhone.getByLabel('Expense title').fill('Fuel');
-    await ashaPhone.getByRole('tab', { name: 'Custom' }).click();
-    await ashaPhone.getByLabel(`Amount for ${asha.name}`).fill('350');
+    await (await amountField(ashaPhone, asha.name)).fill('350');
+    await expect(ashaPhone.getByText('₹50 more than the expense: lower someone’s amount')).toBeVisible();
     await expect(ashaPhone.getByRole('button', { name: /^Add ₹/ })).toBeDisabled();
 });
 

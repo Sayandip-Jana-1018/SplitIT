@@ -145,9 +145,19 @@ export async function memberRow(page: Page, groupId: string, name: string) {
 }
 
 /**
+ * A person's amount field in the composer's "Who's in" list: "Your amount" for
+ * whoever is signed in, "Bala’s amount" for anyone else (by first name).
+ */
+export async function amountField(page: Page, name: string) {
+    await expect(page.getByRole('button', { name: /^In the split:/ }).first()).toBeVisible();
+    const theirs = page.getByLabel(new RegExp(`^${name.split(' ')[0]}’s amount`));
+    return (await theirs.count()) > 0 ? theirs : page.getByLabel(/^Your amount/);
+}
+
+/**
  * Adds an expense from the composer, paid by whoever is signed in. `custom`
- * gives each named person's share in rupees, and `remainder` what the composer
- * must then work out for the last person, whose share it fills in itself.
+ * types each named person's share in rupees, and `remainder` is what the
+ * composer must then work out for the others, shown in their empty fields.
  * Without `custom` the split is equal.
  */
 export async function addExpense(
@@ -158,14 +168,13 @@ export async function addExpense(
     await page.goto(`/transactions/new?groupId=${groupId}`);
     await page.getByLabel('Amount in rupees').fill(String(expense.rupees));
     await page.getByLabel('Expense title').fill(expense.title);
-    if (expense.custom) {
-        await page.getByRole('tab', { name: 'Custom' }).click();
-        for (const [name, rupees] of Object.entries(expense.custom)) {
-            await page.getByLabel(`Amount for ${name}`).fill(String(rupees));
-        }
-        for (const [name, rupees] of Object.entries(expense.remainder ?? {})) {
-            await expect(page.getByLabel(`Amount for ${name}`)).toHaveValue(rupees.toFixed(2));
-        }
+    for (const [name, rupees] of Object.entries(expense.custom ?? {})) {
+        await (await amountField(page, name)).fill(String(rupees));
+    }
+    for (const [name, rupees] of Object.entries(expense.remainder ?? {})) {
+        const field = await amountField(page, name);
+        await expect(field).toHaveValue('');
+        await expect(field).toHaveAttribute('placeholder', String(rupees));
     }
     await page.getByRole('button', { name: /^Add ₹/ }).click();
     await expect(page).toHaveURL(/\/transactions$/);
