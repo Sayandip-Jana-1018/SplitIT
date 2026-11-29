@@ -104,7 +104,8 @@
           "project": "splitit-app",
           "url": "https://sentry.io/"
         }
-      ]
+      ],
+      "./plugins/withReleaseSigning"
     ],
     "extra": {
       "eas": {

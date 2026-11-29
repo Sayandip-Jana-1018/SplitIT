@@ -12,9 +12,11 @@
 #    latest.json beside it. Installed apps read that file and offer the new build (newBuild.ts).
 #    Running this workflow by hand always builds one.
 #
-# The APK is signed with React Native's standard debug key, which is fine for installing on
-# friends' phones and not for a store. Each build's versionCode is the run number, so a newer
-# APK always installs over an older one.
+# The APK is signed with SplitIT's own release key (since 29 November; apps/mobile/plugins/
+# withReleaseSigning.js), from the ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD secrets.
+# Android installs an update only over an app signed with the same key, so a release is never
+# built without it, and the APK's certificate is checked against the key's fingerprint before it
+# is published. Each build's versionCode is the run number, so a newer APK installs over an older one.
 name: App APK
 
 on:
@@ -247,6 +249,19 @@ jobs:
       - name: Generate the Android project
         run: npx expo prebuild --platform android --no-install
 
+      # The release key, written outside the checkout for this run only.
+      - name: Release signing key
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ] || [ -z "$ANDROID_KEYSTORE_PASSWORD" ]; then
+            echo "::error::No release key (ANDROID_KEYSTORE_BASE64, ANDROID_KEYSTORE_PASSWORD): phones only take updates signed with it."
+            exit 1
+          fi
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/splitit-release.p12"
+          echo "SPLITIT_KEYSTORE=$RUNNER_TEMP/splitit-release.p12" >> "$GITHUB_ENV"
+
       # 64-bit ARM only: every phone sold in years, and a quarter of the build time.
       # Crash reports (Sentry) get readable stack traces only with source maps, which need
       # a SENTRY_AUTH_TOKEN secret; without it the upload is skipped, not failed.
@@ -254,9 +269,25 @@ jobs:
         working-directory: apps/mobile/android
         env:
           SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SPLITIT_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          SPLITIT_KEY_ALIAS: splitit
         run: |
           if [ -z "$SENTRY_AUTH_TOKEN" ]; then export SENTRY_DISABLE_AUTO_UPLOAD=true; fi
           ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a --no-daemon
+
+      # Signed with the release key, and nothing else: its certificate's SHA-256 is public.
+      - name: Check the APK's signature
+        env:
+          RELEASE_CERT_SHA256: 00fd6fc1b8ea6dd19a3e40434b86e59ab1c6d1e2fcb38ffa3966e3bec50272a8
+        run: |
+          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner"
+          certs=$("$apksigner" verify --print-certs android/app/build/outputs/apk/release/app-release.apk)
+          echo "$certs" | grep -i "SHA-256 digest"
+          if [ "$(echo "$certs" | grep -ci "certificate SHA-256 digest")" != "1" ] || ! echo "$certs" | grep -qi "SHA-256 digest: $RELEASE_CERT_SHA256"; then
+            echo "::error::The APK isn't signed with SplitIT's release key alone."
+            exit 1
+          fi
+          rm -f "$SPLITIT_KEYSTORE"
 
       # The runtime the build embedded must be the one the updates are published for.
       - name: Check the APK's runtime
