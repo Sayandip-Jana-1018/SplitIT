@@ -196,7 +196,7 @@ export function AppUpdatesProvider({ children }: { children: ReactNode }) {
                 open={offer !== null}
                 onClose={installing ? () => undefined : later}
                 title="A new version of SplitIT"
-                hint={`This one changes how the app works on your phone, so it installs like an app: tap Install when Android asks. Your groups and expenses stay as they are.${size ? ` About ${size}.` : ''}`}
+                hint={`This one updates parts of the app on your phone, so Android installs it: tap Update when it asks (it may check the app for a minute first). Your groups and expenses stay as they are.${size ? ` About ${size}.` : ''}`}
             >
                 {offer?.notes ? (
                     <Text variant="caption" tone="secondary">
