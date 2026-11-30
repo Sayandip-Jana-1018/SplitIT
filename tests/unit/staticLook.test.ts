@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ACCENT_IDS, accentNear, ACCENTS, DEFAULT_ACCENT, isAccent, STATIC_NEUTRALS, withAlpha, type StaticMode } from '@/lib/static/look';
+import { ACCENT_IDS, accentNear, ACCENTS, categoryColour, coverColour, DEFAULT_ACCENT, isAccent, STATIC_NEUTRALS, withAlpha, type StaticMode } from '@/lib/static/look';
 
 /** WCAG 2 contrast between two `#RRGGBB` colours. */
 function contrast(a: string, b: string): number {
@@ -54,5 +54,18 @@ describe('the Static look (docs/mobile/DESIGN-ENGINES.md)', () => {
         expect(isAccent('amber')).toBe(false);
         expect(isAccent(null)).toBe(false);
         expect(withAlpha('#FF6A0D', 0.12)).toBe('rgba(255,106,13,0.12)');
+    });
+});
+
+describe('Static colour in place of photos', () => {
+    it('gives every category a colour of its own, General for one it doesn’t know', () => {
+        expect(categoryColour('food')).not.toBe(categoryColour('groceries'));
+        expect(categoryColour('no-such-category')).toBe(categoryColour('general'));
+    });
+
+    it('takes a group’s cover from its emoji, or the same colour for that group every time', () => {
+        expect(coverColour('🏖️', 'g1')).toBe('#0EA5E9');
+        expect(coverColour('🦄', 'cgroup000000001')).toBe(coverColour('🦄', 'cgroup000000001'));
+        expect(coverColour('🦄', 'cgroup000000001')).toMatch(/^#[0-9A-F]{6}$/);
     });
 });

@@ -81,7 +81,9 @@ export function accentNear(paletteId: PaletteId): AccentId {
     if (h >= 60 && h <= 100) return 'gold';
     if (c < 0.35) return 'graphite';
     const apart = (a: number, b: number) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b));
-    return ACCENT_HUES.reduce((best, next) => (apart(next[1], h) < apart(best[1], h) ? next : best))[0];
+    let nearest = ACCENT_HUES[0];
+    for (const candidate of ACCENT_HUES) if (apart(candidate[1], h) < apart(nearest[1], h)) nearest = candidate;
+    return nearest[0];
 }
 
 /** The page, its surfaces and its words. */
@@ -142,4 +144,64 @@ export const STATIC_NEUTRALS: Record<StaticMode, StaticNeutrals> = {
 export function withAlpha(hex: string, alpha: number): string {
     const value = Number.parseInt(hex.slice(1), 16);
     return `rgba(${(value >> 16) & 255},${(value >> 8) & 255},${value & 255},${alpha})`;
+}
+
+/**
+ * Each category's own colour, Static's stand-in for photos: its tile is a soft wash of it, and its
+ * share of a chart is drawn in it. Distinct hues, so neighbours in a list never look alike.
+ */
+const CATEGORY_COLOURS: Record<string, string> = {
+    general: '#8E8A84',
+    food: '#FF8A3D',
+    groceries: '#22C55E',
+    transport: '#3B82F6',
+    fuel: '#EAB308',
+    stay: '#8B5CF6',
+    shopping: '#EC4899',
+    tickets: '#14B8A6',
+    entertainment: '#F43F5E',
+    bills: '#6366F1',
+    medical: '#06B6D4',
+    other: '#A3A3A3',
+    settlement: '#10B981',
+};
+
+export function categoryColour(category: string): string {
+    return CATEGORY_COLOURS[category] ?? CATEGORY_COLOURS.general;
+}
+
+/** The colour a group's emoji suggests, for its cover: the sea for a beach, green for a camp. */
+const EMOJI_COLOURS: Record<string, string> = {
+    '🏖️': '#0EA5E9',
+    '🏝️': '#14B8A6',
+    '🌴': '#10B981',
+    '🏠': '#F97316',
+    '🏡': '#22C55E',
+    '🏢': '#64748B',
+    '✈️': '#3B82F6',
+    '🚗': '#3B82F6',
+    '🏔️': '#6366F1',
+    '⛰️': '#6366F1',
+    '🏕️': '#16A34A',
+    '🍕': '#FF8A3D',
+    '🍻': '#EAB308',
+    '🎉': '#EC4899',
+    '🎂': '#EC4899',
+    '❤️': '#F43F5E',
+    '💼': '#8B5CF6',
+    '🎓': '#6366F1',
+    '⚽': '#22C55E',
+    '🎮': '#8B5CF6',
+    '🛒': '#22C55E',
+};
+
+const COVER_FALLBACK = ['#FF8A3D', '#3B82F6', '#8B5CF6', '#10B981', '#EC4899', '#06B6D4', '#EAB308', '#F43F5E'];
+
+/** A group's cover colour: from its emoji when known, otherwise always the same one for that group. */
+export function coverColour(emoji: string, groupId: string): string {
+    const known = EMOJI_COLOURS[emoji];
+    if (known) return known;
+    let hash = 0;
+    for (const char of groupId) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+    return COVER_FALLBACK[hash % COVER_FALLBACK.length];
 }

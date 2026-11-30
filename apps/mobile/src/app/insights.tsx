@@ -10,6 +10,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming, Easing } from 'react-native-reanimated';
 import { ME } from '~/data/ledger';
+import { categoryColour, coverColour } from '@shared/static/look';
 import { useLedger } from '~/data/LedgerProvider';
 import { GlassSurface } from '~/glass/GlassSurface';
 import { useLook } from '~/theme/ThemeProvider';
@@ -21,15 +22,17 @@ import { RollingAmount } from '~/ui/RollingAmount';
 import { Screen } from '~/ui/Screen';
 import { Segmented } from '~/ui/Segmented';
 import { Text } from '~/ui/Text';
+import { Donut } from '~/ui/Donut';
+import { EmojiTile } from '~/ui/Tile';
 
 type Scope = 'all' | 'groups' | 'personal';
 type Basis = 'mine' | 'everyone';
 /** The "where" row for Personal, beside the groups. */
 const PERSONAL = '__personal__';
 
-/** A bar that grows to its share when it appears. */
-function Bar({ fraction }: { fraction: number }) {
-    const { tokens, calm } = useLook();
+/** A bar that grows to its share when it appears: in your colour, or in Static its row's own. */
+function Bar({ fraction, colour }: { fraction: number; colour?: string }) {
+    const { tokens, calm, solid } = useLook();
     const width = useSharedValue(calm ? fraction : 0);
     useEffect(() => {
         width.value = calm ? fraction : withTiming(fraction, { duration: 700, easing: Easing.out(Easing.cubic) });
@@ -37,13 +40,13 @@ function Bar({ fraction }: { fraction: number }) {
     const fill = useAnimatedStyle(() => ({ width: `${Math.max(width.value * 100, 2)}%` }));
     return (
         <View style={{ height: 8, borderRadius: 4, backgroundColor: tokens.chip, overflow: 'hidden' }}>
-            <Animated.View style={[{ height: 8, borderRadius: 4, backgroundColor: tokens.accent }, fill]} />
+            <Animated.View style={[{ height: 8, borderRadius: 4, backgroundColor: solid && colour ? colour : tokens.accent }, fill]} />
         </View>
     );
 }
 
 export default function Insights() {
-    const { tokens } = useLook();
+    const { tokens, solid } = useLook();
     const { ledger } = useLedger();
     const [scope, setScope] = useState<Scope>('all');
     const [basis, setBasis] = useState<Basis>('mine');
@@ -73,10 +76,10 @@ export default function Insights() {
         return { byCategory: sorted(categories), byWhere: sorted(where), total: sum, groupCount: fromGroups, personalCount: scope === 'groups' ? 0 : ledger.personal.length };
     }, [ledger, scope, basis]);
 
-    const rows = (entries: [string, number][], describe: (id: string) => { emoji: string; label: string }, open?: (id: string) => (() => void) | undefined) => (
+    const rows = (entries: [string, number][], describe: (id: string) => { emoji: string; label: string; colour: string }, open?: (id: string) => (() => void) | undefined) => (
         <GlassSurface style={{ paddingHorizontal: 16, paddingVertical: 6 }}>
             {entries.map(([id, amount], index) => {
-                const { emoji, label } = describe(id);
+                const { emoji, label, colour } = describe(id);
                 const fraction = total > 0 ? amount / total : 0;
                 const onPress = open?.(id);
                 return (
@@ -88,7 +91,7 @@ export default function Insights() {
                         style={{ gap: 8, paddingVertical: 12, borderTopWidth: index === 0 ? 0 : 1, borderTopColor: tokens.border }}
                     >
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                            <Text style={{ fontSize: 18, lineHeight: 22 }}>{emoji}</Text>
+                            {solid ? <EmojiTile emoji={emoji} colour={colour} size={34} /> : <Text style={{ fontSize: 18, lineHeight: 22 }}>{emoji}</Text>}
                             <Text variant="label" align="left" style={{ flex: 1 }} numberOfLines={1}>
                                 {label}
                             </Text>
@@ -100,7 +103,7 @@ export default function Insights() {
                             </Text>
                             {onPress ? <ChevronRight size={16} color={tokens.muted} /> : null}
                         </View>
-                        <Bar fraction={fraction} />
+                        <Bar fraction={fraction} colour={colour} />
                     </Pressable>
                 );
             })}
@@ -140,15 +143,30 @@ export default function Insights() {
                 />
             ) : null}
 
-            <GlassSurface kind="thick" style={{ paddingVertical: 20, gap: 6 }}>
-                <Text variant="eyebrow" tone="secondary">
-                    {headline}
-                </Text>
-                <RollingAmount paise={total} variant="display" weight="semibold" />
-                <Text variant="caption" tone="secondary">
-                    {counted}
-                </Text>
-            </GlassSurface>
+            {solid && total > 0 ? (
+                // Static: the money as a ring, each category's arc in its own colour, the total inside.
+                <GlassSurface kind="thick" style={{ paddingVertical: 22, gap: 12, alignItems: 'center' }}>
+                    <Text variant="eyebrow" tone="secondary">
+                        {headline}
+                    </Text>
+                    <Donut parts={byCategory.map(([id, amount]) => ({ id, fraction: amount / total, colour: categoryColour(id) }))}>
+                        <RollingAmount paise={total} variant="title" weight="heavy" numberOfLines={1} adjustsFontSizeToFit />
+                        <Text variant="caption" tone="secondary" numberOfLines={2}>
+                            {counted}
+                        </Text>
+                    </Donut>
+                </GlassSurface>
+            ) : (
+                <GlassSurface kind="thick" style={{ paddingVertical: 20, gap: 6 }}>
+                    <Text variant="eyebrow" tone="secondary">
+                        {headline}
+                    </Text>
+                    <RollingAmount paise={total} variant="display" weight="semibold" />
+                    <Text variant="caption" tone="secondary">
+                        {counted}
+                    </Text>
+                </GlassSurface>
+            )}
 
             {total === 0 ? (
                 <EmptyState
@@ -161,7 +179,7 @@ export default function Insights() {
                     <Text variant="eyebrow" tone="secondary" onLiquid>
                         By category
                     </Text>
-                    {rows(byCategory, (id) => ({ emoji: categoryEmoji(id), label: categoryLabel(id) }))}
+                    {rows(byCategory, (id) => ({ emoji: categoryEmoji(id), label: categoryLabel(id), colour: categoryColour(id) }))}
                     {scope === 'personal' ? null : (
                         <>
                             <Text variant="eyebrow" tone="secondary" onLiquid>
@@ -170,9 +188,10 @@ export default function Insights() {
                             {rows(
                                 byWhere,
                                 (id) => {
-                                    if (id === PERSONAL) return { emoji: '👤', label: 'Personal' };
+                                    if (id === PERSONAL) return { emoji: '👤', label: 'Personal', colour: tokens.accent };
                                     const group = ledger.groups.find((candidate) => candidate.id === id);
-                                    return { emoji: group?.emoji ?? '👥', label: group?.name ?? 'Former group' };
+                                    const emoji = group?.emoji ?? '👥';
+                                    return { emoji, label: group?.name ?? 'Former group', colour: coverColour(emoji, id) };
                                 },
                                 (id) => (id === PERSONAL ? () => router.push('/personal') : ledger.groups.some((group) => group.id === id) ? () => router.push(`/group/${id}`) : undefined),
                             )}

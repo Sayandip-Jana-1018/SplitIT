@@ -24,6 +24,7 @@ import { RollingAmount } from '~/ui/RollingAmount';
 import { Screen } from '~/ui/Screen';
 import { Segmented } from '~/ui/Segmented';
 import { Text } from '~/ui/Text';
+import { CategoryTile } from '~/ui/Tile';
 import { when } from '~/ui/time';
 
 interface Step extends ActivityItem {
@@ -235,7 +236,7 @@ export default function Journey() {
                             .reverse()
                             .map((entry, index) => (
                                 <View key={entry.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, borderTopWidth: index === 0 ? 0 : 1, borderTopColor: tokens.border }}>
-                                    <Text style={{ fontSize: 20, lineHeight: 26 }}>{categoryEmoji(entry.category)}</Text>
+                                    <CategoryTile category={entry.category} size={38} />
                                     <View style={{ flex: 1, gap: 2 }}>
                                         <Text variant="label" align="left" numberOfLines={1}>
                                             {entry.title}

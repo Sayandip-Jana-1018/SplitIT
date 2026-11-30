@@ -10,10 +10,10 @@ import { useLedger } from '~/data/LedgerProvider';
 import { GlassSurface } from '~/glass/GlassSurface';
 import { useLook } from '~/theme/ThemeProvider';
 import { Appear } from './Appear';
-import { categoryEmoji } from './category';
 import { EmptyState } from './EmptyState';
 import { rupees } from './money';
 import { Text } from './Text';
+import { CategoryTile } from './Tile';
 import { clock, dayHeading, when } from './time';
 
 export function ActivityList({ items, showGroup = true, byDay = false }: { items: ActivityItem[]; showGroup?: boolean; byDay?: boolean }) {
@@ -56,9 +56,7 @@ function Sheet({ items, showGroup, timeOnly = false }: { items: ActivityItem[]; 
                     onPress={() => router.push(`/expense/${item.id}`)}
                     style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, marginHorizontal: -8, paddingHorizontal: 8, borderRadius: 14, backgroundColor: pressed ? tokens.chip : 'transparent', borderTopWidth: index === 0 ? 0 : 1, borderTopColor: tokens.border })}
                 >
-                    <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: tokens.chip, alignItems: 'center', justifyContent: 'center' }}>
-                        <Text style={{ fontSize: 20, lineHeight: 26 }}>{categoryEmoji(item.category)}</Text>
-                    </View>
+                    <CategoryTile category={item.category} />
                     <View style={{ flex: 1, gap: 2 }}>
                         <Text variant="label" align="left" numberOfLines={1}>
                             {item.title}

@@ -13,7 +13,7 @@ import { onPhone, useReceiptLinks } from '~/data/receipts';
 import { GlassSurface } from '~/glass/GlassSurface';
 import { useLook } from '~/theme/ThemeProvider';
 import { Avatar } from '~/ui/Avatar';
-import { categoryEmoji, categoryLabel } from '~/ui/category';
+import { categoryLabel } from '~/ui/category';
 import { EmptyState } from '~/ui/EmptyState';
 import { GlassButton } from '~/ui/GlassButton';
 import { Header } from '~/ui/Header';
@@ -22,6 +22,7 @@ import { Screen } from '~/ui/Screen';
 import { Sheet } from '~/ui/Sheet';
 import { Skeleton } from '~/ui/Skeleton';
 import { Text } from '~/ui/Text';
+import { CategoryTile } from '~/ui/Tile';
 import { when } from '~/ui/time';
 import { useToast } from '~/ui/Toast';
 import { paidBy, paidByPerson, payersPhrase } from '@/lib/payers';
@@ -100,9 +101,7 @@ export default function ExpenseScreen() {
                 <Header title="Expense" eyebrow={group ? `${group.emoji} ${group.name}` : undefined} />
 
                 <GlassSurface kind="thick" style={{ paddingVertical: 22, paddingHorizontal: 18, gap: 8, alignItems: 'center' }}>
-                    <View style={{ width: 64, height: 64, borderRadius: 32, backgroundColor: tokens.chip, alignItems: 'center', justifyContent: 'center' }}>
-                        <Text style={{ fontSize: 32, lineHeight: 40 }}>{categoryEmoji(expense.category)}</Text>
-                    </View>
+                    <CategoryTile category={expense.category} size={64} />
                     <Text variant="title">{expense.title}</Text>
                     <Text variant="display" weight="semibold" tabular>
                         {rupees(expense.amount)}

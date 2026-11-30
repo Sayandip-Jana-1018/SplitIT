@@ -13,7 +13,7 @@ import { byMonth, thisMonth } from '~/data/personal';
 import { GlassSurface } from '~/glass/GlassSurface';
 import { useLook } from '~/theme/ThemeProvider';
 import { Appear } from '~/ui/Appear';
-import { categoryEmoji, categoryLabel } from '~/ui/category';
+import { categoryLabel } from '~/ui/category';
 import { EmptyState } from '~/ui/EmptyState';
 import { GlassButton } from '~/ui/GlassButton';
 import { Header } from '~/ui/Header';
@@ -21,6 +21,7 @@ import { rupees } from '~/ui/money';
 import { RollingAmount } from '~/ui/RollingAmount';
 import { Screen } from '~/ui/Screen';
 import { Text } from '~/ui/Text';
+import { CategoryTile } from '~/ui/Tile';
 import { when } from '~/ui/time';
 
 export default function Personal() {
@@ -69,9 +70,7 @@ export default function Personal() {
                                     onPress={() => router.push({ pathname: '/add', params: { personal: item.id } })}
                                     style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, marginHorizontal: -8, paddingHorizontal: 8, borderRadius: 14, backgroundColor: pressed ? tokens.chip : 'transparent', borderTopWidth: index === 0 ? 0 : 1, borderTopColor: tokens.border })}
                                 >
-                                    <View style={{ width: 42, height: 42, borderRadius: 21, backgroundColor: tokens.chip, alignItems: 'center', justifyContent: 'center' }}>
-                                        <Text style={{ fontSize: 20, lineHeight: 26 }}>{categoryEmoji(item.category)}</Text>
-                                    </View>
+                                    <CategoryTile category={item.category} />
                                     <View style={{ flex: 1, gap: 2 }}>
                                         <Text variant="label" align="left" numberOfLines={1}>
                                             {item.title}

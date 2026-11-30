@@ -24,6 +24,7 @@ import { members, rupees } from '~/ui/money';
 import { RollingAmount } from '~/ui/RollingAmount';
 import { Screen, SectionTitle } from '~/ui/Screen';
 import { Text } from '~/ui/Text';
+import { GroupBadge } from '~/ui/Tile';
 import { PushPrompt } from '~/ui/PushPrompt';
 import { SyncNote } from '~/ui/SyncNote';
 import { TopBar } from '~/ui/TopBar';
@@ -193,9 +194,7 @@ export default function Home() {
                         const spent = ledger.expenses.filter((expense) => expense.groupId === group.id).reduce((total, expense) => total + expense.amount, 0);
                         return (
                             <GlassButton key={group.id} kind="reg" radius={24} contentStyle={{ width: 196, paddingVertical: 18, paddingHorizontal: 12, gap: 8 }} onPress={() => router.push(`/group/${group.id}`)}>
-                                <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: tokens.chip, alignItems: 'center', justifyContent: 'center' }}>
-                                    <Text style={{ fontSize: 22, lineHeight: 28 }}>{group.emoji}</Text>
-                                </View>
+                                <GroupBadge group={group} />
                                 <Text variant="heading" numberOfLines={1}>
                                     {group.name}
                                 </Text>

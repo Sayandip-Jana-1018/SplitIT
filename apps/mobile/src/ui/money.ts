@@ -7,5 +7,11 @@ export function rupees(paise: number, options: { sign?: boolean } = {}): string 
     return `${paise > 0 ? '+' : '−'}₹${value}`;
 }
 
+/** "+₹1,234.50" as its parts: sign and ₹, the rupees, and the paise with their point. */
+export function moneyParts(text: string): { lead: string; whole: string; paise: string } | null {
+    const match = /^([+−-]?₹)([\d,]+)(\.\d{2})$/.exec(text);
+    return match ? { lead: match[1], whole: match[2], paise: match[3] } : null;
+}
+
 /** "1 member", "3 members". */
 export const members = (count: number) => (count === 1 ? '1 member' : `${count} members`);

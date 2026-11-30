@@ -9,10 +9,11 @@
     - every building block engine-aware;
     - Appearance with live previews and the switch moment.
 - From step 4, the Home hero (idea 3) and a neutral zero (₹0 is neither green nor red).
-- Next: the rest of step 4:
-    - money typography (4);
-    - the category colour system and group covers (5);
-    - Insights charts (10).
+- Second milestone, built the same day:
+    - money typography (idea 4) for Static's big amounts;
+    - the category colour system and group covers (idea 5), in `CategoryTile`/`GroupBadge` (`ui/Tile.tsx`);
+    - Insights as a ring in category colours with coloured bars (idea 10, `ui/Donut.tsx`).
+- Next: step 5, proof on the phone, then step 6, the website.
 
 **Why:** friends said the liquid glass is hard to read and to tap ("everything looks like glass"). The owner loves the glass, so it stays, and a second engine sits beside it in Appearance.
 

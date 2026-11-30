@@ -19,6 +19,7 @@ import { GlassButton } from '~/ui/GlassButton';
 import { members, rupees } from '~/ui/money';
 import { Screen } from '~/ui/Screen';
 import { Text } from '~/ui/Text';
+import { GroupBadge } from '~/ui/Tile';
 import { TopBar } from '~/ui/TopBar';
 
 export default function Groups() {
@@ -49,9 +50,7 @@ export default function Groups() {
                     <Appear key={group.id} delay={60 + index * 70}>
                         <GlassButton kind="reg" radius={24} contentStyle={{ padding: 16, gap: 14, alignItems: 'stretch' }} onPress={() => router.push(`/group/${group.id}`)}>
                             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
-                                <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: tokens.chip, alignItems: 'center', justifyContent: 'center' }}>
-                                    <Text style={{ fontSize: 24, lineHeight: 30 }}>{group.emoji}</Text>
-                                </View>
+                                <GroupBadge group={group} size={48} />
                                 <View style={{ flex: 1, gap: 2 }}>
                                     <Text variant="heading" align="left">
                                         {group.name}
