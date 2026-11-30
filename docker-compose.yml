@@ -13,7 +13,7 @@ services:
 
   # ── PostgreSQL (Local Development DB) ──
   postgres:
-    image: postgres:17.11-alpine3.24@sha256:b0f9560a2de083e2cc7382e75f808c7381a32852a7ec49117deedb300e552b24
+    image: postgres:17.12-alpine3.24@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73
     container_name: splitx-postgres
     deploy:
       resources:
@@ -38,7 +38,7 @@ services:
   # Limiter counters are ephemeral by design: no persistence, bounded memory,
   # least-recently-used keys evicted first. A restart only resets the windows.
   redis:
-    image: redis:7.4.11-alpine@sha256:858f009f9709ce576febc734aa78b8f6d624b82571f9ddb6bda4377c833b3499
+    image: redis:7.4.12-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe
     container_name: splitx-redis
     deploy:
       resources:
