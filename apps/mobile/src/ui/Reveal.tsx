@@ -15,11 +15,12 @@ import { useLook } from '~/theme/ThemeProvider';
 type Reveal = (x: number, y: number, color: string, change: () => void) => void;
 
 /**
- * Quick, so the screen is covered for as short a moment as it can be: the circle races out (fast at
- * first, easing as it reaches the corners) and the cover lifts as soon as the new look is drawn.
+ * The solid circle the owner liked, a little quicker than at first (440 ms out, 360 ms away), so
+ * the screen stays covered only for a moment. It never goes see-through: a part-clear circle
+ * looked washed out. The cover lifts as soon as the new look is drawn.
  */
-const GROW_MS = 240;
-const FADE_MS = 200;
+const GROW_MS = 320;
+const FADE_MS = 280;
 
 const RevealContext = createContext<Reveal>((_x, _y, _color, change) => change());
 
@@ -53,7 +54,7 @@ export function RevealProvider({ children }: { children: ReactNode }) {
         if (swaps === 0) return;
         const frame = requestAnimationFrame(() => {
             cover.set(
-                withTiming(0, { duration: FADE_MS, easing: Easing.out(Easing.quad) }, (finished) => {
+                withTiming(0, { duration: FADE_MS, easing: Easing.out(Easing.cubic) }, (finished) => {
                     if (finished) scheduleOnRN(done);
                 }),
             );
@@ -69,11 +70,10 @@ export function RevealProvider({ children }: { children: ReactNode }) {
             }
             pending.current = change;
             grow.set(0);
-            // Never a blank screen: the app stays faintly in view through the circle.
-            cover.set(0.88);
+            cover.set(1);
             setWipe({ x, y, color });
             grow.set(
-                withTiming(1, { duration: GROW_MS, easing: Easing.out(Easing.cubic) }, (finished) => {
+                withTiming(1, { duration: GROW_MS, easing: Easing.inOut(Easing.cubic) }, (finished) => {
                     if (finished) scheduleOnRN(swap);
                 }),
             );
