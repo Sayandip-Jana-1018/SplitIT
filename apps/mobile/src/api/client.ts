@@ -28,6 +28,8 @@ import {
     InvitationList,
     GroupMade,
     InviteLink,
+    PersonalList,
+    PersonalSaved,
     PlaceholderLink,
     InvitePreview,
     MessagePage,
@@ -53,6 +55,8 @@ import {
     type NewContact,
     type ExpenseEdit,
     type NewExpense,
+    type NewPersonalExpense,
+    type PersonalEdit,
     type NewGroup,
     type NewMessage,
     type NewSettlement,
@@ -261,6 +265,12 @@ export function createApi(options: ApiOptions) {
         editExpense: (id: string, edit: ExpenseEdit) => authed(`/api/v1/expenses/${encodeURIComponent(id)}`, ExpenseEdited, { method: 'PATCH', body: JSON.stringify(edit) }),
         /** 204: no body, which the client reads as null. */
         deleteExpense: (id: string) => authed(`/api/v1/expenses/${encodeURIComponent(id)}`, z.null(), { method: 'DELETE' }),
+        /** Your personal expenses (Phase 6 step 3), newest first. */
+        listPersonal: () => authed('/api/v1/personal', PersonalList),
+        /** Saves one; the same clientId (or captured payment) again saves nothing new (`replayed`). */
+        savePersonal: (expense: NewPersonalExpense) => authed('/api/v1/personal', PersonalSaved, { method: 'POST', body: JSON.stringify(expense) }),
+        editPersonal: (id: string, edit: PersonalEdit) => authed(`/api/v1/personal/${encodeURIComponent(id)}`, PersonalSaved.pick({ expense: true }), { method: 'PATCH', body: JSON.stringify(edit) }),
+        deletePersonal: (id: string) => authed(`/api/v1/personal/${encodeURIComponent(id)}`, z.null(), { method: 'DELETE' }),
         askSettlement: (settlement: NewSettlement) => authed('/api/v1/settlements', SettlementSaved, { method: 'POST', body: JSON.stringify(settlement) }),
         moveSettlement: (id: string, move: SettlementMove) => authed(`/api/v1/settlements/${encodeURIComponent(id)}`, SettlementMoved, { method: 'POST', body: JSON.stringify(move) }),
         /** A group's chat, oldest first; `cursor` asks for the page before. */

@@ -16,6 +16,10 @@
  *
  * Opened from a scanned bill (scan.tsx), it starts filled in: the printed total, the shop's name and
  * the category, and the photo is kept as the new expense's receipt.
+ *
+ * Personal (Phase 6 step 3), the first choice of group: money that's only yours, with no one to
+ * split it with. Paid by and Who's in go; it's saved apart from every group and balance. Opened
+ * with one (`personal`), the same screen changes or deletes it.
  */
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
@@ -24,14 +28,14 @@ import { Check, ChevronDown, ClipboardPaste, Minus, Plus, X } from 'lucide-react
 import { useCallback, useMemo, useState } from 'react';
 import type { ParsedVoice } from '@/lib/contract/v1';
 import { payeeOf, readPaymentAlert } from '@/lib/payments/alert';
-import { Platform, Pressable, TextInput, View } from 'react-native';
+import { Alert, Platform, Pressable, TextInput, View } from 'react-native';
 import { inferCategory } from '@/lib/categoryInference';
 import { resolveSplits, type SplitRequest } from '@/lib/expenseSplits';
 import { checkPayers, mainPayer } from '@/lib/payers';
 import { lockedFromShares, planSplit, restPhrase, settleRestOn } from '@/lib/splitModel';
 import { sharesByWeight } from '@/lib/splits';
 import { useAuth } from '~/auth/AuthProvider';
-import { ME, type Expense, type Group } from '~/data/ledger';
+import { ME, type Expense, type Group, type PersonalItem } from '~/data/ledger';
 import { useLedger } from '~/data/LedgerProvider';
 import { GlassSurface } from '~/glass/GlassSurface';
 import { useLook } from '~/theme/ThemeProvider';
@@ -105,11 +109,12 @@ function splitFrom(expense: Expense, group: Group): { mode: SplitMode; among: st
 }
 
 export default function AddExpense() {
-    const params = useLocalSearchParams<{ group?: string; edit?: string; amount?: string; title?: string; category?: string; receipt?: string }>();
+    const params = useLocalSearchParams<{ group?: string; edit?: string; personal?: string; amount?: string; title?: string; category?: string; receipt?: string }>();
     const { ledger } = useLedger();
     // The expense as it was when the screen opened: what the edit is measured against.
     const [original] = useState(() => (params.edit ? ledger.expenses.find((expense) => expense.id === params.edit) : undefined));
-    if (params.edit && !original) {
+    const [originalPersonal] = useState(() => (params.personal ? ledger.personal.find((item) => item.id === params.personal) : undefined));
+    if ((params.edit && !original) || (params.personal && !originalPersonal)) {
         return (
             <Screen tabBar={false}>
                 <Header title="Edit expense" close />
@@ -118,19 +123,30 @@ export default function AddExpense() {
         );
     }
     // Opened before your groups have loaded (a share to SplitIT while it was closed), or with none yet:
-    // the form needs a group, so it waits here and opens, filled in, the moment one is there.
-    if (ledger.groups.length === 0) {
+    // a group expense needs a group, so it waits here and opens, filled in, the moment one is there.
+    // One just for you needs none.
+    if (ledger.groups.length === 0 && !originalPersonal && params.group !== PERSONAL_PARAM) {
         return (
             <Screen tabBar={false}>
                 <Header title="New expense" close />
                 <EmptyState emoji="👥" title="No group to add it to yet" hint="Your groups are still loading, or you’re not in one yet. Make one for a trip, a flat or a dinner, or join with an invite link." />
                 <GroupActions />
+                <GlassButton kind="thin" contentStyle={{ height: 50 }} onPress={() => router.setParams({ group: PERSONAL_PARAM })}>
+                    <Text variant="label">Add one just for you</Text>
+                </GlassButton>
             </Screen>
         );
     }
     const scanned = params.amount ? { amount: Number(params.amount), title: params.title ?? '', category: params.category, receipt: params.receipt } : undefined;
-    return <ExpenseForm original={original} startGroup={params.group} scanned={scanned} />;
+    return <ExpenseForm original={original} originalPersonal={originalPersonal} startGroup={params.group} scanned={scanned} />;
 }
+
+/** `/add?group=personal`: a new one just for you. */
+const PERSONAL_PARAM = 'personal';
+/** The Group chip that means "just you". */
+const PERSONAL = '__personal__';
+/** The form's group while it's personal and you're in none: nobody to split with but you. */
+const NO_GROUP: Group = { id: '', name: 'Personal', emoji: '👤', memberIds: [ME] };
 
 /** A bill read by the scan: what the new expense starts with. */
 interface Scanned {
@@ -140,18 +156,22 @@ interface Scanned {
     receipt?: string;
 }
 
-function ExpenseForm({ original, startGroup, scanned }: { original?: Expense; startGroup?: string; scanned?: Scanned }) {
+function ExpenseForm({ original, originalPersonal, startGroup, scanned }: { original?: Expense; originalPersonal?: PersonalItem; startGroup?: string; scanned?: Scanned }) {
     const { tokens } = useLook();
-    const { ledger, personOf, addExpense, editExpense, setReceipt } = useLedger();
+    const { ledger, personOf, addExpense, editExpense, setReceipt, addPersonal, editPersonal, deletePersonal } = useLedger();
     const toast = useToast();
     const auth = useAuth();
 
-    const [groupId, setGroupId] = useState(() => original?.groupId ?? (ledger.groups.some((candidate) => candidate.id === startGroup) ? startGroup! : ledger.groups[0].id));
-    const group = ledger.groups.find((candidate) => candidate.id === groupId) ?? ledger.groups[0];
+    const [groupId, setGroupId] = useState(() =>
+        originalPersonal || startGroup === PERSONAL_PARAM ? PERSONAL : (original?.groupId ?? (ledger.groups.some((candidate) => candidate.id === startGroup) ? startGroup! : (ledger.groups[0]?.id ?? PERSONAL))),
+    );
+    const personal = groupId === PERSONAL;
+    const group = ledger.groups.find((candidate) => candidate.id === groupId) ?? ledger.groups[0] ?? NO_GROUP;
     const [start] = useState(() => (original ? splitFrom(original, group) : null));
-    const [amount, setAmount] = useState(() => (original ? typedAmount(original.amount) : scanned && scanned.amount > 0 ? typedAmount(scanned.amount) : ''));
-    const [title, setTitle] = useState(original?.title ?? scanned?.title ?? '');
-    const [picked, setPicked] = useState<string | null>(original?.category ?? (scanned?.category && scanned.category !== 'general' ? scanned.category : null));
+    const edited = original ?? originalPersonal;
+    const [amount, setAmount] = useState(() => (edited ? typedAmount(edited.amount) : scanned && scanned.amount > 0 ? typedAmount(scanned.amount) : ''));
+    const [title, setTitle] = useState(edited?.title ?? scanned?.title ?? '');
+    const [picked, setPicked] = useState<string | null>(edited?.category ?? (scanned?.category && scanned.category !== 'general' ? scanned.category : null));
     const [choosingCategory, setChoosingCategory] = useState(false);
     const [payerId, setPayerId] = useState(original?.payerId ?? ME);
     // Several payers (Phase 6 step 2): each one's part, as typed.
@@ -171,6 +191,10 @@ function ExpenseForm({ original, startGroup, scanned }: { original?: Expense; st
     const firstName = useCallback((id: string) => (id === ME ? 'You' : personOf(id).first), [personOf]);
 
     const chooseGroup = (id: string) => {
+        if (id === PERSONAL) {
+            setGroupId(PERSONAL);
+            return;
+        }
         const next = ledger.groups.find((candidate) => candidate.id === id);
         if (!next) return;
         setGroupId(id);
@@ -256,7 +280,45 @@ function ExpenseForm({ original, startGroup, scanned }: { original?: Expense; st
     // Money that's nobody's yet goes, in one tap, to the last person given an amount: they're who you were thinking of.
     const fixFor = plan.problem?.kind === 'unplaced' ? ([...Object.keys(locked)].reverse().find((id) => among.includes(id)) ?? among[0]) : undefined;
 
+    /** Just for you: no split, no balance, apart from every group. */
+    const savePersonal = () => {
+        if (paise <= 0) return;
+        const input = { title: title.trim() || categoryLabel(category), category, amount: paise };
+        try {
+            if (originalPersonal) {
+                const after = editPersonal(originalPersonal.id, { ...input, date: originalPersonal.date, note: originalPersonal.note });
+                toast(after === originalPersonal ? 'Nothing changed' : 'Saved');
+            } else {
+                addPersonal(input);
+                toast('Added to Personal');
+            }
+        } catch (error) {
+            toast(error instanceof Error ? error.message : 'That couldn’t be saved', 'info');
+            return;
+        }
+        if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
+        if (router.canGoBack()) router.back();
+        else router.replace('/personal');
+    };
+
+    const removePersonal = () => {
+        if (!originalPersonal) return;
+        Alert.alert('Delete this expense?', 'It was only yours, so nobody else is affected.', [
+            { text: 'Cancel', style: 'cancel' },
+            {
+                text: 'Delete',
+                style: 'destructive',
+                onPress: () => {
+                    deletePersonal(originalPersonal.id);
+                    toast('Deleted');
+                    if (router.canGoBack()) router.back();
+                },
+            },
+        ]);
+    };
+
     const save = () => {
+        if (personal) return savePersonal();
         if (!split.ok || payersProblem) return;
         try {
             const input = {
@@ -342,8 +404,8 @@ function ExpenseForm({ original, startGroup, scanned }: { original?: Expense; st
     return (
         <Screen tabBar={false}>
             <Header
-                title={original ? 'Edit expense' : 'New expense'}
-                eyebrow={`${group.emoji} ${group.name}`}
+                title={edited ? 'Edit expense' : 'New expense'}
+                eyebrow={personal ? '👤 Just you' : `${group.emoji} ${group.name}`}
                 close
                 right={
                     original ? undefined : (
@@ -407,15 +469,26 @@ function ExpenseForm({ original, startGroup, scanned }: { original?: Expense; st
                 />
             ) : null}
 
-            {original ? null : (
+            {edited ? null : (
                 <View style={{ gap: 10 }}>
                     <Text variant="eyebrow" tone="secondary" onLiquid>
                         Group
                     </Text>
-                    <Chips label="Group" options={ledger.groups.map((candidate) => ({ id: candidate.id, label: candidate.name, emoji: candidate.emoji }))} value={group.id} onChange={chooseGroup} />
+                    <Chips
+                        label="Group"
+                        options={[{ id: PERSONAL, label: 'Personal', emoji: '👤' }, ...ledger.groups.map((candidate) => ({ id: candidate.id, label: candidate.name, emoji: candidate.emoji }))]}
+                        value={personal ? PERSONAL : group.id}
+                        onChange={chooseGroup}
+                    />
                 </View>
             )}
 
+            {personal ? (
+                <Text variant="caption" tone="secondary" onLiquid style={{ maxWidth: 300, alignSelf: 'center' }}>
+                    Only you see this. It stays out of your groups and their balances, and shows in Insights.
+                </Text>
+            ) : (
+            <>
             <View style={{ gap: 10 }}>
                 <Text variant="eyebrow" tone="secondary" onLiquid>
                     Paid by
@@ -621,12 +694,21 @@ function ExpenseForm({ original, startGroup, scanned }: { original?: Expense; st
                     </Pressable>
                 )}
             </View>
+            </>
+            )}
 
-            <GlassButton kind="accent" contentStyle={{ height: 58 }} disabled={!split.ok || Boolean(payersProblem)} onPress={save} accessibilityLabel={original ? 'Save changes' : 'Save expense'}>
+            <GlassButton kind="accent" contentStyle={{ height: 58 }} disabled={personal ? paise <= 0 : !split.ok || Boolean(payersProblem)} onPress={save} accessibilityLabel={edited ? 'Save changes' : 'Save expense'}>
                 <Text variant="heading" tone="onAccent">
-                    {original ? 'Save changes' : paise > 0 ? `Save ${rupees(paise)}` : 'Save expense'}
+                    {edited ? 'Save changes' : paise > 0 ? `Save ${rupees(paise)}` : 'Save expense'}
                 </Text>
             </GlassButton>
+            {originalPersonal ? (
+                <GlassButton kind="thin" contentStyle={{ height: 50 }} onPress={removePersonal} accessibilityLabel="Delete this expense">
+                    <Text variant="label" weight="bold" tone="danger">
+                        Delete
+                    </Text>
+                </GlassButton>
+            ) : null}
         </Screen>
     );
 }

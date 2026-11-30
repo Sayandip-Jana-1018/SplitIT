@@ -145,6 +145,8 @@ function QuickAddContent() {
     const [locked, setLocked] = useState<Record<string, string>>({});
     // Method, percent and shares: there when asked for.
     const [moreOptions, setMoreOptions] = useState(false);
+    // Personal (Phase 6 step 3): only yours, in no group; no payer, no split, no balance.
+    const [personal, setPersonal] = useState(() => searchParams.get('personal') === '1');
     // Percent or shares: what's typed for each person.
     const [weights, setWeights] = useState<Record<string, string>>({});
     // Several payers (Phase 6 step 2): each one's part, in paise.
@@ -671,9 +673,39 @@ function QuickAddContent() {
         toast('Voice input applied — review and save', 'success');
     }, [members, toast]);
 
+    /** Just for you (src/lib/services/personal.ts): kept apart from every group and balance. */
+    const savePersonal = async () => {
+        const payload = { title: effectiveTitle, amount: totalPaise, category };
+        const payloadText = JSON.stringify(payload);
+        // The same expense keeps its key, so a retry after a lost answer finds the one saved.
+        if (saveAttempt.current?.payload !== payloadText) saveAttempt.current = { key: newIdempotencyKey(), payload: payloadText };
+        try {
+            const res = await fetch('/api/personal', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ ...payload, clientId: saveAttempt.current.key }),
+            });
+            if (!res.ok) {
+                const err = await res.json().catch(() => ({}));
+                toast(err.error || 'Could not save it', 'error');
+                return;
+            }
+            try { window.localStorage.removeItem(EXPENSE_DRAFT_KEY); } catch { /* ignore */ }
+            haptics.success();
+            toast(`Added ${formatCurrency(totalPaise)} to Personal`, 'success');
+            router.push('/personal');
+        } catch {
+            toast('Network error — please check your connection', 'error');
+        }
+    };
+
     const saveExpense = async () => {
         if (!numericAmount || numericAmount <= 0) {
             toast('Enter an amount greater than zero', 'error');
+            return;
+        }
+        if (personal) {
+            await savePersonal();
             return;
         }
         if (!selectedGroupId) {
@@ -837,7 +869,7 @@ function QuickAddContent() {
         );
     }
 
-    if (groups.length === 0) {
+    if (groups.length === 0 && !personal) {
         return (
             <div className={styles.composer} style={{ paddingTop: 24 }}>
                 <EmptyState
@@ -858,14 +890,14 @@ function QuickAddContent() {
             {/* ── Group ── */}
             <div className={styles.groupRow}>
                 <button type="button" className={styles.groupChip} data-glass="thin" onClick={() => setSheet('group')} aria-label="Change group">
-                    <span className={styles.groupEmoji}>{selectedGroup?.emoji || '👥'}</span>
-                    <span className={styles.groupChipName}>{selectedGroup?.name || 'Select group'}</span>
+                    <span className={styles.groupEmoji}>{personal ? '👤' : selectedGroup?.emoji || '👥'}</span>
+                    <span className={styles.groupChipName}>{personal ? 'Personal' : selectedGroup?.name || 'Select group'}</span>
                     <ChevronDown size={15} />
                 </button>
-                {recentGroups.length > 0 && (
+                {recentGroups.length > 0 && !personal && (
                     <div className={styles.recentRow}>
                         {recentGroups.map((group) => (
-                            <button key={group.id} type="button" className={styles.recentChip} onClick={() => setSelectedGroupId(group.id)}>
+                            <button key={group.id} type="button" className={styles.recentChip} onClick={() => { setPersonal(false); setSelectedGroupId(group.id); }}>
                                 <History size={12} />
                                 {group.emoji} {group.name}
                             </button>
@@ -946,8 +978,12 @@ function QuickAddContent() {
                 />
             </label>
 
+            {personal && (
+                <p className={styles.personalNote}>Only you see this. It stays out of your groups and their balances, and shows in Insights.</p>
+            )}
+
             {/* ── Pickers ── */}
-            <div className={cn(styles.pickers, styles.pickersTwo)}>
+            <div className={cn(styles.pickers, personal ? styles.pickersOne : styles.pickersTwo)}>
                 <button type="button" className={styles.picker} data-glass="thin" onClick={() => setSheet('category')}>
                     <span className={styles.pickerLabel}>Category <ChevronDown size={12} /></span>
                     <span className={styles.pickerValue}>
@@ -955,17 +991,19 @@ function QuickAddContent() {
                         <span className={styles.pickerText}>{categoryLabel}</span>
                     </span>
                 </button>
-                <button type="button" className={styles.picker} data-glass="thin" onClick={() => setSheet('payer')}>
-                    <span className={styles.pickerLabel}>Paid by <ChevronDown size={12} /></span>
-                    <span className={styles.pickerValue}>
-                        {severalPaid ? <Users size={15} style={{ flexShrink: 0 }} /> : payerMember && <Avatar name={payerMember.name} image={payerMember.image} size="xs" />}
-                        <span className={styles.pickerText}>{payerName}</span>
-                    </span>
-                </button>
+                {personal ? null : (
+                    <button type="button" className={styles.picker} data-glass="thin" onClick={() => setSheet('payer')}>
+                        <span className={styles.pickerLabel}>Paid by <ChevronDown size={12} /></span>
+                        <span className={styles.pickerValue}>
+                            {severalPaid ? <Users size={15} style={{ flexShrink: 0 }} /> : payerMember && <Avatar name={payerMember.name} image={payerMember.image} size="xs" />}
+                            <span className={styles.pickerText}>{payerName}</span>
+                        </span>
+                    </button>
+                )}
             </div>
 
             {/* ── Several payers: each one's part ── */}
-            {severalPaid && (
+            {severalPaid && !personal && (
                 <section className={styles.card} data-glass="reg" aria-label="Who paid">
                     <div className={styles.cardHead}>
                         <span className={styles.cardTitle}>Who paid how much</span>
@@ -1013,7 +1051,7 @@ function QuickAddContent() {
                 </section>
             )}
 
-            {!severalPaid && recentPayers.length > 0 && (
+            {!severalPaid && !personal && recentPayers.length > 0 && (
                 <div className={styles.recentRow}>
                     {recentPayers.map((member) => (
                         <button key={member.id} type="button" className={styles.recentChip} onClick={() => setPayerId(member.id)}>
@@ -1025,7 +1063,7 @@ function QuickAddContent() {
             )}
 
             {/* ── Split ── */}
-            {members.length > 1 && (
+            {members.length > 1 && !personal && (
                 <section className={styles.card} data-glass="reg" aria-label="Split">
                     <div className={styles.cardHead}>
                         <span className={styles.cardTitle}>{splitType === 'amounts' ? 'Who’s in' : 'Split between'}</span>
@@ -1191,7 +1229,7 @@ function QuickAddContent() {
             )}
 
             {/* ── More options: method, percent, shares ── */}
-            {moreOptions ? (
+            {personal ? null : moreOptions ? (
                 <div className={cn(styles.pickers, styles.pickersOne)}>
                     <button type="button" className={styles.picker} data-glass="thin" onClick={() => setSheet('method')}>
                         <span className={styles.pickerLabel}>Method <ChevronDown size={12} /></span>
@@ -1208,7 +1246,7 @@ function QuickAddContent() {
             )}
 
             {/* ── Impact preview ── */}
-            {impactPreview.length > 0 && (
+            {impactPreview.length > 0 && !personal && (
                 <section className={styles.card} data-glass="reg" aria-label="Balance impact">
                     <div className={styles.cardHead}>
                         <span className={styles.cardTitle}>How balances change</span>
@@ -1234,7 +1272,7 @@ function QuickAddContent() {
                 </section>
             )}
 
-            {duplicateCandidates.length > 0 && (
+            {duplicateCandidates.length > 0 && !personal && (
                 <Notice tone="warning" icon={<AlertTriangle size={16} />} title="Possible duplicate">
                     A matching expense was added recently. Tap Add again only if this is a real second charge.
                     <div className={styles.duplicateList}>
@@ -1285,12 +1323,12 @@ function QuickAddContent() {
                 <Button
                     fullWidth
                     size="xl"
-                    disabled={!numericAmount || (splitType === 'amounts' && Boolean(plan.problem))}
+                    disabled={!numericAmount || (!personal && splitType === 'amounts' && Boolean(plan.problem))}
                     loading={saving}
                     leftIcon={<Check size={19} />}
                     onClick={handleSave}
                 >
-                    {numericAmount > 0 ? `Add ${formatCurrency(totalPaise)}` : 'Add expense'}
+                    {numericAmount > 0 ? `Add ${formatCurrency(totalPaise)}${personal ? ' to Personal' : ''}` : 'Add expense'}
                 </Button>
             </div>
 
@@ -1304,16 +1342,25 @@ function QuickAddContent() {
             {/* ── Group picker ── */}
             <Modal isOpen={sheet === 'group'} onClose={() => setSheet(null)} title="Choose a group" size="small">
                 <div className={styles.optionList}>
+                    <button
+                        type="button"
+                        className={cn(styles.option, personal && styles.optionActive)} data-glass="thin"
+                        onClick={() => { setPersonal(true); setSheet(null); }}
+                    >
+                        <span className={styles.optionIcon}>👤</span>
+                        <span className={styles.optionText}>Personal · just you</span>
+                        {personal && <Check size={18} className={styles.optionCheck} />}
+                    </button>
                     {groups.map((group) => (
                         <button
                             key={group.id}
                             type="button"
-                            className={cn(styles.option, selectedGroupId === group.id && styles.optionActive)} data-glass="thin"
-                            onClick={() => { setSelectedGroupId(group.id); setSheet(null); }}
+                            className={cn(styles.option, !personal && selectedGroupId === group.id && styles.optionActive)} data-glass="thin"
+                            onClick={() => { setPersonal(false); setSelectedGroupId(group.id); setSheet(null); }}
                         >
                             <span className={styles.optionIcon}>{group.emoji}</span>
                             <span className={styles.optionText}>{group.name}</span>
-                            {selectedGroupId === group.id && <Check size={18} className={styles.optionCheck} />}
+                            {!personal && selectedGroupId === group.id && <Check size={18} className={styles.optionCheck} />}
                         </button>
                     ))}
                 </div>

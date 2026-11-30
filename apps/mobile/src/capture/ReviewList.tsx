@@ -4,7 +4,8 @@
  * however many arrive (the screen counts them, that's all).
  *
  * To review: money you sent, to split as an expense or, when it is exactly what you owe someone,
- * to tell them it's paid; money from someone who owes you, to open Settle up; or ignore it. Only
+ * to tell them it's paid, or to keep as Personal (only yours: Phase 6 step 3); money from someone
+ * who owes you, to open Settle up; or ignore it. Only
  * your choice reaches the server; the alert's text never does (Add and Pay are opened with the
  * amount, a title and the UPI reference only). A few at a time, with the ones older than a week
  * put away in one tap, so a busy month stays short.
@@ -17,6 +18,7 @@ import { router } from 'expo-router';
 import { ArrowDownLeft, ArrowUpRight } from 'lucide-react-native';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, View } from 'react-native';
+import { inferCategory } from '@/lib/categoryInference';
 import { payeeOf } from '@/lib/payments/alert';
 import { groupTransfers } from '~/data/ledger';
 import { ME, useLedger } from '~/data/LedgerProvider';
@@ -26,6 +28,7 @@ import { useLook } from '~/theme/ThemeProvider';
 import { GlassButton } from '~/ui/GlassButton';
 import { rupees } from '~/ui/money';
 import { Text } from '~/ui/Text';
+import { useToast } from '~/ui/Toast';
 import { matchTransfer, type CapturedPayment, type OpenTransfer, type SettleMatch } from './payments';
 import { sourceName } from './sources';
 
@@ -190,6 +193,8 @@ export function DecidedList({ payments, reviewed, now }: { payments: CapturedPay
 
 function Card({ payment, match, now, onDecide }: { payment: CapturedPayment; match: SettleMatch | null; now: Date; onDecide: () => void }) {
     const { tokens } = useLook();
+    const { addPersonal } = useLedger();
+    const toast = useToast();
     const credit = payment.direction === 'credit';
     const Icon = credit ? ArrowDownLeft : ArrowUpRight;
     const who = payeeOf(payment) || payment.vpa || 'someone';
@@ -207,6 +212,14 @@ function Card({ payment, match, now, onDecide }: { payment: CapturedPayment; mat
         return { label: 'Split it', run: () => router.push({ pathname: '/add', params: { amount: String(payment.amount), title: who } }) };
     };
     const action = primary();
+
+    /** Only yours, in one tap: who was paid, the amount, when, and the UPI reference, so it's never added twice. */
+    const keepPersonal = () => {
+        const title = payeeOf(payment) || 'Payment';
+        addPersonal({ title, amount: payment.amount, category: inferCategory(title) ?? 'general', date: new Date(payment.at), reference: payment.reference ?? null });
+        onDecide();
+        toast('Added to Personal');
+    };
 
     return (
         <GlassSurface style={{ alignItems: 'center', gap: 6, paddingHorizontal: 18, paddingVertical: 18 }}>
@@ -226,20 +239,26 @@ function Card({ payment, match, now, onDecide }: { payment: CapturedPayment; mat
                     {match.kind === 'paid' ? `Looks like what you owed ${other} in ${match.transfer.groupName}` : `Looks like ${other} paying you back for ${match.transfer.groupName}`}
                 </Text>
             ) : null}
-            <View style={{ flexDirection: 'row', gap: 10, marginTop: 8, alignSelf: 'stretch' }}>
-                <GlassButton
-                    kind="accent"
-                    style={{ flex: 1.4 }}
-                    contentStyle={{ height: 46, paddingHorizontal: 10 }}
-                    onPress={() => {
-                        onDecide();
-                        action.run();
-                    }}
-                >
-                    <Text variant="label" weight="bold" tone="onAccent" numberOfLines={1}>
-                        {action.label}
-                    </Text>
-                </GlassButton>
+            <GlassButton
+                kind="accent"
+                style={{ alignSelf: 'stretch', marginTop: 8 }}
+                contentStyle={{ height: 46, paddingHorizontal: 10 }}
+                onPress={() => {
+                    onDecide();
+                    action.run();
+                }}
+            >
+                <Text variant="label" weight="bold" tone="onAccent" numberOfLines={1}>
+                    {action.label}
+                </Text>
+            </GlassButton>
+            <View style={{ flexDirection: 'row', gap: 10, alignSelf: 'stretch' }}>
+                {/* Money you sent can be only yours; money that arrived isn't spending. */}
+                {credit ? null : (
+                    <GlassButton kind="thin" style={{ flex: 1 }} contentStyle={{ height: 46 }} accessibilityLabel="Keep it as a personal expense, only yours" onPress={keepPersonal}>
+                        <Text variant="label">👤 Personal</Text>
+                    </GlassButton>
+                )}
                 <GlassButton kind="thin" style={{ flex: 1 }} contentStyle={{ height: 46 }} onPress={onDecide}>
                     <Text variant="label">Ignore</Text>
                 </GlassButton>

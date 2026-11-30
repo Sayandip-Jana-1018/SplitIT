@@ -851,3 +851,13 @@
         height: 58px;
     }
 }
+
+/* ── Personal (Phase 6 step 3): only yours, in no group ── */
+.personalNote {
+    max-width: 340px;
+    margin: 0 auto;
+    text-align: center;
+    font-size: 13px;
+    line-height: 1.45;
+    color: var(--fg-secondary);
+}

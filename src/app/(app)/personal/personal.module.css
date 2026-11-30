@@ -1,0 +1,182 @@
+/* ═══════════════════════════════════════════════════════════════
+   Personal (Phase 6 step 3): money that's only yours
+   ═══════════════════════════════════════════════════════════════ */
+
+.page {
+    display: flex;
+    flex-direction: column;
+    gap: var(--section-gap);
+    padding-top: 6px;
+}
+
+.hero {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 22px 16px 18px;
+    border-radius: 28px;
+    background: var(--hero-gradient);
+    color: var(--hero-text);
+    border: 1px solid var(--hero-border);
+    box-shadow: var(--shadow-hero);
+    text-align: center;
+}
+
+.heroChip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 12px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.12);
+    font-size: 12.5px;
+    font-weight: 700;
+}
+
+.heroLabel {
+    margin-top: 14px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--hero-muted);
+}
+
+.heroAmount {
+    font-size: clamp(2.25rem, 11vw, 2.875rem);
+    font-weight: 800;
+    line-height: 1.08;
+    letter-spacing: -0.045em;
+    font-variant-numeric: tabular-nums;
+}
+
+.heroNote {
+    margin-top: 8px;
+    font-size: 12.5px;
+    color: var(--hero-muted);
+}
+
+.add {
+    align-self: center;
+}
+
+.month {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.monthHead {
+    text-align: center;
+    font-size: 12px;
+    font-weight: 750;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--fg-secondary);
+}
+
+.card {
+    display: flex;
+    flex-direction: column;
+    padding: 4px 8px;
+    border-radius: 22px;
+    background: var(--surface-card);
+    border: 1px solid var(--border-default);
+    box-shadow: var(--shadow-card);
+}
+
+.row {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 12px 8px;
+    border-radius: 16px;
+    text-align: left;
+    transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+.row + .row {
+    border-top: 1px solid var(--border-default);
+}
+
+.row:hover {
+    background: var(--bg-tertiary);
+}
+
+.row:focus-visible {
+    outline: 2px solid var(--accent-500);
+    outline-offset: 2px;
+}
+
+.rowBody {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    min-width: 0;
+}
+
+.rowTitle {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 14.5px;
+    font-weight: 650;
+    color: var(--fg-primary);
+}
+
+.rowMeta {
+    font-size: 12.5px;
+    color: var(--fg-secondary);
+}
+
+.rowAmount {
+    font-size: 14.5px;
+    font-weight: 750;
+    font-variant-numeric: tabular-nums;
+    color: var(--fg-primary);
+}
+
+/* ── The change sheet ── */
+.form {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.field {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-size: 12.5px;
+    font-weight: 650;
+    color: var(--fg-secondary);
+}
+
+.input {
+    height: 44px;
+    padding: 0 12px;
+    border-radius: 12px;
+    border: 1px solid var(--border-default);
+    background: var(--surface-card);
+    color: var(--fg-primary);
+    font-size: 15px;
+}
+
+.input:focus {
+    outline: none;
+    border-color: var(--accent-500);
+}
+
+.actions {
+    display: flex;
+    gap: 10px;
+    margin-top: 4px;
+}
+
+.actions > * {
+    flex: 1;
+}

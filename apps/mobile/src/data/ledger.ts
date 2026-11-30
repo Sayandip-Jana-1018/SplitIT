@@ -90,6 +90,26 @@ export interface Settlement {
     pending?: boolean;
 }
 
+/**
+ * Money that's only yours (Phase 6 step 3): no group, no split, no balance. Seen by no one else,
+ * on the phone and the website alike.
+ */
+export interface PersonalItem {
+    id: string;
+    title: string;
+    category: string;
+    amount: number;
+    /** When the money went. */
+    date: Date;
+    note?: string | null;
+    /** The UPI reference of the captured payment it came from. */
+    reference?: string | null;
+    /** When the server last changed it. */
+    updatedAt?: string;
+    /** Saved on the phone, waiting to reach the server. */
+    pending?: boolean;
+}
+
 export interface Ledger {
     /** Everyone the ledger mentions, you (ME) included, and anyone who has left a group. */
     people: Person[];
@@ -97,6 +117,8 @@ export interface Ledger {
     expenses: Expense[];
     settlements: Settlement[];
     messages: Message[];
+    /** Your personal expenses, newest first. */
+    personal: PersonalItem[];
 }
 
 const daysAgo = (days: number, hour = 13) => {
@@ -183,7 +205,17 @@ export function seedLedger(): Ledger {
         message('m8', 'ladakh', 'kabir', 'Bikes paid for. Pangong camp next!', daysAgo(12, 18)),
         message('m9', 'lunch', 'kabir', 'Thali for four, ₹265 each', daysAgo(0, 14)),
     ];
-    return { people: PEOPLE, groups: GROUPS, expenses, settlements, messages };
+    return { people: PEOPLE, groups: GROUPS, expenses, settlements, messages, personal: seedPersonal() };
+}
+
+/** The demo's own spending, made up: what someone keeps apart from their groups. */
+export function seedPersonal(): PersonalItem[] {
+    return [
+        { id: 'p1', title: 'Coffee beans', category: 'food', amount: 64_000, date: daysAgo(0, 9) },
+        { id: 'p2', title: 'Metro card top-up', category: 'transport', amount: 50_000, date: daysAgo(2, 8) },
+        { id: 'p3', title: 'Books', category: 'shopping', amount: 89_900, date: daysAgo(5, 18) },
+        { id: 'p4', title: 'Gym, this month', category: 'other', amount: 150_000, date: daysAgo(9, 7) },
+    ];
 }
 
 /** Each member's balance in one group. */

@@ -31,6 +31,7 @@ const MONEY_KEY_PREFIXES = [
     '/api/settlements',
     '/api/analytics',
     '/api/search',
+    '/api/personal',
 ];
 
 /**

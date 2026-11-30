@@ -148,9 +148,12 @@ function getRouteMeta(pathname: string): RouteMeta {
         return { title: 'Settle up', heading: { title: 'Settle up', subtitle: 'The fewest payments that square everyone up' } };
     }
     if (pathname.startsWith('/analytics')) {
-        return { title: 'Insights', heading: { title: 'Insights', subtitle: 'Where the money goes, group by group' } };
+        return { title: 'Insights', heading: { title: 'Insights', subtitle: 'Where the money goes, group by group, and just you' } };
     }
     if (pathname.startsWith('/history')) return { title: 'History', heading: null };
+    if (pathname.startsWith('/personal')) {
+        return { title: 'Personal', heading: { title: 'Personal', subtitle: 'What you spent just on you, apart from every group' } };
+    }
     if (pathname.startsWith('/contacts')) {
         return { title: 'Contacts', heading: { title: 'Contacts', subtitle: 'The people you split with, and who is already on SplitIT' } };
     }

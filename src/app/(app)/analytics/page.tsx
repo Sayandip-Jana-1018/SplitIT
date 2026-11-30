@@ -49,11 +49,15 @@ interface AnalyticsData {
 
 interface AnalyticsPayload {
     groups: GroupOption[];
+    /** Your personal expenses (Phase 6 step 3): Personal shows beside the groups when there are any. */
+    personalCount?: number;
     selectedGroupId: string | null;
     data: AnalyticsData;
 }
 
 const barSpring = { type: 'spring', stiffness: 140, damping: 24 } as const;
+/** The chip, and `?groupId=`, for what you spent alone (src/app/api/analytics/route.ts). */
+const PERSONAL_ID = 'personal';
 
 function monthName(key: string, style: 'long' | 'short' = 'long') {
     const match = /^(\d{4})-(\d{2})$/.exec(key);
@@ -80,7 +84,11 @@ export default function AnalyticsPage() {
 
     const analytics = payload?.data;
     const groups = payload?.groups ?? [];
+    const personalCount = payload?.personalCount ?? 0;
     const selectedId = payload?.selectedGroupId ?? null;
+    const personal = selectedId === PERSONAL_ID;
+    // The chips: each group, then Personal (what you spent alone).
+    const choices = [...groups.map((group) => ({ id: group.id, name: group.name, emoji: group.emoji })), ...(personalCount > 0 ? [{ id: PERSONAL_ID, name: 'Personal', emoji: '👤' }] : [])];
     const selectedGroup = groups.find((group) => group.id === selectedId) ?? null;
     const switching = groupId !== null && selectedId !== groupId;
 
@@ -129,7 +137,7 @@ export default function AnalyticsPage() {
         return <ErrorState variant={variant} title={copy.title} message={copy.message} onRetry={() => mutate()} />;
     }
 
-    if (!analytics || groups.length === 0) {
+    if (!analytics || (groups.length === 0 && personalCount === 0)) {
         return (
             <div className={styles.page}>
                 <EmptyState
@@ -151,10 +159,10 @@ export default function AnalyticsPage() {
 
     return (
         <Stagger className={styles.page}>
-            {groups.length > 1 && (
+            {choices.length > 1 && (
                 <StaggerItem className={styles.chipsArea}>
                     <ChipRow center className={styles.chips}>
-                        {groups.map((group) => (
+                        {choices.map((group) => (
                             <Chip
                                 key={group.id}
                                 active={group.id === (groupId ?? selectedId)}
@@ -198,10 +206,12 @@ export default function AnalyticsPage() {
                             <span className={styles.heroStatValue}>{formatCurrency(averageExpense)}</span>
                             <span className={styles.heroStatLabel}>Avg. expense</span>
                         </div>
-                        <div className={styles.heroStat}>
-                            <span className={styles.heroStatValue}>{formatCurrency(perPerson)}</span>
-                            <span className={styles.heroStatLabel}>Per person</span>
-                        </div>
+                        {personal ? null : (
+                            <div className={styles.heroStat}>
+                                <span className={styles.heroStatValue}>{formatCurrency(perPerson)}</span>
+                                <span className={styles.heroStatLabel}>Per person</span>
+                            </div>
+                        )}
                     </div>
                 </section>
             </StaggerItem>
@@ -213,7 +223,7 @@ export default function AnalyticsPage() {
                         title={`Nothing logged in ${groupName} yet`}
                         description="Add a few expenses and your trends, categories and insights appear here."
                         actionLabel="Add expense"
-                        actionHref={selectedId ? `/transactions/new?groupId=${selectedId}` : '/transactions/new'}
+                        actionHref={personal ? '/transactions/new?personal=1' : selectedId ? `/transactions/new?groupId=${selectedId}` : '/transactions/new'}
                         actionIcon={<Plus size={16} />}
                     />
                 </StaggerItem>
@@ -221,7 +231,7 @@ export default function AnalyticsPage() {
                 <>
                     {/* ── Trend ── */}
                     <StaggerItem className={styles.trendArea}>
-                        <Section title="Monthly trend" subtitle="How this group’s spending moves">
+                        <Section title="Monthly trend" subtitle={personal ? 'How your own spending moves' : 'How this group’s spending moves'}>
                             <div className={styles.card} data-glass="reg">
                                 <MonthlyTrendChart data={trend} />
                             </div>

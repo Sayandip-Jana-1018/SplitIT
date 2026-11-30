@@ -39,6 +39,14 @@ describe('payment capture keeps alert text on the phone', () => {
         for (const call of opened) expect(call).not.toMatch(/\.text\b|\.title\b|alert/);
     });
 
+    it('keeps a payment as Personal with who was paid, the amount, when and the reference, never the text', () => {
+        const inbox = read('src/capture/ReviewList.tsx');
+        const saved = [...inbox.matchAll(/addPersonal\((\{[^\n]*\})\)/g)].map((match) => match[1]);
+        expect(saved).toHaveLength(1);
+        expect(saved[0]).not.toMatch(/\.text\b|\.title\b|alert/);
+        expect(saved[0]).toMatch(/payment\.amount/);
+    });
+
     it('shares only the masked copy, and only when you tap it', () => {
         const screen = read('src/app/capture.tsx');
         // ownNames only hides your own name in it too.

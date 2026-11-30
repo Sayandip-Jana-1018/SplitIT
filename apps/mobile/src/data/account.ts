@@ -32,7 +32,7 @@ function lastActivity(group: SyncGroup): string {
 export function accountLedger(groups: SyncGroup[], meId: string): Ledger {
     const local = (id: string) => (id === meId ? ME : id);
     const people = new Map<string, Person>();
-    const ledger: Ledger = { people: [], groups: [], expenses: [], settlements: [], messages: [] };
+    const ledger: Ledger = { people: [], groups: [], expenses: [], settlements: [], messages: [], personal: [] };
 
     for (const group of [...groups].sort((a, b) => lastActivity(b).localeCompare(lastActivity(a)))) {
         for (const person of group.people) {

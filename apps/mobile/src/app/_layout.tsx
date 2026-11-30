@@ -116,6 +116,7 @@ function Frame() {
                             <Stack.Screen name="capture" />
                             <Stack.Screen name="search" />
                             <Stack.Screen name="insights" />
+                            <Stack.Screen name="personal" />
                             <Stack.Screen name="profile" />
                             <Stack.Screen name="appearance" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
                             <Stack.Screen name="add" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />

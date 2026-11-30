@@ -1,9 +1,13 @@
-/** Every group and trip you share money in, with where you stand in each. */
+/**
+ * Every group and trip you share money in, with where you stand in each; then Personal, money that's
+ * only yours (Phase 6 step 3), which is in no group.
+ */
 import { router } from 'expo-router';
 import { ChevronRight } from 'lucide-react-native';
 import { View } from 'react-native';
 import { groupBalances, ME } from '~/data/ledger';
 import { useLedger } from '~/data/LedgerProvider';
+import { thisMonth } from '~/data/personal';
 import { useLook } from '~/theme/ThemeProvider';
 import { Appear } from '~/ui/Appear';
 import { AvatarStack } from '~/ui/Avatar';
@@ -73,6 +77,32 @@ export default function Groups() {
                     </Appear>
                 );
             })}
+            <Appear delay={60 + ledger.groups.length * 70}>
+                <GlassButton kind="thin" radius={24} contentStyle={{ padding: 16, alignItems: 'stretch' }} accessibilityLabel="Personal: money that's only yours" onPress={() => router.push('/personal')}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                        <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: tokens.chip, alignItems: 'center', justifyContent: 'center' }}>
+                            <Text style={{ fontSize: 24, lineHeight: 30 }}>👤</Text>
+                        </View>
+                        <View style={{ flex: 1, gap: 2 }}>
+                            <Text variant="heading" align="left">
+                                Personal
+                            </Text>
+                            <Text variant="caption" tone="secondary" align="left">
+                                Only you see these
+                            </Text>
+                        </View>
+                        <View style={{ alignItems: 'flex-end' }}>
+                            <Text variant="caption" tone="muted" align="right" numberOfLines={1} style={{ alignSelf: 'stretch', minWidth: 80 }}>
+                                This month
+                            </Text>
+                            <Text variant="heading" align="right" tabular>
+                                {rupees(thisMonth(ledger.personal, new Date()))}
+                            </Text>
+                        </View>
+                        <ChevronRight size={20} color={tokens.muted} />
+                    </View>
+                </GlassButton>
+            </Appear>
         </Screen>
     );
 }

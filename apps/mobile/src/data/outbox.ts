@@ -16,9 +16,10 @@
  *
  * Pure TypeScript, tested by the website's runner (tests/unit/mobileOutbox.test.ts).
  */
-import type { ChatMessage, ExpenseEdit, NewExpense, NewMessage, NewSettlement, Settlement as ServerSettlement, SyncGroup } from '@/lib/contract/v1';
+import type { ChatMessage, ExpenseEdit, NewExpense, NewMessage, NewPersonalExpense, NewSettlement, PersonalEdit, PersonalExpense, Settlement as ServerSettlement, SyncGroup } from '@/lib/contract/v1';
 import { ApiError, type createApi } from '../api/client';
-import { ME, type Expense, type Ledger, type Message, type Settlement } from './ledger';
+import { ME, type Expense, type Ledger, type Message, type PersonalItem, type Settlement } from './ledger';
+import { newestFirst } from './personal';
 
 type Api = ReturnType<typeof createApi>;
 
@@ -33,7 +34,11 @@ export type Change =
     /** You paid (or, `received`, you were paid in cash and say so). */
     | { kind: 'payment'; id: string; body: NewSettlement; cash: boolean; received?: boolean; local: Settlement }
     | { kind: 'move'; id: string; settlementId: string; groupId: string; action: ReceiverMove }
-    | { kind: 'message'; id: string; groupId: string; body: NewMessage; local: Message };
+    | { kind: 'message'; id: string; groupId: string; body: NewMessage; local: Message }
+    /** Personal expenses (Phase 6 step 3): yours alone, in no group. */
+    | { kind: 'personal'; id: string; body: NewPersonalExpense; local: PersonalItem }
+    | { kind: 'edit_personal'; id: string; personalId: string; body: PersonalEdit; local: PersonalItem }
+    | { kind: 'delete_personal'; id: string; personalId: string };
 
 /** A change the server refused, kept so you can try it again or let it go. */
 export interface Stuck {
@@ -43,12 +48,12 @@ export interface Stuck {
     groupName?: string;
 }
 
-/** The group a change belongs to. */
-export const groupOf = (change: Change) => (change.kind === 'expense' ? change.body.groupId : change.kind === 'payment' ? change.body.groupId : change.groupId);
+/** The group a change belongs to; none for a personal expense. */
+export const groupOf = (change: Change): string => (change.kind === 'expense' || change.kind === 'payment' ? change.body.groupId : 'groupId' in change ? change.groupId : '');
 
 /** What became of sending one change. */
 export type Sent =
-    | { outcome: 'saved'; patch: (groups: SyncGroup[]) => SyncGroup[]; message?: ChatMessage }
+    | { outcome: 'saved'; patch: (groups: SyncGroup[]) => SyncGroup[]; message?: ChatMessage; personal?: (list: PersonalExpense[]) => PersonalExpense[] }
     | { outcome: 'wait' }
     | { outcome: 'refused'; why: string };
 
@@ -60,8 +65,14 @@ export function withChanges(ledger: Ledger, changes: Change[]): Ledger {
     // The last answer to each payment is the one that counts.
     const answered = new Map(changes.flatMap((change) => (change.kind === 'move' ? [[change.settlementId, RECEIVER_MOVES[change.action]] as const] : [])));
     const settlements = answered.size === 0 ? ledger.settlements : ledger.settlements.map((s) => (answered.has(s.id) ? { ...s, status: answered.get(s.id)!, pending: true } : s));
+    const personalGone = new Set(changes.flatMap((change) => (change.kind === 'delete_personal' ? [change.personalId] : [])));
+    const personalEdited = new Map(changes.flatMap((change) => (change.kind === 'edit_personal' ? [[change.personalId, change.local] as const] : [])));
     return {
         ...ledger,
+        personal: [
+            ...ledger.personal.filter((item) => !personalGone.has(item.id)).map((item) => (personalEdited.has(item.id) ? { ...personalEdited.get(item.id)!, pending: true } : item)),
+            ...changes.flatMap((change) => (change.kind === 'personal' ? [{ ...change.local, pending: true }] : [])),
+        ].sort(newestFirst),
         expenses: [
             ...ledger.expenses.filter((expense) => !deleted.has(expense.id)).map((expense) => (edited.has(expense.id) ? { ...edited.get(expense.id)!, pending: true } : expense)),
             ...changes.flatMap((change) => (change.kind === 'expense' ? [{ ...change.local, pending: true }] : [])),
@@ -117,6 +128,25 @@ export function editBody(before: Expense, after: Expense, among: string[], serve
     if (Object.keys(body).length === 0) return null;
     if (before.updatedAt) body.expectedUpdatedAt = before.updatedAt;
     return body;
+}
+
+/** A personal expense deleted: one not sent yet is just forgotten, with any edits waiting for it. */
+export function deletingPersonal(changes: Change[], personalId: string): Change[] {
+    const rest = changes.filter((change) => !(change.kind === 'edit_personal' && change.personalId === personalId));
+    if (rest.some((change) => change.kind === 'personal' && change.id === personalId)) return rest.filter((change) => change.id !== personalId);
+    return [...rest, { kind: 'delete_personal', id: `delete-${personalId}`, personalId }];
+}
+
+/**
+ * A personal expense changed: one not sent yet just changes what will be sent; an edit joins one
+ * already waiting for it, the newer fields winning.
+ */
+export function editingPersonal(changes: Change[], personalId: string, body: PersonalEdit, local: PersonalItem): Change[] {
+    const unsent = changes.find((change): change is Extract<Change, { kind: 'personal' }> => change.kind === 'personal' && change.id === personalId);
+    if (unsent) return changes.map((change) => (change === unsent ? { ...unsent, local, body: { ...unsent.body, ...body } } : change));
+    const waiting = changes.find((change): change is Extract<Change, { kind: 'edit_personal' }> => change.kind === 'edit_personal' && change.personalId === personalId);
+    if (!waiting) return [...changes, { kind: 'edit_personal', id: `edit-${personalId}`, personalId, body, local }];
+    return changes.map((change) => (change === waiting ? { ...waiting, body: { ...waiting.body, ...body }, local } : change));
 }
 
 /** Deleting something that hasn't been sent yet just forgets it; edits waiting for it are dropped too. */
@@ -190,6 +220,23 @@ export async function send(api: Api, change: Change): Promise<Sent> {
                 const { message } = await api.sendMessage(change.groupId, change.body);
                 return { outcome: 'saved', patch: (groups) => groups, message };
             }
+            case 'personal': {
+                const { expense } = await api.savePersonal(change.body);
+                return { outcome: 'saved', patch: (groups) => groups, personal: (list) => [expense, ...list.filter((item) => item.id !== expense.id)] };
+            }
+            case 'edit_personal': {
+                const { expense } = await api.editPersonal(change.personalId, change.body);
+                return { outcome: 'saved', patch: (groups) => groups, personal: (list) => list.map((item) => (item.id === expense.id ? expense : item)) };
+            }
+            case 'delete_personal': {
+                try {
+                    await api.deletePersonal(change.personalId);
+                } catch (error) {
+                    // Already gone (deleted on the website, or this delete went through before): done either way.
+                    if (!(error instanceof ApiError && error.status === 404)) throw error;
+                }
+                return { outcome: 'saved', patch: (groups) => groups, personal: (list) => list.filter((item) => item.id !== change.personalId) };
+            }
         }
     } catch (error) {
         if (error instanceof ApiError && (error.kind === 'refused' || error.kind === 'bad_answer')) return { outcome: 'refused', why: error.message };
@@ -213,6 +260,12 @@ export function describe(change: Change): string {
             return change.action === 'approve' ? 'confirming that payment' : change.action === 'accept_cash' ? 'the cash you were paid' : change.action === 'send_back' ? 'sending that payment back' : 'saying that payment never came';
         case 'message':
             return 'your message';
+        case 'personal':
+            return `“${change.local.title}”`;
+        case 'edit_personal':
+            return `your change to “${change.local.title}”`;
+        case 'delete_personal':
+            return 'deleting that expense';
     }
 }
 
@@ -226,6 +279,8 @@ export function reviveChanges(text: string | null): Change[] {
             if (change.kind === 'expense' || change.kind === 'edit_expense') return [{ ...change, local: { ...change.local, createdAt: new Date(change.local.createdAt) } }];
             if (change.kind === 'payment') return [{ ...change, local: { ...change.local, createdAt: new Date(change.local.createdAt) } }];
             if (change.kind === 'message') return [{ ...change, local: { ...change.local, at: new Date(change.local.at) } }];
+            if (change.kind === 'personal' || change.kind === 'edit_personal') return [{ ...change, local: { ...change.local, date: new Date(change.local.date) } }];
+            if (change.kind === 'delete_personal') return [change];
             if (change.kind === 'delete_expense' || (change.kind === 'move' && change.action in RECEIVER_MOVES)) return [change];
             return [];
         });

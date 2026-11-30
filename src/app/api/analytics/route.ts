@@ -24,6 +24,72 @@ const CATEGORY_LABELS: Record<string, string> = {
     other: 'Other',
 };
 
+/** `?groupId=personal`: what you spent alone (Phase 6 step 3), beside the groups. */
+const PERSONAL_ID = 'personal';
+
+/** Your personal expenses (src/lib/services/personal.ts) in the same shape as a group's analytics. */
+async function personalAnalytics(userId: string, now: Date) {
+    const rows = await prisma.personalExpense.findMany({
+        where: { userId, date: { gte: istMonthStart(now, -5) } },
+        select: { amount: true, category: true, date: true },
+    });
+    const currentMonth = istMonthKey(now);
+    const lastMonth = istMonthKey(istMonthStart(now, -1));
+    const monthlyMap = new Map<string, number>();
+    const categoryMap = new Map<string, number>();
+    const lastMonthCategoryMap = new Map<string, number>();
+    let total = 0;
+    let count = 0;
+    for (const row of rows) {
+        const key = istMonthKey(row.date);
+        monthlyMap.set(key, (monthlyMap.get(key) || 0) + row.amount);
+        if (key === currentMonth) {
+            categoryMap.set(row.category, (categoryMap.get(row.category) || 0) + row.amount);
+            total += row.amount;
+            count += 1;
+        }
+        if (key === lastMonth) lastMonthCategoryMap.set(row.category, (lastMonthCategoryMap.get(row.category) || 0) + row.amount);
+    }
+    const monthlyTrend = [];
+    for (let i = 5; i >= 0; i -= 1) {
+        const key = istMonthKey(istMonthStart(now, -i));
+        monthlyTrend.push({ month: key, total: monthlyMap.get(key) || 0 });
+    }
+    const categoryBreakdown = Array.from(categoryMap.entries())
+        .map(([category, amount]) => ({ category, label: CATEGORY_LABELS[category] || category, amount, percentage: total > 0 ? Math.round((amount / total) * 100) : 0 }))
+        .sort((a, b) => b.amount - a.amount);
+
+    const insights: { type: string; message: string; severity: 'info' | 'warning' | 'success' }[] = [];
+    const previous = monthlyTrend[monthlyTrend.length - 2]?.total || 0;
+    if (previous > 0) {
+        const change = Math.round(((total - previous) / previous) * 100);
+        if (change >= 15) insights.push({ type: 'monthly-up', message: `You’ve spent ${change}% more on yourself than last month.`, severity: 'info' });
+        else if (change <= -15) insights.push({ type: 'monthly-down', message: `You’ve spent ${Math.abs(change)}% less on yourself than last month.`, severity: 'success' });
+    }
+    if (categoryBreakdown.length > 0) {
+        const top = categoryBreakdown[0];
+        const before = lastMonthCategoryMap.get(top.category) || 0;
+        const change = before > 0 ? Math.round(((top.amount - before) / before) * 100) : 0;
+        insights.push({
+            type: 'top-category',
+            message: `${top.label} is ${top.percentage}% of what you spent alone this month${before > 0 && Math.abs(change) >= 10 ? `, ${change > 0 ? 'up' : 'down'} ${Math.abs(change)}% from last month` : ''}.`,
+            severity: change > 20 ? 'warning' : 'info',
+        });
+    }
+    return {
+        monthlyTrend,
+        categoryBreakdown,
+        memberSpending: [],
+        insights,
+        currentMonth,
+        totalThisMonth: total,
+        transactionCount: count,
+        memberCount: 1,
+        groupName: 'Personal',
+        groupEmoji: '👤',
+    };
+}
+
 export async function GET(req: Request) {
     try {
         const session = await auth();
@@ -76,9 +142,16 @@ export async function GET(req: Request) {
             ),
         }));
 
+        // Personal is offered beside the groups once there is something in it.
+        const personalCount = await prisma.personalExpense.count({ where: { userId: user.id } });
+        if (requestedGroupId === PERSONAL_ID || (groupOptions.length === 0 && personalCount > 0)) {
+            return NextResponse.json({ groups: groupOptions, personalCount, selectedGroupId: PERSONAL_ID, data: await personalAnalytics(user.id, new Date()) });
+        }
+
         if (groupOptions.length === 0) {
             return NextResponse.json({
                 groups: [],
+                personalCount,
                 selectedGroupId: null,
                 data: {
                     monthlyTrend: [],
@@ -264,6 +337,7 @@ export async function GET(req: Request) {
 
         return NextResponse.json({
             groups: groupOptions,
+            personalCount,
             selectedGroupId: selectedGroup.id,
             data: {
                 monthlyTrend,

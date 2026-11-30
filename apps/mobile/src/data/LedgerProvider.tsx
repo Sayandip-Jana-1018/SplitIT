@@ -13,16 +13,20 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Crypto from 'expo-crypto';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
-import { SyncGroup } from '@/lib/contract/v1';
+import { SyncGroup, type PersonalExpense } from '@/lib/contract/v1';
 import { api } from '~/api';
 import { useAuth } from '~/auth/AuthProvider';
 import { useToast } from '~/ui/Toast';
 import { accountLedger, mergeSync, versionsOf } from './account';
-import { makeExpense, personIn, PEOPLE, seedLedger, ME, type Expense, type ExpenseInput, type Ledger, type Message, type Person, type Settlement } from './ledger';
+import { makeExpense, personIn, PEOPLE, seedLedger, seedPersonal, ME, type Expense, type ExpenseInput, type Ledger, type Message, type Person, type PersonalItem, type Settlement } from './ledger';
 import { clearInbox } from '~/notifications/inbox';
-import { chatMessage, deleting, describe, editBody, editing, groupOf, RECEIVER_MOVES, sharesBody, reviveChanges, send, withChanges, type Change, type ReceiverMove, type Stuck } from './outbox';
+import { chatMessage, deleting, deletingPersonal, describe, editBody, editing, editingPersonal, groupOf, RECEIVER_MOVES, sharesBody, reviveChanges, send, withChanges, type Change, type ReceiverMove, type Stuck } from './outbox';
+import { newestFirst, personalItem, revivePersonal } from './personal';
 
 export type NewExpense = Omit<ExpenseInput, 'id' | 'createdAt'>;
+
+/** A personal expense as you add or change it (Phase 6 step 3). */
+export type PersonalInput = Pick<PersonalItem, 'title' | 'category' | 'amount'> & { date?: Date; note?: string | null; reference?: string | null };
 
 /** Where a signed-in ledger stands with the server. */
 export type SyncState = 'idle' | 'syncing' | 'offline';
@@ -73,6 +77,10 @@ interface LedgerContext {
     deleteGroup: (groupId: string) => Promise<void>;
     /** Online only: joins by an invite code or link. The group's id. */
     joinGroup: (codeOrLink: string) => Promise<string>;
+    /** Money that's only yours (Phase 6 step 3): saved on the phone first, then sent, like the rest. */
+    addPersonal: (input: PersonalInput) => PersonalItem;
+    editPersonal: (id: string, input: PersonalInput) => PersonalItem;
+    deletePersonal: (id: string) => void;
     /** Back to the made-up starting data. */
     resetLedger: () => void;
 }
@@ -83,6 +91,9 @@ const OUTBOX = (userId: string) => `splitit.outbox.v1.${userId}`;
 const RECEIPTS = (userId: string) => `splitit.receipts.v1.${userId}`;
 const STUCK = (userId: string) => `splitit.stuck.v1.${userId}`;
 const CHAT = (userId: string) => `splitit.chat.v1.${userId}`;
+const PERSONAL = (userId: string) => `splitit.personal.v1.${userId}`;
+/** Personal expenses change only from your own phones and browser: fetched at most this often, and after you change one. */
+const PERSONAL_EVERY_MS = 5 * 60_000;
 
 /** The chats kept on the phone, so a chat opened offline shows what it had. */
 function reviveChat(text: string | null): Record<string, Message[]> {
@@ -97,7 +108,7 @@ function reviveChat(text: string | null): Record<string, Message[]> {
     }
 }
 const EVERY_MS = 60_000;
-const EMPTY: Ledger = { people: [], groups: [], expenses: [], settlements: [], messages: [] };
+const EMPTY: Ledger = { people: [], groups: [], expenses: [], settlements: [], messages: [], personal: [] };
 
 /** The saved demo ledger, with its dates turned back into dates; null if it can't be read. */
 function revive(text: string): Ledger | null {
@@ -114,6 +125,8 @@ function revive(text: string): Ledger | null {
             expenses: raw.expenses.map((expense: Expense) => ({ ...expense, createdAt: date(expense.createdAt) })),
             settlements: raw.settlements.map((settlement: Settlement) => ({ ...settlement, createdAt: date(settlement.createdAt) })),
             messages: Array.isArray(raw.messages) ? raw.messages.map((message: Message) => ({ ...message, at: date(message.at) })) : [],
+            // A demo saved before personal expenses came: the made-up ones.
+            personal: Array.isArray(raw.personal) ? raw.personal.map((item: PersonalItem) => ({ ...item, date: date(item.date) })) : seedPersonal(),
         };
     } catch {
         return null;
@@ -156,6 +169,8 @@ interface Account {
     changes: Change[];
     stuck: Stuck[];
     receipts: Record<string, string>;
+    /** Your personal expenses as the server last sent them. */
+    personal: PersonalExpense[];
 }
 
 function reviveStuck(text: string | null): Stuck[] {
@@ -214,6 +229,8 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
     const kept = useRef<Account | null>(null);
     const syncing = useRef<Promise<void> | null>(null);
     const flushing = useRef<Promise<void> | null>(null);
+    // When your personal expenses were last fetched: 0 asks for them at the next refresh.
+    const personalAt = useRef(0);
     const mine = account && account.userId === userId ? account : null;
 
     /** Keeps the account as `change` makes it, now and on the phone. Only for the signed-in account. */
@@ -227,7 +244,16 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
         if (next.changes !== current.changes) AsyncStorage.setItem(OUTBOX(forUser), JSON.stringify(next.changes)).catch(() => undefined);
         if (next.receipts !== current.receipts) AsyncStorage.setItem(RECEIPTS(forUser), JSON.stringify(next.receipts)).catch(() => undefined);
         if (next.stuck !== current.stuck) AsyncStorage.setItem(STUCK(forUser), JSON.stringify(next.stuck)).catch(() => undefined);
+        if (next.personal !== current.personal) AsyncStorage.setItem(PERSONAL(forUser), JSON.stringify(next.personal)).catch(() => undefined);
     }, []);
+
+    /** Your personal expenses from the server. A server without them yet, or a moment's trouble: what's kept stays. */
+    const loadPersonal = useCallback(async () => {
+        if (!userId) return;
+        personalAt.current = Date.now();
+        const listed = await api.listPersonal().catch(() => null);
+        if (listed) update(userId, (current) => ({ ...current, personal: listed.expenses }));
+    }, [userId, update]);
 
     const refresh = useCallback(async () => {
         if (!userId) return;
@@ -238,6 +264,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
                 const answer = await api.sync(versionsOf(before));
                 update(userId, (current) => ({ ...current, groups: mergeSync(current.groups, answer) }));
                 setSync('idle');
+                if (Date.now() - personalAt.current > PERSONAL_EVERY_MS) await loadPersonal();
             } catch {
                 // Offline or the server is having trouble: what's on the phone stays, and the next sync tries again.
                 setSync('offline');
@@ -246,13 +273,14 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
             syncing.current = null;
         });
         return syncing.current;
-    }, [userId, update]);
+    }, [userId, update, loadPersonal]);
 
     /** Sends what's waiting, oldest first; stops at the first that has to wait, then brings everything up to date. */
     const flush = useCallback(async () => {
         if (!userId) return;
         flushing.current ??= (async () => {
             let sent = false;
+            let sentPersonal = false;
             for (;;) {
                 const next = kept.current?.userId === userId ? kept.current.changes[0] : undefined;
                 if (!next) break;
@@ -266,6 +294,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
                     ...current,
                     changes: current.changes.filter((change) => change.id !== next.id),
                     groups: result.outcome === 'saved' ? result.patch(current.groups) : current.groups,
+                    personal: result.outcome === 'saved' && result.personal ? result.personal(current.personal) : current.personal,
                     stuck: result.outcome === 'refused' ? [...current.stuck, { change: next, why: result.why, groupName: current.groups.find((group) => group.id === groupOf(next))?.name }] : current.stuck,
                 }));
                 if (result.outcome === 'saved' && result.message && next.kind === 'message') {
@@ -273,13 +302,16 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
                     if (message) setChat(userId, next.groupId, (list) => [...list.filter((m) => m.id !== message.id), message]);
                 }
                 if (result.outcome === 'refused') toast(`Couldn’t save ${describe(next)}. It’s kept on Home for you to decide.`, 'info');
+                if (next.kind === 'personal' || next.kind === 'edit_personal' || next.kind === 'delete_personal') sentPersonal = true;
             }
             if (sent) await refresh();
+            // A list fetched while it was on its way may not have it: the server's, again, now that it does.
+            if (sentPersonal) await loadPersonal();
         })().finally(() => {
             flushing.current = null;
         });
         return flushing.current;
-    }, [userId, update, refresh, toast, setChat]);
+    }, [userId, update, refresh, toast, setChat, loadPersonal]);
 
     /** Up to date both ways: what's waiting goes first, then the server's news comes. */
     const catchUp = useCallback(async () => {
@@ -297,10 +329,11 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
     useEffect(() => {
         if (!userId) return;
         let live = true;
-        Promise.all([ACCOUNT(userId), OUTBOX(userId), RECEIPTS(userId), STUCK(userId), CHAT(userId)].map((key) => AsyncStorage.getItem(key).catch(() => null))).then(([groups, changes, receipts, stuck, chat]) => {
+        personalAt.current = 0;
+        Promise.all([ACCOUNT(userId), OUTBOX(userId), RECEIPTS(userId), STUCK(userId), CHAT(userId), PERSONAL(userId)].map((key) => AsyncStorage.getItem(key).catch(() => null))).then(([groups, changes, receipts, stuck, chat, personal]) => {
             if (!live) return;
             setChats({ userId, byGroup: reviveChat(chat) });
-            const next = { userId, groups: reviveAccount(groups), changes: reviveChanges(changes), receipts: reviveReceipts(receipts), stuck: reviveStuck(stuck) };
+            const next = { userId, groups: reviveAccount(groups), changes: reviveChanges(changes), receipts: reviveReceipts(receipts), stuck: reviveStuck(stuck), personal: revivePersonal(personal) };
             kept.current = next;
             setAccount(next);
             void latestCatchUp.current();
@@ -344,7 +377,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
         kept.current = null;
         clearInbox();
         AsyncStorage.getAllKeys()
-            .then((keys) => AsyncStorage.multiRemove(keys.filter((key) => key.startsWith('splitit.account.') || key.startsWith('splitit.outbox.') || key.startsWith('splitit.receipts.') || key.startsWith('splitit.stuck.') || key.startsWith('splitit.chat.'))))
+            .then((keys) => AsyncStorage.multiRemove(keys.filter((key) => key.startsWith('splitit.account.') || key.startsWith('splitit.outbox.') || key.startsWith('splitit.receipts.') || key.startsWith('splitit.stuck.') || key.startsWith('splitit.chat.') || key.startsWith('splitit.personal.'))))
             .catch(() => undefined);
     }, [auth.status]);
 
@@ -352,7 +385,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
     const accountView = useMemo(() => {
         if (!mine || !userId) return EMPTY;
         const synced = accountLedger(mine.groups, userId);
-        const withMessages = { ...synced, messages: chats.userId === userId ? Object.values(chats.byGroup).flat() : [] };
+        const withMessages = { ...synced, messages: chats.userId === userId ? Object.values(chats.byGroup).flat() : [], personal: mine.personal.map(personalItem).sort(newestFirst) };
         const view = withChanges(withMessages, mine.changes);
         // Receipt photos stay on this phone until Phase 3 uploads them.
         return { ...view, expenses: view.expenses.map((expense) => (mine.receipts[expense.id] ? { ...expense, receipt: mine.receipts[expense.id] } : expense)) };
@@ -568,6 +601,67 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
         [refresh],
     );
 
+    // ── Personal expenses (Phase 6 step 3) ──
+    const addPersonal = useCallback(
+        (input: PersonalInput) => {
+            const date = input.date ?? new Date();
+            if (!real) {
+                const item: PersonalItem = { ...input, id: nextId('p'), date };
+                setDemo((current) => ({ ...current, personal: [item, ...current.personal].sort(newestFirst) }));
+                return item;
+            }
+            const clientId = Crypto.randomUUID();
+            const item: PersonalItem = { ...input, id: clientId, date };
+            queue({
+                kind: 'personal',
+                id: clientId,
+                local: item,
+                body: { clientId, title: input.title, amount: input.amount, category: input.category, date: date.toISOString(), note: input.note ?? null, reference: input.reference ?? null },
+            });
+            return item;
+        },
+        [real, queue],
+    );
+
+    const editPersonal = useCallback(
+        (id: string, input: PersonalInput) => {
+            const before = ledger.personal.find((item) => item.id === id);
+            if (!before) throw new Error('That expense is gone');
+            const after: PersonalItem = { ...before, ...input, date: input.date ?? before.date, id };
+            if (!real) {
+                setDemo((current) => ({ ...current, personal: current.personal.map((item) => (item.id === id ? after : item)).sort(newestFirst) }));
+                return after;
+            }
+            if (!userId) return before;
+            // Only what changed is sent.
+            const body = {
+                ...(after.title !== before.title ? { title: after.title } : {}),
+                ...(after.amount !== before.amount ? { amount: after.amount } : {}),
+                ...(after.category !== before.category ? { category: after.category } : {}),
+                ...(after.date.getTime() !== before.date.getTime() ? { date: after.date.toISOString() } : {}),
+                ...((after.note ?? null) !== (before.note ?? null) ? { note: after.note ?? null } : {}),
+            };
+            if (Object.keys(body).length === 0) return before;
+            update(userId, (current) => ({ ...current, changes: editingPersonal(current.changes, id, body, after) }));
+            void flush();
+            return after;
+        },
+        [ledger.personal, real, userId, update, flush],
+    );
+
+    const deletePersonal = useCallback(
+        (id: string) => {
+            if (!real) {
+                setDemo((current) => ({ ...current, personal: current.personal.filter((item) => item.id !== id) }));
+                return;
+            }
+            if (!userId) return;
+            update(userId, (current) => ({ ...current, changes: deletingPersonal(current.changes, id) }));
+            void flush();
+        },
+        [real, userId, update, flush],
+    );
+
     /** Back in the queue, at its end, to be sent again. */
     const retryStuck = useCallback(
         (id: string) => {
@@ -618,9 +712,12 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
             deleteGroup,
             createGroup,
             joinGroup,
+            addPersonal,
+            editPersonal,
+            deletePersonal,
             resetLedger,
         }),
-        [ledger, personOf, real, sync, waiting, stuck, retryStuck, discardStuck, catchUp, addExpense, recordPayment, deleteExpense, setReceipt, sendMessage, loadMessages, answerPayment, receivedCash, createGroup, editExpense, removeMember, deleteGroup, joinGroup, resetLedger],
+        [ledger, personOf, real, sync, waiting, stuck, retryStuck, discardStuck, catchUp, addExpense, recordPayment, deleteExpense, setReceipt, sendMessage, loadMessages, answerPayment, receivedCash, createGroup, editExpense, removeMember, deleteGroup, joinGroup, addPersonal, editPersonal, deletePersonal, resetLedger],
     );
     return <Context.Provider value={value}>{children}</Context.Provider>;
 }

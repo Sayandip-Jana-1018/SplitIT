@@ -8,6 +8,7 @@ const { prisma, auth } = vi.hoisted(() => ({
         transaction: { findMany: vi.fn() },
         settlement: { findMany: vi.fn() },
         budget: { findMany: vi.fn(), upsert: vi.fn() },
+        personalExpense: { count: vi.fn(), findMany: vi.fn() },
     },
     auth: vi.fn(),
 }));
@@ -69,6 +70,7 @@ describe('GET /api/analytics', () => {
             expense('first-of-october', '2026-09-30T18:40:00.000Z', 1_000), // 1 Oct, 00:10 in India
         ]);
         prisma.settlement.findMany.mockResolvedValue([]);
+        prisma.personalExpense.count.mockResolvedValue(0);
 
         const body = await (await analytics.GET(new Request('http://localhost/api/analytics'))).json();
 
@@ -85,6 +87,34 @@ describe('GET /api/analytics', () => {
         // month charted, settlements from the start of this one.
         expect(prisma.transaction.findMany.mock.calls[0][0].where.date).toEqual({ gte: new Date('2026-04-30T18:30:00.000Z') });
         expect(prisma.settlement.findMany.mock.calls[0][0].where.createdAt).toEqual({ gte: new Date('2026-09-30T18:30:00.000Z') });
+    });
+});
+
+describe('GET /api/analytics?groupId=personal', () => {
+    it('answers what you spent alone (Phase 6 step 3), by India’s months, in the shape a group’s takes', async () => {
+        prisma.group.findMany.mockResolvedValue([]);
+        prisma.personalExpense.count.mockResolvedValue(3);
+        prisma.personalExpense.findMany.mockResolvedValue([
+            { amount: 40_000, category: 'shopping', date: new Date('2026-09-30T18:20:00.000Z') }, // 30 Sep in India
+            { amount: 10_000, category: 'food', date: new Date('2026-09-30T18:40:00.000Z') }, // 1 Oct in India
+            { amount: 30_000, category: 'shopping', date: new Date('2026-09-30T18:50:00.000Z') },
+        ]);
+
+        const body = await (await analytics.GET(new Request('http://localhost/api/analytics?groupId=personal'))).json();
+
+        expect(body).toMatchObject({ selectedGroupId: 'personal', personalCount: 3, data: { groupName: 'Personal', groupEmoji: '👤', memberCount: 1, memberSpending: [], totalThisMonth: 40_000, transactionCount: 2 } });
+        expect(body.data.categoryBreakdown.map((item: { category: string; amount: number }) => [item.category, item.amount])).toEqual([['shopping', 30_000], ['food', 10_000]]);
+        expect(body.data.monthlyTrend.slice(-2)).toEqual([{ month: '2026-09', total: 40_000 }, { month: '2026-10', total: 40_000 }]);
+        // Only ever the signed-in person's own.
+        expect(prisma.personalExpense.findMany.mock.calls[0][0].where).toEqual({ userId: 'cuseralice00001', date: { gte: new Date('2026-04-30T18:30:00.000Z') } });
+    });
+
+    it('opens on Personal for someone in no group who has some', async () => {
+        prisma.group.findMany.mockResolvedValue([]);
+        prisma.personalExpense.count.mockResolvedValue(1);
+        prisma.personalExpense.findMany.mockResolvedValue([]);
+        const body = await (await analytics.GET(new Request('http://localhost/api/analytics'))).json();
+        expect(body.selectedGroupId).toBe('personal');
     });
 });
 
