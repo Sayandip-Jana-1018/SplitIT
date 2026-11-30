@@ -1,17 +1,16 @@
 /**
- * The person's look: Liquid (glass over moving colour) or Static (solid cards on a calm page),
- * light or dark, and each engine's own colour: one of 16 palettes and a kind of glass for Liquid,
- * one of 8 accents for Static. Saved on the phone, so a choice stays until it is changed.
+ * The person's look: Liquid (glass over moving colour) or Static (solid cards over the liquid frozen
+ * still), light or dark, one colour for both (16 palettes and the blends), and a kind of glass for
+ * Liquid. Saved on the phone, so a choice stays until it is changed. Switching looks keeps the colour.
  *
  * There is no Calm switch: Static is the calm choice. `calm` is true only when the phone itself
- * asks for reduced motion (Android's "Remove animations"), and then nothing moves in either engine.
+ * asks for reduced motion (Android's "Remove animations"), and then nothing moves in either look.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, useColorScheme } from 'react-native';
 import { DEFAULT_GLASS_PALETTE, glassPalette, isGlassPalette, type GlassMode, type GlassPalette, type PaletteId } from '@shared/glass/palette';
 import { GLASS_STYLE_IDS, type GlassStyleId } from '@shared/glass/styles';
-import { accentNear, DEFAULT_ACCENT, isAccent, type AccentId } from '@shared/static/look';
 import { staticTokensFor, tokensFor, type Engine, type Tokens } from './tokens';
 
 export type ModePreference = 'system' | 'light' | 'dark';
@@ -25,7 +24,6 @@ interface Look {
     mode: GlassMode;
     paletteId: PaletteId;
     glassStyle: GlassStyleId;
-    accentId: AccentId;
     /** The phone asks for reduced motion: nothing moves. */
     calm: boolean;
     tokens: Tokens;
@@ -37,7 +35,6 @@ interface Look {
     setPreference: (value: ModePreference) => void;
     setPalette: (value: PaletteId) => void;
     setGlassStyle: (value: GlassStyleId) => void;
-    setAccent: (value: AccentId) => void;
 }
 
 const KEYS = {
@@ -45,11 +42,12 @@ const KEYS = {
     preference: 'splitit:theme',
     palette: 'splitit:palette',
     glass: 'splitit:glass',
-    accent: 'splitit:accent',
 } as const;
 
 /** The old Calm switch's key: read once, so those who had Calm on open in Static, then removed. */
 const OLD_MOTION_KEY = 'splitit:motion';
+/** Static's old separate accent (8 colours, 1 December): Static now uses the palette itself. */
+const OLD_ACCENT_KEY = 'splitit:accent';
 
 const LookContext = createContext<Look | null>(null);
 
@@ -64,9 +62,6 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     const [preference, setPreferenceState] = useState<ModePreference>('system');
     const [paletteId, setPaletteState] = useState<PaletteId>(DEFAULT_GLASS_PALETTE);
     const [glassStyle, setGlassState] = useState<GlassStyleId>('liquid');
-    const [accentId, setAccentState] = useState<AccentId>(DEFAULT_ACCENT);
-    /** Whether an accent was ever chosen (or given): until then, Static opens near your Liquid colour. */
-    const accentChosen = useRef(false);
     const [reduceMotion, setReduceMotion] = useState(false);
     const [restored, setRestored] = useState(false);
 
@@ -81,18 +76,13 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
                     setEngineState('static');
                     remember(KEYS.engine, 'static');
                 }
-                if (saved[OLD_MOTION_KEY] !== null && saved[OLD_MOTION_KEY] !== undefined) AsyncStorage.removeItem(OLD_MOTION_KEY).catch(() => undefined);
+                AsyncStorage.multiRemove([OLD_MOTION_KEY, OLD_ACCENT_KEY]).catch(() => undefined);
                 const savedMode = saved[KEYS.preference];
                 if (savedMode === 'light' || savedMode === 'dark' || savedMode === 'system') setPreferenceState(savedMode);
                 const savedPalette = saved[KEYS.palette];
                 if (isGlassPalette(savedPalette)) setPaletteState(savedPalette as PaletteId);
                 const savedGlass = saved[KEYS.glass];
                 if (savedGlass && (GLASS_STYLE_IDS as readonly string[]).includes(savedGlass)) setGlassState(savedGlass as GlassStyleId);
-                const savedAccent = saved[KEYS.accent];
-                if (isAccent(savedAccent)) {
-                    setAccentState(savedAccent);
-                    accentChosen.current = true;
-                } else if (isGlassPalette(savedPalette)) setAccentState(accentNear(savedPalette as PaletteId));
             })
             .catch(() => undefined)
             .finally(() => setRestored(true));
@@ -110,19 +100,11 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
             mode,
             paletteId,
             glassStyle,
-            accentId,
             calm: reduceMotion,
-            tokens: engine === 'static' ? staticTokensFor(accentId, paletteId, mode) : tokensFor(paletteId, mode),
+            tokens: engine === 'static' ? staticTokensFor(paletteId, mode) : tokensFor(paletteId, mode),
             pal: glassPalette(paletteId, mode),
             restored,
             setEngine: (next) => {
-                // The first visit to Static keeps your colour: the accent nearest your palette.
-                if (next === 'static' && !accentChosen.current) {
-                    accentChosen.current = true;
-                    const near = accentNear(paletteId);
-                    setAccentState(near);
-                    remember(KEYS.accent, near);
-                }
                 setEngineState(next);
                 remember(KEYS.engine, next);
             },
@@ -138,13 +120,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
                 setGlassState(next);
                 remember(KEYS.glass, next);
             },
-            setAccent: (next) => {
-                accentChosen.current = true;
-                setAccentState(next);
-                remember(KEYS.accent, next);
-            },
         }),
-        [engine, preference, mode, paletteId, glassStyle, accentId, reduceMotion, restored],
+        [engine, preference, mode, paletteId, glassStyle, reduceMotion, restored],
     );
     return <LookContext.Provider value={value}>{children}</LookContext.Provider>;
 }

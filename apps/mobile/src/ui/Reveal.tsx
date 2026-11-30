@@ -14,6 +14,13 @@ import { useLook } from '~/theme/ThemeProvider';
 
 type Reveal = (x: number, y: number, color: string, change: () => void) => void;
 
+/**
+ * Quick, so the screen is covered for as short a moment as it can be: the circle races out (fast at
+ * first, easing as it reaches the corners) and the cover lifts as soon as the new look is drawn.
+ */
+const GROW_MS = 240;
+const FADE_MS = 200;
+
 const RevealContext = createContext<Reveal>((_x, _y, _color, change) => change());
 
 interface Wipe {
@@ -46,7 +53,7 @@ export function RevealProvider({ children }: { children: ReactNode }) {
         if (swaps === 0) return;
         const frame = requestAnimationFrame(() => {
             cover.set(
-                withTiming(0, { duration: 360, easing: Easing.out(Easing.cubic) }, (finished) => {
+                withTiming(0, { duration: FADE_MS, easing: Easing.out(Easing.quad) }, (finished) => {
                     if (finished) scheduleOnRN(done);
                 }),
             );
@@ -62,10 +69,11 @@ export function RevealProvider({ children }: { children: ReactNode }) {
             }
             pending.current = change;
             grow.set(0);
-            cover.set(1);
+            // Never a blank screen: the app stays faintly in view through the circle.
+            cover.set(0.88);
             setWipe({ x, y, color });
             grow.set(
-                withTiming(1, { duration: 440, easing: Easing.inOut(Easing.cubic) }, (finished) => {
+                withTiming(1, { duration: GROW_MS, easing: Easing.out(Easing.cubic) }, (finished) => {
                     if (finished) scheduleOnRN(swap);
                 }),
             );

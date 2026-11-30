@@ -159,8 +159,15 @@ export default function Home() {
 
             <Appear delay={enter(3)} style={{ flexDirection: 'row', gap: 10 }}>
                 {ACTIONS.map(({ label, icon: Icon, kind, href }) => (
-                    <GlassButton key={label} kind={kind} radius={22} style={{ flex: 1 }} contentStyle={{ height: 78, gap: 6 }} onPress={() => router.push(href as never)}>
-                        <Icon size={22} color={kind === 'accent' ? tokens.onAccent : tokens.fg} strokeWidth={2.2} />
+                    <GlassButton key={label} kind={kind} radius={22} style={{ flex: 1 }} contentStyle={{ height: solid ? 86 : 78, gap: 6 }} onPress={() => router.push(href as never)}>
+                        {/* Static: each icon sits on a soft tile of your colour. */}
+                        {solid && kind !== 'accent' ? (
+                            <View style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: tokens.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
+                                <Icon size={19} color={tokens.accentText} strokeWidth={2.3} />
+                            </View>
+                        ) : (
+                            <Icon size={22} color={kind === 'accent' ? tokens.onAccent : tokens.fg} strokeWidth={2.2} />
+                        )}
                         <Text variant="caption" weight="bold" tone={kind === 'accent' ? 'onAccent' : 'primary'}>
                             {label}
                         </Text>
@@ -179,7 +186,10 @@ export default function Home() {
                     }
                 >
                     <Text variant="heading" onLiquid>
-                        Your groups
+                        Your{' '}
+                        <Text variant="heading" tone={solid ? 'accent' : 'primary'} onLiquid>
+                            groups
+                        </Text>
                     </Text>
                 </SectionTitle>
                 {ledger.groups.length === 0 ? (

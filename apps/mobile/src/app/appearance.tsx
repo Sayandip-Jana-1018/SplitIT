@@ -1,8 +1,8 @@
 /**
  * Appearance: the look of the whole app. First the engine, Liquid or Static, each shown as a
- * small live picture of Home in your mode and colour; then light or dark; then that engine's own
- * colour: 16 palettes and a kind of glass for Liquid, 8 accents for Static. Every choice is saved
- * and stays until it is changed. Changing engine spreads from your finger (Reveal).
+ * small live picture of Home in your mode and colour; then light or dark; then one colour for both
+ * (16 palettes and the blends), and for Liquid a kind of glass. Every choice is saved and stays
+ * until it is changed. Changing engine spreads from your finger (Reveal).
  */
 import { router } from 'expo-router';
 import { Check, X } from 'lucide-react-native';
@@ -10,7 +10,7 @@ import { Pressable, View, type GestureResponderEvent } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { GLASS_THEMES, isBlend, PALETTE_NAMES, type PaletteId } from '@shared/glass/palette';
 import { GLASS_LABELS, GLASS_STYLE_IDS } from '@shared/glass/styles';
-import { ACCENT_IDS, ACCENTS, STATIC_NEUTRALS, type AccentId } from '@shared/static/look';
+import { meshColours, staticNeutrals } from '@shared/static/look';
 import { useGlass } from '~/glass/GlassProvider';
 import { GlassSurface } from '~/glass/GlassSurface';
 import { useLook, type Engine, type ModePreference } from '~/theme/ThemeProvider';
@@ -96,51 +96,6 @@ function Palettes({ ids }: { ids: PaletteId[] }) {
     );
 }
 
-/** Static's eight accents: each a disc running from its fill to its bright, named beneath. */
-function Accents() {
-    const look = useLook();
-    const { tokens, mode } = look;
-    return (
-        <GlassSurface style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', paddingVertical: 16, paddingHorizontal: 6, rowGap: 16 }}>
-            {ACCENT_IDS.map((id: AccentId) => {
-                const selected = id === look.accentId;
-                const shades = ACCENTS[id][mode];
-                return (
-                    <Pressable
-                        key={id}
-                        accessibilityRole="radio"
-                        accessibilityLabel={ACCENTS[id].name}
-                        accessibilityState={{ selected }}
-                        onPress={() => {
-                            tap();
-                            look.setAccent(id);
-                        }}
-                        style={{ width: '25%', alignItems: 'center', gap: 7 }}
-                    >
-                        <View style={{ width: 52, height: 52, borderRadius: 26, padding: 3, borderWidth: 2, borderColor: selected ? tokens.fg : 'transparent' }}>
-                            <View style={{ flex: 1, borderRadius: 24, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', boxShadow: `0px 4px 10px ${shades.fill}55` }}>
-                                <Svg width={42} height={42} style={{ position: 'absolute' }}>
-                                    <Defs>
-                                        <LinearGradient id={`accent-${id}`} x1="0" y1="1" x2="1" y2="0">
-                                            <Stop offset="0" stopColor={shades.fill} />
-                                            <Stop offset="1" stopColor={shades.bright} />
-                                        </LinearGradient>
-                                    </Defs>
-                                    <Circle cx={21} cy={21} r={21} fill={`url(#accent-${id})`} />
-                                </Svg>
-                                {selected ? <Check size={19} color={shades.onFill} strokeWidth={3} /> : null}
-                            </View>
-                        </View>
-                        <Text variant="caption" weight={selected ? 'bold' : 'medium'} tone={selected ? 'primary' : 'secondary'} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ paddingHorizontal: 2 }}>
-                            {ACCENTS[id].short ?? ACCENTS[id].name}
-                        </Text>
-                    </Pressable>
-                );
-            })}
-        </GlassSurface>
-    );
-}
-
 /** A tiny Home in Liquid: your palette's liquid, panes of glass, a coin and the tab bar. */
 function LiquidPicture() {
     const { paletteId, mode } = useLook();
@@ -187,11 +142,32 @@ function LiquidPicture() {
 
 /** A tiny Home in Static: the calm page, the hero card in your accent, cards and the tab bar. */
 function StaticPicture() {
-    const { accentId, paletteId, mode } = useLook();
-    const t = staticTokensFor(accentId, paletteId, mode);
+    const { paletteId, mode } = useLook();
+    const t = staticTokensFor(paletteId, mode);
+    const [a, b, c] = meshColours(paletteId);
     const card = { backgroundColor: mode === 'dark' ? t.raised : t.card, borderColor: t.border, borderWidth: 1, boxShadow: t.shadowCard };
+    const strength = mode === 'dark' ? 0.42 : 0.34;
     return (
-        <View style={{ flex: 1, backgroundColor: STATIC_NEUTRALS[mode].bg }}>
+        <View style={{ flex: 1, backgroundColor: t.bg }}>
+            <Svg style={{ position: 'absolute', left: 0, top: 0 }} width="100%" height="100%">
+                <Defs>
+                    <RadialGradient id="static-mini-a" cx="10%" cy="5%" r="70%">
+                        <Stop offset="0" stopColor={a} stopOpacity={strength} />
+                        <Stop offset="1" stopColor={a} stopOpacity={0} />
+                    </RadialGradient>
+                    <RadialGradient id="static-mini-b" cx="100%" cy="45%" r="60%">
+                        <Stop offset="0" stopColor={b} stopOpacity={strength * 0.8} />
+                        <Stop offset="1" stopColor={b} stopOpacity={0} />
+                    </RadialGradient>
+                    <RadialGradient id="static-mini-c" cx="0%" cy="100%" r="70%">
+                        <Stop offset="0" stopColor={c} stopOpacity={strength * 0.7} />
+                        <Stop offset="1" stopColor={c} stopOpacity={0} />
+                    </RadialGradient>
+                </Defs>
+                <Rect width="100%" height="100%" fill="url(#static-mini-a)" />
+                <Rect width="100%" height="100%" fill="url(#static-mini-b)" />
+                <Rect width="100%" height="100%" fill="url(#static-mini-c)" />
+            </Svg>
             <View style={{ paddingTop: 14, paddingHorizontal: 12, gap: 8 }}>
                 <View style={{ width: 46, height: 5, borderRadius: 3, backgroundColor: t.fg, alignSelf: 'center' }} />
                 <View style={{ height: 50, borderRadius: 14, overflow: 'hidden', alignItems: 'center', justifyContent: 'center', gap: 4, boxShadow: t.shadowGlow }}>
@@ -259,7 +235,7 @@ export default function Appearance() {
     const palettes = Object.keys(GLASS_THEMES) as PaletteId[];
 
     /** The page colour a look would have, for the circle that spreads it. */
-    const pageOf = (engine: Engine, mode: 'light' | 'dark') => (engine === 'static' ? STATIC_NEUTRALS[mode].bg : tokensFor(look.paletteId, mode).bg);
+    const pageOf = (engine: Engine, mode: 'light' | 'dark') => (engine === 'static' ? staticNeutrals(look.paletteId, mode).bg : tokensFor(look.paletteId, mode).bg);
 
     const chooseEngine = (next: Engine, event: GestureResponderEvent) => {
         if (next === look.engine) return;
@@ -301,35 +277,28 @@ export default function Appearance() {
                 <Segmented options={MODES} value={look.preference} onChange={look.setPreference} />
             </View>
 
-            {look.solid ? (
-                <View style={{ gap: 10 }}>
-                    <Text variant="eyebrow" tone="secondary">
-                        Accent
-                    </Text>
-                    <Accents />
-                    <Text variant="caption" tone="secondary" style={{ maxWidth: 300, alignSelf: 'center' }}>
-                        One colour for what you can do, on a calm page. It stays until you change it.
-                    </Text>
-                </View>
-            ) : (
+            <View style={{ gap: 10 }}>
+                <Text variant="eyebrow" tone="secondary" onLiquid>
+                    Colour
+                </Text>
+                <Palettes ids={palettes.filter((id) => !isBlend(id))} />
+                <Text variant="caption" tone="secondary" onLiquid style={{ maxWidth: 300, alignSelf: 'center' }}>
+                    One colour for both looks: switch between Liquid and Static and it stays.
+                </Text>
+            </View>
+
+            <View style={{ gap: 10 }}>
+                <Text variant="eyebrow" tone="secondary" onLiquid>
+                    Blends
+                </Text>
+                <Text variant="caption" tone="secondary" onLiquid style={{ maxWidth: 300, alignSelf: 'center' }}>
+                    Two or three colours drifting into each other. Words stay in one colour, so everything still reads.
+                </Text>
+                <Palettes ids={palettes.filter((id) => isBlend(id))} />
+            </View>
+
+            {look.solid ? null : (
                 <>
-                    <View style={{ gap: 10 }}>
-                        <Text variant="eyebrow" tone="secondary" onLiquid>
-                            Colour
-                        </Text>
-                        <Palettes ids={palettes.filter((id) => !isBlend(id))} />
-                    </View>
-
-                    <View style={{ gap: 10 }}>
-                        <Text variant="eyebrow" tone="secondary" onLiquid>
-                            Blends
-                        </Text>
-                        <Text variant="caption" tone="secondary" onLiquid style={{ maxWidth: 300, alignSelf: 'center' }}>
-                            Two or three colours drifting into each other behind the glass. Words stay in one colour, so everything still reads.
-                        </Text>
-                        <Palettes ids={palettes.filter((id) => isBlend(id))} />
-                    </View>
-
                     <View style={{ gap: 10 }}>
                         <Text variant="eyebrow" tone="secondary" onLiquid>
                             Glass

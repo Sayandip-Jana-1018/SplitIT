@@ -512,8 +512,9 @@
 
 /*
  * Static (themes/static.css): the coin becomes the phone's hero card, one bold card in the accent,
- * its colour running from the bright to the fill, a soft light from the top corner and fine rings
- * in the far corner echoing the coin it stands in for. Its words take the accent's own ink.
+ * its colour running from the bright to the fill, a pool of the palette's second colour in the far
+ * corner, a soft light from the near one and fine rings echoing the coin it stands in for. Its words
+ * take the accent's own ink.
  */
 :global(html[data-engine='static']) .heroCoin {
     min-height: 236px;
@@ -521,6 +522,7 @@
     border-radius: 30px;
     background:
         radial-gradient(75% 90% at 10% 0%, rgba(255, 255, 255, 0.26), transparent 70%),
+        radial-gradient(70% 80% at 100% 0%, oklch(0.74 calc(0.15 * var(--c)) calc(var(--h) + 38) / 0.55), transparent 70%),
         radial-gradient(circle at 92% 14%, transparent 0 45px, color-mix(in oklab, var(--on-accent) 14%, transparent) 45px 46.5px, transparent 46.5px 83px, color-mix(in oklab, var(--on-accent) 11%, transparent) 83px 84.5px, transparent 84.5px 121px, color-mix(in oklab, var(--on-accent) 8%, transparent) 121px 122.5px, transparent 122.5px 159px, color-mix(in oklab, var(--on-accent) 5%, transparent) 159px 160.5px, transparent 160.5px),
         var(--hero-gradient);
     box-shadow: 0 18px 40px -14px rgba(var(--accent-500-rgb), 0.55);

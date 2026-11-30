@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Image, View } from 'react-native';
+import { avatarColour } from '@shared/static/look';
 import { useLook } from '~/theme/ThemeProvider';
 import { Text } from './Text';
 
@@ -11,8 +12,11 @@ const loadable = (image?: string | null): image is string => Boolean(image && /^
  * or their initials on a disc of the palette's colour when they have none, or it won't load.
  */
 export function Avatar({ name, image, size = 34, ring }: { name: string; image?: string | null; size?: number; ring?: boolean }) {
-    const { tokens } = useLook();
+    const { tokens, solid } = useLook();
     const [failed, setFailed] = useState(false);
+    // Static: each person's initials on a deep colour of their own, so a row of faces has colour.
+    const ground = solid ? avatarColour(name) : tokens.accent;
+    const letters = solid ? '#ffffff' : tokens.onAccent;
     const initials = name
         .split(/\s+/)
         .map((part) => part[0])
@@ -27,7 +31,7 @@ export function Avatar({ name, image, size = 34, ring }: { name: string; image?:
                 width: size,
                 height: size,
                 borderRadius: size / 2,
-                backgroundColor: tokens.accent,
+                backgroundColor: ground,
                 alignItems: 'center',
                 justifyContent: 'center',
                 borderWidth: ring ? 2 : 0,
@@ -35,7 +39,7 @@ export function Avatar({ name, image, size = 34, ring }: { name: string; image?:
                 overflow: 'hidden',
             }}
         >
-            <Text variant="caption" weight="bold" tone="onAccent" style={{ fontSize: size * 0.36, lineHeight: size * 0.44 }}>
+            <Text variant="caption" weight="bold" style={{ color: letters, fontSize: size * 0.36, lineHeight: size * 0.44 }}>
                 {initials}
             </Text>
             {photo ? (

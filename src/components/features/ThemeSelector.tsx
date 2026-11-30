@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { GLASS_LABELS } from '@/lib/glass/styles';
-import { ACCENT_IDS, ACCENTS, STATIC_NEUTRALS, type AccentId } from '@/lib/static/look';
+import { meshColours, staticNeutrals } from '@/lib/static/look';
 import type { Engine } from '@/hooks/useTheme';
 import { Monitor, Moon, Sun } from 'lucide-react';
 import { useThemeContext, COLOR_PALETTES } from '@/components/providers/ThemeProvider';
@@ -36,30 +36,13 @@ function PalettePicker({ value, onChange }: { value: PaletteId; onChange: (id: P
     );
 }
 
-/** Static's eight accents, each a disc from its fill to its bright, in the mode you're in. */
-function AccentPicker({ value, onChange, mode }: { value: AccentId; onChange: (id: AccentId) => void; mode: 'light' | 'dark' }) {
-    return (
-        <div className={styles.paletteGrid} role="radiogroup" aria-label="Accent">
-            {ACCENT_IDS.map((id) => {
-                const shades = ACCENTS[id][mode];
-                return (
-                    <button key={id} type="button" role="radio" aria-checked={id === value} aria-label={ACCENTS[id].name} className={styles.paletteItem} onClick={() => onChange(id)}>
-                        <span className={styles.accentDisc} style={{ background: `linear-gradient(45deg, ${shades.fill}, ${shades.bright})`, boxShadow: `0 6px 14px -6px ${shades.fill}` }} />
-                        <span className={styles.swatchName}>{ACCENTS[id].short ?? ACCENTS[id].name}</span>
-                    </button>
-                );
-            })}
-        </div>
-    );
-}
-
 const ENGINES: { id: Engine; name: string; hint: string }[] = [
     { id: 'liquid', name: 'Liquid', hint: 'Glass that flows' },
     { id: 'static', name: 'Static', hint: 'Solid and calm' },
 ];
 
-/** A tiny page in each look, in your mode and colours: the liquid with panes of glass, or the calm page with its hero card. */
-function EnginePicture({ engine, palette, accent, mode }: { engine: Engine; palette: (typeof COLOR_PALETTES)[number]; accent: AccentId; mode: 'light' | 'dark' }) {
+/** A tiny page in each look, in your mode and colour: the liquid with panes of glass, or the same colours frozen still under solid cards. */
+function EnginePicture({ engine, palette, mode }: { engine: Engine; palette: (typeof COLOR_PALETTES)[number]; mode: 'light' | 'dark' }) {
     if (engine === 'liquid') {
         const pane = mode === 'dark' ? { background: 'rgba(255,255,255,0.14)', border: '1px solid rgba(255,255,255,0.42)' } : { background: 'rgba(255,255,255,0.42)', border: '1px solid rgba(255,255,255,0.85)' };
         return (
@@ -73,12 +56,16 @@ function EnginePicture({ engine, palette, accent, mode }: { engine: Engine; pale
             </span>
         );
     }
-    const n = STATIC_NEUTRALS[mode];
-    const a = ACCENTS[accent][mode];
+    const n = staticNeutrals(palette.id, mode);
+    const [fill, second, third] = meshColours(palette.id);
+    const pool = mode === 'dark' ? '6b' : '57';
     const card = { background: mode === 'dark' ? n.raised : n.card, border: `1px solid ${n.border}`, boxShadow: mode === 'dark' ? 'none' : '0 1px 2px rgba(23,20,15,0.06), 0 6px 14px rgba(23,20,15,0.06)' };
     return (
-        <span className={styles.enginePicture} style={{ background: n.bg }}>
-            <span className={styles.pictureHero} style={{ background: `linear-gradient(45deg, ${a.fill}, ${a.bright})`, boxShadow: `0 8px 18px -8px ${a.fill}` }} />
+        <span
+            className={styles.enginePicture}
+            style={{ background: `radial-gradient(70% 60% at 10% 5%, ${fill}${pool}, transparent 70%), radial-gradient(60% 55% at 100% 45%, ${second}${pool}, transparent 70%), radial-gradient(70% 60% at 0% 100%, ${third}${pool}, transparent 70%), ${n.bg}` }}
+        >
+            <span className={styles.pictureHero} style={{ background: `linear-gradient(45deg, ${palette.swatches[1]}, ${palette.swatches[0]})`, boxShadow: `0 8px 18px -8px ${palette.swatches[1]}` }} />
             <span className={styles.pictureRow}>
                 <span style={card} />
                 <span style={card} />
@@ -108,14 +95,13 @@ function ThemeModeSwitch({ size = 'md' }: { size?: 'sm' | 'md' }) {
 
 /**
  * Everything about how SplitIT looks, in Settings and behind the appearance button alike: the look
- * (Liquid or Static), light or dark, and that look's own colour. There is no Calm switch any more:
- * Static is the calm choice, and the system's reduced motion is still honoured.
+ * (Liquid or Static), light or dark, one colour for both, and for Liquid the kind of glass. There is
+ * no Calm switch any more: Static is the calm choice, and the system's reduced motion is honoured.
  */
 export function AppearanceControls() {
-    const { palette, setPalette, glass, engine, setEngine, accent, setAccent, theme } = useThemeContext();
+    const { palette, setPalette, glass, engine, setEngine, theme } = useThemeContext();
     const current = COLOR_PALETTES.find((entry) => entry.id === palette) ?? COLOR_PALETTES[0];
     const solid = engine === 'static';
-    const shades = ACCENTS[accent][theme];
     return (
         <div className={styles.stack}>
             <section className={styles.engineArea}>
@@ -123,7 +109,7 @@ export function AppearanceControls() {
                 <div className={styles.engineRow} role="radiogroup" aria-label="Look">
                     {ENGINES.map((option) => (
                         <button key={option.id} type="button" role="radio" aria-checked={option.id === engine} aria-label={`${option.name}: ${option.hint}`} className={styles.engineCard} data-glass="reg" onClick={() => setEngine(option.id)}>
-                            <EnginePicture engine={option.id} palette={current} accent={accent} mode={theme} />
+                            <EnginePicture engine={option.id} palette={current} mode={theme} />
                             <span className={styles.engineName}>{option.name}</span>
                             <span className={styles.engineHint}>{option.hint}</span>
                         </button>
@@ -133,8 +119,8 @@ export function AppearanceControls() {
 
             <div className={styles.controls}>
                 <div className={styles.preview} aria-hidden="true">
-                    <i data-drop className={styles.previewDrop} style={solid ? { background: `linear-gradient(45deg, ${shades.fill}, ${shades.bright})` } : undefined} />
-                    <span className={styles.previewName}>{solid ? ACCENTS[accent].name : current.name}</span>
+                    <i data-drop className={styles.previewDrop} />
+                    <span className={styles.previewName}>{current.name}</span>
                     <span className={styles.previewGlass}>{solid ? 'Static' : `${GLASS_LABELS[glass].name} glass`}</span>
                 </div>
 
@@ -142,30 +128,21 @@ export function AppearanceControls() {
                     <ThemeModeSwitch />
                 </div>
 
-                {solid ? (
-                    <section className={`${styles.colourArea} ${styles.colourAreaFull}`}>
-                        <h4 className={styles.stackLabel}>Accent</h4>
-                        <div className={styles.paletteCard} data-glass="reg">
-                            <AccentPicker value={accent} onChange={setAccent} mode={theme} />
-                        </div>
-                        <p className={styles.stackHint}>One colour for what you can do, on a calm page. It stays until you change it.</p>
+                {solid ? null : (
+                    <section className={styles.glassArea}>
+                        <h4 className={styles.stackLabel}>Kind of glass</h4>
+                        <GlassPicker />
+                        <p className={styles.stackHint}>{GLASS_LABELS[glass].hint}</p>
                     </section>
-                ) : (
-                    <>
-                        <section className={styles.glassArea}>
-                            <h4 className={styles.stackLabel}>Kind of glass</h4>
-                            <GlassPicker />
-                            <p className={styles.stackHint}>{GLASS_LABELS[glass].hint}</p>
-                        </section>
-
-                        <section className={styles.colourArea}>
-                            <h4 className={styles.stackLabel}>Your colour</h4>
-                            <div className={styles.paletteCard} data-glass="reg">
-                                <PalettePicker value={palette} onChange={setPalette} />
-                            </div>
-                        </section>
-                    </>
                 )}
+
+                <section className={solid ? `${styles.colourArea} ${styles.colourAreaFull}` : styles.colourArea}>
+                    <h4 className={styles.stackLabel}>Your colour</h4>
+                    <div className={styles.paletteCard} data-glass="reg">
+                        <PalettePicker value={palette} onChange={setPalette} />
+                    </div>
+                    <p className={styles.stackHint}>One colour for both looks: switch between Liquid and Static and it stays.</p>
+                </section>
             </div>
         </div>
     );
@@ -176,12 +153,10 @@ export function AppearanceControls() {
  * The button itself previews the palette you're on.
  */
 export default function ThemeSelector({ size = 44 }: { size?: number }) {
-    const { theme, palette, engine, accent } = useThemeContext();
+    const { theme, palette } = useThemeContext();
     const [open, setOpen] = useState(false);
     const current = COLOR_PALETTES.find((entry) => entry.id === palette) ?? COLOR_PALETTES[0];
-    const shades = ACCENTS[accent][theme];
-    // The button previews the look you're on: your palette's colours, or Static's accent.
-    const disc = engine === 'static' ? `conic-gradient(from 210deg, ${shades.fill}, ${shades.bright}, ${shades.fill})` : `conic-gradient(from 210deg, ${current.swatches[0]}, ${current.swatches[1]}, ${current.swatches[2]}, ${current.swatches[0]})`;
+    const disc = `conic-gradient(from 210deg, ${current.swatches[0]}, ${current.swatches[1]}, ${current.swatches[2]}, ${current.swatches[0]})`;
 
     return (
         <>

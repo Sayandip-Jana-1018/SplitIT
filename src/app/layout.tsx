@@ -2,8 +2,6 @@ import type { Metadata, Viewport } from 'next';
 import localFont from 'next/font/local';
 import './globals.css';
 import { GlassRoot } from '@/components/glass/GlassRoot';
-import { GLASS_THEMES, type PaletteId } from '@/lib/glass/palette';
-import { accentNear, ACCENT_IDS } from '@/lib/static/look';
 import { ThemeProvider } from '@/components/providers/ThemeProvider';
 import { ToastProvider } from '@/components/ui/Toast';
 import AuthProvider from '@/components/providers/AuthProvider';
@@ -47,13 +45,11 @@ const jetBrainsMono = localFont({
  * palette, kind of glass and motion, so the UI never flashes the wrong ones.
  */
 /**
- * Liquid or Static, and Static's accent, set before the first paint as the rest is (useTheme.ts
- * keeps them after): no flash of glass before solid. Calm users with no engine yet open in Static.
- * Without a saved accent, Static uses the one nearest the palette (accentNear).
+ * Liquid or Static is set before the first paint as the rest is (useTheme.ts keeps it after): no
+ * flash of glass before solid. Calm users with no look saved yet open in Static. Both looks use the
+ * one palette.
  */
-const NEAR_ACCENT = JSON.stringify(Object.fromEntries((Object.keys(GLASS_THEMES) as PaletteId[]).map((id) => [id, accentNear(id)])));
-const ACCENT_LIST = JSON.stringify(ACCENT_IDS);
-const THEME_BOOTSTRAP = `(function(){try{var d=document.documentElement,s=window.localStorage,t=s.getItem('SplitX-theme')||'system',p=s.getItem('SplitX-palette')||'amethyst-haze',g=s.getItem('SplitX-glass')||'liquid',m=s.getItem('SplitX-motion')==='calm'?'calm':'full',e=s.getItem('SplitX-engine'),a=s.getItem('SplitX-accent'),N=${NEAR_ACCENT},V=${ACCENT_LIST};if(e!=='liquid'&&e!=='static'){if(m==='calm'){e='static';m='full'}else{e='liquid'}}if(V.indexOf(a)<0){a=N[p]||'tangerine'}if(t!=='light'&&t!=='dark'){t=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}d.setAttribute('data-theme',t);d.setAttribute('data-palette',p);d.setAttribute('data-glass-style',g);d.setAttribute('data-motion',m);d.setAttribute('data-engine',e);d.setAttribute('data-accent',a);d.style.colorScheme=t}catch(e){}})();`;
+const THEME_BOOTSTRAP = `(function(){try{var d=document.documentElement,s=window.localStorage,t=s.getItem('SplitX-theme')||'system',p=s.getItem('SplitX-palette')||'amethyst-haze',g=s.getItem('SplitX-glass')||'liquid',m=s.getItem('SplitX-motion')==='calm'?'calm':'full',e=s.getItem('SplitX-engine');if(e!=='liquid'&&e!=='static'){if(m==='calm'){e='static';m='full'}else{e='liquid'}}if(t!=='light'&&t!=='dark'){t=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}d.setAttribute('data-theme',t);d.setAttribute('data-palette',p);d.setAttribute('data-glass-style',g);d.setAttribute('data-motion',m);d.setAttribute('data-engine',e);d.style.colorScheme=t}catch(e){}})();`;
 
 export const metadata: Metadata = {
   title: {

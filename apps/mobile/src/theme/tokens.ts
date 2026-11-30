@@ -1,10 +1,10 @@
 /**
  * Every colour the app uses. In Liquid, from one palette's hue, the same way the website's
  * stylesheets do (src/styles/themes/dark.css, light.css): each palette is one hue run at different
- * depths. In Static, from the page's neutrals and one of eight accents (src/lib/static/look.ts).
+ * depths. In Static, the same palette: its accent as it is, its page as tinted neutrals (src/lib/static/look.ts).
  */
 import { GLASS_THEMES, oklchToSrgb, type GlassMode, type PaletteId, type Rgb } from '@shared/glass/palette';
-import { ACCENTS, STATIC_NEUTRALS, withAlpha, type AccentId } from '@shared/static/look';
+import { staticNeutrals, withAlpha } from '@shared/static/look';
 
 /** How the app is drawn: liquid glass, or solid cards on a calm page. */
 export type Engine = 'liquid' | 'static';
@@ -146,17 +146,19 @@ export function tokensFor(paletteId: PaletteId, mode: GlassMode): Tokens {
 }
 
 /**
- * Static: solid cards on a calm page, words at full contrast, and one accent for what you can do.
- * The swatches stay the glass palettes' own, for Liquid's choices in Appearance.
+ * Static: solid cards over the liquid frozen still, in exactly Liquid's colours. The page, cards
+ * and words are neutrals with a whisper of the palette's hue (src/lib/static/look.ts); the accent,
+ * its words and the words on it are Liquid's own, so switching looks never changes the colour.
  */
-export function staticTokensFor(accentId: AccentId, paletteId: PaletteId, mode: GlassMode): Tokens {
-    const n = STATIC_NEUTRALS[mode];
-    const a = ACCENTS[accentId][mode];
-    const { swatch, swatchStops, swatchInk } = tokensFor(paletteId, mode);
+export function staticTokensFor(paletteId: PaletteId, mode: GlassMode): Tokens {
+    const n = staticNeutrals(paletteId, mode);
+    const liquid = tokensFor(paletteId, mode);
+    const { h, c, l } = GLASS_THEMES[paletteId];
+    const fill = oklchToSrgb(l, 0.2 * c, h);
     const dark = mode === 'dark';
     return {
+        ...liquid,
         engine: 'static',
-        mode,
         bg: n.bg,
         fg: n.fg,
         fg2: n.fg2,
@@ -164,10 +166,6 @@ export function staticTokensFor(accentId: AccentId, paletteId: PaletteId, mode: 
         muted: n.muted,
         border: n.border,
         borderStrong: n.borderStrong,
-        accentText: a.ink,
-        accent: a.fill,
-        accent2: a.bright,
-        onAccent: a.onFill,
         moneyIn: n.moneyIn,
         moneyOut: n.moneyOut,
         danger: n.danger,
@@ -176,14 +174,11 @@ export function staticTokensFor(accentId: AccentId, paletteId: PaletteId, mode: 
         card: n.card,
         raised: n.raised,
         inset: n.inset,
-        accentSoft: withAlpha(a.bright, dark ? 0.16 : 0.13),
-        // Light: a crisp contact shadow under a wide soft one. Dark: depth comes from lighter
-        // surfaces and a hairline of light along the top instead, as shadows vanish on black.
-        shadowCard: dark ? 'inset 0px 1px 0px rgba(255,255,255,0.05)' : '0px 1px 2px rgba(23,20,15,0.06), 0px 8px 24px rgba(23,20,15,0.06)',
-        shadowRaised: dark ? 'inset 0px 1px 0px rgba(255,255,255,0.07), 0px 18px 40px rgba(0,0,0,0.5)' : '0px 2px 4px rgba(23,20,15,0.05), 0px 18px 44px rgba(23,20,15,0.12)',
-        shadowGlow: `0px 10px 24px ${withAlpha(a.fill, dark ? 0.34 : 0.3)}`,
-        swatch,
-        swatchStops,
-        swatchInk,
+        accentSoft: rgbString(fill, dark ? 0.22 : 0.14),
+        // Light: a crisp contact shadow under a wide soft one, tinted with the page. Dark: depth comes
+        // from lighter surfaces and a hairline of light along the top, as shadows vanish on black.
+        shadowCard: dark ? 'inset 0px 1px 0px rgba(255,255,255,0.06)' : `0px 1px 2px ${withAlpha(n.fg, 0.06)}, 0px 10px 26px ${withAlpha(n.fg, 0.07)}`,
+        shadowRaised: dark ? 'inset 0px 1px 0px rgba(255,255,255,0.08), 0px 18px 40px rgba(0,0,0,0.5)' : `0px 2px 4px ${withAlpha(n.fg, 0.05)}, 0px 18px 44px ${withAlpha(n.fg, 0.13)}`,
+        shadowGlow: `0px 10px 24px ${rgbString(fill, dark ? 0.4 : 0.34)}`,
     };
 }

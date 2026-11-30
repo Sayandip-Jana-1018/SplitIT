@@ -6,7 +6,7 @@
  * rupees bold, the paise smaller and lighter, all on one baseline (₹43,739·75 reads as rupees first).
  */
 import { useEffect, useRef, useState } from 'react';
-import type { TextProps } from 'react-native';
+import { Text as NativeText, type TextProps } from 'react-native';
 import { useLook } from '~/theme/ThemeProvider';
 import { FONT, TYPE, type Variant, type Weight } from '~/theme/type';
 import { moneyParts, rupees } from './money';
@@ -63,15 +63,13 @@ export function RollingAmount({ paise, sign, tone, variant = 'body', ...rest }: 
         );
     }
     const size = TYPE[variant].fontSize;
+    // Plain spans, colour inherited: our Text would give each its own short line height, and on
+    // Android a span's line height sets the whole line's, cutting the big digits off.
     return (
         <Text tabular tone={shownTone} variant={variant} accessibilityLabel={text} {...rest}>
-            <Text tone={shownTone} style={{ fontSize: Math.round(size * 0.62), fontFamily: FONT.bold }}>
-                {parts.lead}
-            </Text>
+            <NativeText style={{ fontSize: Math.round(size * 0.62), fontFamily: FONT.bold }}>{parts.lead}</NativeText>
             {parts.whole}
-            <Text tone={shownTone} style={{ fontSize: Math.round(size * 0.58), fontFamily: FONT.semibold }}>
-                {parts.paise}
-            </Text>
+            <NativeText style={{ fontSize: Math.round(size * 0.58), fontFamily: FONT.semibold }}>{parts.paise}</NativeText>
         </Text>
     );
 }

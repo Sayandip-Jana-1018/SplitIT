@@ -1,90 +1,19 @@
 /**
- * The Static look (docs/mobile/DESIGN-ENGINES.md): solid cards on a calm page, with one of eight
- * hand-picked accents. The same colours for the phone and, later, the website.
+ * The Static look (docs/mobile/DESIGN-ENGINES.md): solid cards over a still version of the liquid,
+ * in exactly the colours Liquid uses. One colour choice serves both looks (the 16 palettes and the
+ * blends), so switching between them keeps the app's colour and only changes how it is drawn.
  *
- * Every pair of words and what they sit on reads at WCAG AA (4.5:1) or better, checked by
- * tests/unit/staticLook.test.ts. That is why an accent has more than one shade:
- * - `fill`: a filled button or the hero card, with `onFill` words on it;
- * - `ink`: words and icons in the accent, on the page and on cards;
- * - `bright`: where a hero's gradient runs to, and soft glows (never under words on its own).
- * The jewel tones carry white words; the warm brights (Tangerine, Champagne Gold) carry near-black
- * ones, which keeps them vivid instead of darkening them to rust.
+ * - The page, cards and words are neutrals with a whisper of the palette's hue (a blend's page hue
+ *   for a blend), so the whole page carries the colour quietly.
+ * - The page behind the cards is the liquid frozen: soft pools of the palette's own colours.
+ * - Filled buttons, the hero card and accent words are the palette's own accent, as in Liquid.
+ *
+ * Every word reads at WCAG AA (4.5:1) or better on every page and card in every palette, checked by
+ * tests/unit/staticLook.test.ts. The website draws the same from the same numbers (static.css).
  */
-import { GLASS_THEMES, type PaletteId } from '../glass/palette';
-
-export const ACCENT_IDS = ['tangerine', 'coral', 'rose', 'violet', 'cobalt', 'emerald', 'gold', 'graphite'] as const;
-export type AccentId = (typeof ACCENT_IDS)[number];
-export const DEFAULT_ACCENT: AccentId = 'tangerine';
+import { GLASS_THEMES, oklchToSrgb, type PaletteId } from '../glass/palette';
 
 export type StaticMode = 'light' | 'dark';
-
-interface AccentShades {
-    fill: string;
-    onFill: string;
-    ink: string;
-    bright: string;
-}
-
-export interface Accent {
-    name: string;
-    /** For a small label, when the name is long. */
-    short?: string;
-    light: AccentShades;
-    dark: AccentShades;
-}
-
-const WHITE = '#FFFFFF';
-
-/** One set of shades for both modes, with the words in the accent lighter on dark cards. */
-const both = (fill: string, onFill: string, inkLight: string, inkDark: string, bright: string): Pick<Accent, 'light' | 'dark'> => ({
-    light: { fill, onFill, ink: inkLight, bright },
-    dark: { fill, onFill, ink: inkDark, bright },
-});
-
-export const ACCENTS: Record<AccentId, Accent> = {
-    tangerine: { name: 'Tangerine', ...both('#FF6A0D', '#1F0B00', '#B74901', '#FE8F5D', '#FFA571') },
-    coral: { name: 'Coral', ...both('#D33B39', WHITE, '#CA3131', '#FE8B81', '#FF7269') },
-    rose: { name: 'Rose', ...both('#CC397A', WHITE, '#C33072', '#FE83B1', '#FF67A4') },
-    violet: { name: 'Violet', ...both('#8755DF', WHITE, '#7F4DD6', '#B99EFE', '#AE8AFF') },
-    cobalt: { name: 'Cobalt', ...both('#2D6CE9', WHITE, '#2564E0', '#86B1FF', '#699DFF') },
-    emerald: { name: 'Emerald', ...both('#018455', WHITE, '#027B50', '#5DCA95', '#02B477') },
-    gold: { name: 'Champagne Gold', short: 'Champagne', ...both('#E3BF76', '#1A1408', '#8B6706', '#E9C57D', '#F4D392') },
-    // Ink on paper in light mode; turned over (light on black) in dark mode.
-    graphite: {
-        name: 'Graphite',
-        light: { fill: '#1F1F23', onFill: WHITE, ink: '#1F1F23', bright: '#55555E' },
-        dark: { fill: '#EDEDF0', onFill: '#111113', ink: '#EDEDF0', bright: '#FFFFFF' },
-    },
-};
-
-export function isAccent(id: string | null | undefined): id is AccentId {
-    return (ACCENT_IDS as readonly string[]).includes(id ?? '');
-}
-
-/** Where each colourful accent sits on the colour wheel (OKLCH hue). */
-const ACCENT_HUES: [AccentId, number][] = [
-    ['tangerine', 44],
-    ['coral', 26],
-    ['rose', 358],
-    ['violet', 296],
-    ['cobalt', 262],
-    ['emerald', 160],
-];
-
-/**
- * The accent nearest a Liquid colour, so the first time someone opens Static it still feels like
- * their app: golds and ambers become Champagne Gold, the quiet greys Graphite, the rest the
- * nearest hue (Ocean becomes Cobalt).
- */
-export function accentNear(paletteId: PaletteId): AccentId {
-    const { h, c } = GLASS_THEMES[paletteId];
-    if (h >= 60 && h <= 100) return 'gold';
-    if (c < 0.35) return 'graphite';
-    const apart = (a: number, b: number) => Math.min(Math.abs(a - b), 360 - Math.abs(a - b));
-    let nearest = ACCENT_HUES[0];
-    for (const candidate of ACCENT_HUES) if (apart(candidate[1], h) < apart(nearest[1], h)) nearest = candidate;
-    return nearest[0];
-}
 
 /** The page, its surfaces and its words. */
 export interface StaticNeutrals {
@@ -107,42 +36,68 @@ export interface StaticNeutrals {
     danger: string;
 }
 
-export const STATIC_NEUTRALS: Record<StaticMode, StaticNeutrals> = {
-    light: {
-        bg: '#F5F3EF',
-        card: '#FFFFFF',
-        raised: '#FFFFFF',
-        inset: '#EFECE7',
-        fg: '#17140F',
-        fg2: '#4A453F',
-        fg3: '#625C55',
-        muted: '#716B64',
-        border: 'rgba(23,20,15,0.08)',
-        borderStrong: 'rgba(23,20,15,0.16)',
-        moneyIn: '#0E7A45',
-        moneyOut: '#C2364A',
-        danger: '#C8102E',
-    },
-    dark: {
-        bg: '#0C0C0E',
-        card: '#161619',
-        raised: '#1E1E22',
-        inset: '#26262B',
-        fg: '#F5F3F0',
-        fg2: '#C9C6C1',
-        fg3: '#A6A39E',
-        muted: '#8A8885',
-        border: 'rgba(255,255,255,0.07)',
-        borderStrong: 'rgba(255,255,255,0.14)',
-        moneyIn: '#3DD68C',
-        moneyOut: '#FF7A85',
-        danger: '#FF6B7D',
-    },
+/** Lightness and chroma (before the palette's own strength) of each neutral. */
+export const NEUTRAL_RECIPE: Record<StaticMode, Record<'bg' | 'card' | 'raised' | 'inset' | 'fg' | 'fg2' | 'fg3' | 'muted', [number, number]>> = {
+    light: { bg: [0.965, 0.018], card: [0.995, 0.005], raised: [0.998, 0.004], inset: [0.94, 0.02], fg: [0.21, 0.03], fg2: [0.37, 0.03], fg3: [0.45, 0.025], muted: [0.5, 0.02] },
+    dark: { bg: [0.16, 0.024], card: [0.215, 0.026], raised: [0.25, 0.028], inset: [0.285, 0.03], fg: [0.97, 0.008], fg2: [0.86, 0.016], fg3: [0.78, 0.016], muted: [0.71, 0.016] },
 };
+
+/** `#RRGGBB` for an OKLCH colour, held inside the screen's colours. */
+function hexOf(L: number, C: number, h: number): string {
+    const to255 = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 255);
+    return `#${oklchToSrgb(L, C, h)
+        .map((v) => to255(v).toString(16).padStart(2, '0'))
+        .join('')
+        .toUpperCase()}`;
+}
+
+/** The hue the page is tinted with, and how strongly: a blend's page hue, or the palette's own. */
+function pageHue(paletteId: PaletteId): { h: number; k: number } {
+    const theme = GLASS_THEMES[paletteId];
+    if (theme.blend) return { h: theme.blend.base.h, k: Math.min(1, theme.blend.base.c / 0.08) };
+    return { h: theme.h, k: theme.c };
+}
+
+export function staticNeutrals(paletteId: PaletteId, mode: StaticMode): StaticNeutrals {
+    const { h, k } = pageHue(paletteId);
+    const r = NEUTRAL_RECIPE[mode];
+    const tone = (name: keyof typeof r) => hexOf(r[name][0], r[name][1] * k, h);
+    const fg = tone('fg');
+    const dark = mode === 'dark';
+    return {
+        bg: tone('bg'),
+        card: tone('card'),
+        raised: tone('raised'),
+        inset: tone('inset'),
+        fg,
+        fg2: tone('fg2'),
+        fg3: tone('fg3'),
+        muted: tone('muted'),
+        border: dark ? 'rgba(255,255,255,0.08)' : withAlpha(fg, 0.08),
+        borderStrong: dark ? 'rgba(255,255,255,0.15)' : withAlpha(fg, 0.16),
+        moneyIn: dark ? '#3DD68C' : '#0E7A45',
+        moneyOut: dark ? '#FF7A85' : '#C2364A',
+        danger: dark ? '#FF6B7D' : '#C8102E',
+    };
+}
+
+/**
+ * The liquid frozen: three colours for the soft pools behind Static's cards, the same the liquid
+ * flows with. A blend's own two floating colours; one colour's hue a little either way.
+ */
+export function meshColours(paletteId: PaletteId): [string, string, string] {
+    const theme = GLASS_THEMES[paletteId];
+    const fill = hexOf(theme.l, 0.2 * theme.c, theme.h);
+    if (theme.blend) {
+        const [a, b] = theme.blend.blobs;
+        return [fill, hexOf(a.l, a.c, a.h), hexOf(b.l, b.c, b.h)];
+    }
+    return [fill, hexOf(0.74, 0.15 * theme.c, theme.h + 38), hexOf(0.66, 0.17 * theme.c, theme.h - 34)];
+}
 
 /** `#RRGGBB` at an opacity, for tints and glows. */
 export function withAlpha(hex: string, alpha: number): string {
-    const value = Number.parseInt(hex.slice(1), 16);
+    const value = Number.parseInt(hex.slice(1, 7), 16);
     return `rgba(${(value >> 16) & 255},${(value >> 8) & 255},${value & 255},${alpha})`;
 }
 
@@ -205,3 +160,14 @@ export function coverColour(emoji: string, groupId: string): string {
     for (const char of groupId) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
     return COVER_FALLBACK[hash % COVER_FALLBACK.length];
 }
+
+/** Deep tones for a person's initials in Static, each carrying white letters at AA: one per person, always the same. */
+const AVATAR_COLOURS = ['#C2410C', '#1D4ED8', '#7C3AED', '#047857', '#BE185D', '#0E7490', '#A16207', '#BE123C'];
+
+export function avatarColour(name: string): string {
+    let hash = 0;
+    for (const char of name) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+    return AVATAR_COLOURS[hash % AVATAR_COLOURS.length];
+}
+
+export const AVATAR_PALETTE: readonly string[] = AVATAR_COLOURS;
