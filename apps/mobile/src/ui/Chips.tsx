@@ -28,7 +28,7 @@ export interface Chip<T extends string> {
 }
 
 export function Chips<T extends string>({ options, value, onChange, label, rail }: { options: Chip<T>[]; value: T; onChange: (next: T) => void; label: string; rail?: boolean }) {
-    const { tokens } = useLook();
+    const { tokens, solid } = useLook();
     const scroller = useRef<ComponentRef<typeof ScrollView>>(null);
     const spots = useRef(new Map<string, number>());
 
@@ -42,7 +42,8 @@ export function Chips<T extends string>({ options, value, onChange, label, rail 
                 onLayout={rail ? (event) => spots.current.set(option.id, event.nativeEvent.layout.x) : undefined}
                 // The fill alone can sit close to the liquid's own colour (gold glass over gold liquid),
                 // so the choice gets a ring in the words' colour, as the chosen swatch in Appearance does.
-                style={{ borderWidth: selected ? 1.5 : 0, borderColor: tokens.fg }}
+                // (Static's solid fill needs no ring.)
+                style={solid ? undefined : { borderWidth: selected ? 1.5 : 0, borderColor: tokens.fg }}
             >
                 <Pressable
                     accessibilityRole="radio"

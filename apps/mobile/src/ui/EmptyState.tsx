@@ -10,7 +10,7 @@ import { useLook } from '~/theme/ThemeProvider';
 import { Text } from './Text';
 
 export function EmptyState({ emoji, title, hint, action }: { emoji: string; title: string; hint: string; action?: ReactNode }) {
-    const { tokens, calm } = useLook();
+    const { tokens, calm, solid } = useLook();
     const lift = useSharedValue(0);
     useEffect(() => {
         if (calm) {
@@ -25,7 +25,8 @@ export function EmptyState({ emoji, title, hint, action }: { emoji: string; titl
 
     return (
         <GlassSurface style={{ paddingVertical: 26, paddingHorizontal: 20, gap: 10, alignItems: 'center' }}>
-            <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: tokens.chip, borderWidth: 1, borderColor: tokens.border, alignItems: 'center', justifyContent: 'center', marginBottom: 2 }}>
+            {/* Static: the emoji sits on a soft circle of the accent. */}
+            <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: solid ? tokens.accentSoft : tokens.chip, borderWidth: solid ? 0 : 1, borderColor: tokens.border, alignItems: 'center', justifyContent: 'center', marginBottom: 2 }}>
                 <Animated.View style={float}>
                     <Text style={{ fontSize: 34, lineHeight: 42 }}>{emoji}</Text>
                 </Animated.View>

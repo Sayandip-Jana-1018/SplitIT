@@ -1,10 +1,16 @@
 /**
- * Every colour the app uses, from one palette's hue, the same way the website's stylesheets do
- * (src/styles/themes/dark.css, light.css). Each palette is one hue run at different depths.
+ * Every colour the app uses. In Liquid, from one palette's hue, the same way the website's
+ * stylesheets do (src/styles/themes/dark.css, light.css): each palette is one hue run at different
+ * depths. In Static, from the page's neutrals and one of eight accents (src/lib/static/look.ts).
  */
 import { GLASS_THEMES, oklchToSrgb, type GlassMode, type PaletteId, type Rgb } from '@shared/glass/palette';
+import { ACCENTS, STATIC_NEUTRALS, withAlpha, type AccentId } from '@shared/static/look';
+
+/** How the app is drawn: liquid glass, or solid cards on a calm page. */
+export type Engine = 'liquid' | 'static';
 
 export interface Tokens {
+    engine: Engine;
     mode: GlassMode;
     bg: string;
     fg: string;
@@ -26,6 +32,16 @@ export interface Tokens {
     chip: string;
     /** A soft shadow behind words that sit straight on the liquid. */
     inkShadow: string;
+    /** Static's surfaces: a card, one floating above the rest, and a control inside a card. */
+    card: string;
+    raised: string;
+    inset: string;
+    /** A soft wash of the accent: a chosen chip's ground, an icon's tile, a glow. */
+    accentSoft: string;
+    /** Static's shadows, as CSS box shadows: a card's, a floating surface's, a filled button's glow. */
+    shadowCard: string;
+    shadowRaised: string;
+    shadowGlow: string;
     swatch: (paletteId: PaletteId) => string;
     /** A swatch's colours: one, or a blend's three. */
     swatchStops: (paletteId: PaletteId) => string[];
@@ -66,8 +82,21 @@ export function tokensFor(paletteId: PaletteId, mode: GlassMode): Tokens {
     // The same sheen the glass gives a blend's filled buttons (glassPalette's acc2).
     const accent2 = GLASS_THEMES[paletteId].blend ? rgbString(oklchToSrgb(l - 0.07, 0.2 * c, h - 14)) : rgbString(fill);
 
+    // Static's own fields, unused by the glass but kept sensible.
+    const liquidExtras = {
+        engine: 'liquid' as const,
+        card: mode === 'dark' ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.5)',
+        raised: mode === 'dark' ? 'rgba(255,255,255,0.12)' : 'rgba(255,255,255,0.7)',
+        inset: mode === 'dark' ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.42)',
+        accentSoft: rgbString(fill, mode === 'dark' ? 0.22 : 0.16),
+        shadowCard: 'none',
+        shadowRaised: 'none',
+        shadowGlow: 'none',
+    };
+
     if (mode === 'dark') {
         return {
+            ...liquidExtras,
             mode,
             bg: ok(0.13, 0.04),
             fg: '#ffffff',
@@ -92,6 +121,7 @@ export function tokensFor(paletteId: PaletteId, mode: GlassMode): Tokens {
         };
     }
     return {
+        ...liquidExtras,
         mode,
         bg: ok(0.955, 0.022),
         fg: ok(0.2, 0.05),
@@ -109,6 +139,49 @@ export function tokensFor(paletteId: PaletteId, mode: GlassMode): Tokens {
         danger: 'rgb(225,29,72)',
         chip: 'rgba(255,255,255,0.42)',
         inkShadow: 'rgba(255,255,255,0.0)',
+        swatch,
+        swatchStops,
+        swatchInk,
+    };
+}
+
+/**
+ * Static: solid cards on a calm page, words at full contrast, and one accent for what you can do.
+ * The swatches stay the glass palettes' own, for Liquid's choices in Appearance.
+ */
+export function staticTokensFor(accentId: AccentId, paletteId: PaletteId, mode: GlassMode): Tokens {
+    const n = STATIC_NEUTRALS[mode];
+    const a = ACCENTS[accentId][mode];
+    const { swatch, swatchStops, swatchInk } = tokensFor(paletteId, mode);
+    const dark = mode === 'dark';
+    return {
+        engine: 'static',
+        mode,
+        bg: n.bg,
+        fg: n.fg,
+        fg2: n.fg2,
+        fg3: n.fg3,
+        muted: n.muted,
+        border: n.border,
+        borderStrong: n.borderStrong,
+        accentText: a.ink,
+        accent: a.fill,
+        accent2: a.bright,
+        onAccent: a.onFill,
+        moneyIn: n.moneyIn,
+        moneyOut: n.moneyOut,
+        danger: n.danger,
+        chip: n.inset,
+        inkShadow: 'transparent',
+        card: n.card,
+        raised: n.raised,
+        inset: n.inset,
+        accentSoft: withAlpha(a.bright, dark ? 0.16 : 0.13),
+        // Light: a crisp contact shadow under a wide soft one. Dark: depth comes from lighter
+        // surfaces and a hairline of light along the top instead, as shadows vanish on black.
+        shadowCard: dark ? 'inset 0px 1px 0px rgba(255,255,255,0.05)' : '0px 1px 2px rgba(23,20,15,0.06), 0px 8px 24px rgba(23,20,15,0.06)',
+        shadowRaised: dark ? 'inset 0px 1px 0px rgba(255,255,255,0.07), 0px 18px 40px rgba(0,0,0,0.5)' : '0px 2px 4px rgba(23,20,15,0.05), 0px 18px 44px rgba(23,20,15,0.12)',
+        shadowGlow: `0px 10px 24px ${withAlpha(a.fill, dark ? 0.34 : 0.3)}`,
         swatch,
         swatchStops,
         swatchInk,

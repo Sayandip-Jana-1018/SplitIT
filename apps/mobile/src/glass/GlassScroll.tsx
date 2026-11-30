@@ -8,6 +8,8 @@
 import { useContext, useMemo, type ComponentRef, type ReactNode, type Ref } from 'react';
 import type { ScrollView, ScrollViewProps } from 'react-native';
 import Animated, { useAnimatedScrollHandler, useSharedValue } from 'react-native-reanimated';
+import { useLook } from '~/theme/ThemeProvider';
+import { useGlass } from './GlassProvider';
 import { ScrollPanes } from './layer';
 import { ScrollContext } from './origin';
 
@@ -19,15 +21,20 @@ interface Props extends Omit<ScrollViewProps, 'onScroll'> {
 
 export function GlassScrollView({ horizontal, children, ref, ...rest }: Props) {
     const parent = useContext(ScrollContext);
+    const { solid } = useLook();
+    const { scrolled } = useGlass();
     const offset = useSharedValue(0);
     const onScroll = useAnimatedScrollHandler((event) => {
         offset.value = horizontal ? event.contentOffset.x : event.contentOffset.y;
+        // The liquid rests while a page moves (GlassProvider).
+        scrolled.set(scrolled.value + 1);
     });
     const offsets = useMemo(() => (horizontal ? { ...parent, x: offset } : { ...parent, y: offset }), [parent, horizontal, offset]);
     return (
         <ScrollContext.Provider value={offsets}>
             <Animated.ScrollView ref={ref as never} horizontal={horizontal} onScroll={onScroll} scrollEventThrottle={16} {...rest}>
-                {horizontal ? children : <ScrollPanes offset={offset}>{children}</ScrollPanes>}
+                {/* Static draws no glass: its cards are plain views that scroll as they are. */}
+                {horizontal || solid ? children : <ScrollPanes offset={offset}>{children}</ScrollPanes>}
             </Animated.ScrollView>
         </ScrollContext.Provider>
     );

@@ -20,7 +20,7 @@ interface Props extends TextProps {
 
 const DURATION_MS = 700;
 
-export function RollingAmount({ paise, sign, ...rest }: Props) {
+export function RollingAmount({ paise, sign, tone, ...rest }: Props) {
     const { calm } = useLook();
     const [shown, setShown] = useState(paise);
     const from = useRef(paise);
@@ -45,8 +45,10 @@ export function RollingAmount({ paise, sign, ...rest }: Props) {
         return () => cancelAnimationFrame(frame);
     }, [paise, calm]);
 
+    // Nothing owed either way is neither green nor red.
+    const shownTone = paise === 0 && (tone === 'in' || tone === 'out') ? 'primary' : tone;
     return (
-        <Text tabular {...rest}>
+        <Text tabular tone={shownTone} {...rest}>
             {rupees(shown, { sign })}
         </Text>
     );

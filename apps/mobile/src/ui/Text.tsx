@@ -9,7 +9,7 @@ interface Props extends TextProps {
     tone?: Tone;
     weight?: Weight;
     align?: TextStyle['textAlign'];
-    /** For words that sit straight on the liquid: a soft shadow keeps them readable. */
+    /** For words that sit straight on the liquid: a soft shadow keeps them readable (none in Static: nothing moves behind them). */
     onLiquid?: boolean;
     /** Figures in columns line up. */
     tabular?: boolean;
@@ -47,7 +47,7 @@ export function Text({ variant = 'body', tone = 'primary', weight, align = 'cent
                     textTransform: variant === 'eyebrow' ? 'uppercase' : undefined,
                     fontVariant: tabular ? ['tabular-nums'] : undefined,
                 },
-                onLiquid && tokens.mode === 'dark' ? { textShadowColor: tokens.inkShadow, textShadowRadius: 14, textShadowOffset: { width: 0, height: 2 } } : null,
+                onLiquid && tokens.mode === 'dark' && tokens.engine === 'liquid' ? { textShadowColor: tokens.inkShadow, textShadowRadius: 14, textShadowOffset: { width: 0, height: 2 } } : null,
                 style,
             ]}
         />

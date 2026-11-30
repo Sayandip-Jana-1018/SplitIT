@@ -16,6 +16,7 @@ import { useLook } from '~/theme/ThemeProvider';
 import { ActivityList } from '~/ui/ActivityList';
 import { Appear } from '~/ui/Appear';
 import { AvatarStack } from '~/ui/Avatar';
+import { BalanceHero } from '~/ui/BalanceHero';
 import { EmptyState } from '~/ui/EmptyState';
 import { GroupActions } from '~/ui/GroupActions';
 import { GlassButton } from '~/ui/GlassButton';
@@ -42,7 +43,7 @@ const ACTIONS: { label: string; icon: LucideIcon; kind: GlassKind; href: string 
 ];
 
 export default function Home() {
-    const { tokens } = useLook();
+    const { tokens, solid } = useLook();
     const you = useYou();
     const { ledger, personOf, onRefresh } = useLedger();
     const { width } = useWindowDimensions();
@@ -89,14 +90,21 @@ export default function Home() {
                     {greeting()}
                 </Text>
                 <Text variant="display" onLiquid>
-                    Hi, {you.first}
+                    Hi,{' '}
+                    {/* Static: your name is the title's one accent word. */}
+                    <Text variant="display" tone={solid ? 'accent' : 'primary'} onLiquid>
+                        {you.first}
+                    </Text>
                 </Text>
             </Appear>
 
             <SyncNote />
             <PushPrompt />
 
-            <Appear delay={enter(1)} style={{ alignItems: 'center' }}>
+            <Appear delay={enter(1)} style={solid ? undefined : { alignItems: 'center' }}>
+                {solid ? (
+                    <BalanceHero net={sum.net} label={sum.net === 0 ? 'All settled up' : owed ? 'You are owed' : 'You owe'} arrow={Arrow} />
+                ) : (
                 <Coin kind="rim" size={coin}>
                     <View style={{ alignItems: 'center', gap: 6, paddingHorizontal: 24 }}>
                         <Text variant="eyebrow" tone="secondary" onLiquid>
@@ -117,6 +125,7 @@ export default function Home() {
                         </Pressable>
                     </View>
                 </Coin>
+                )}
             </Appear>
 
             <Appear delay={enter(2)} style={{ flexDirection: 'row', gap: 12 }}>

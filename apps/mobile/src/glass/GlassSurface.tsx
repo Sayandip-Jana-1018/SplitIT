@@ -5,9 +5,11 @@
  *
  * Inside a glass layer (layer.tsx) it only reports where it is and how it looks, and the layer
  * draws it with the rest in one canvas. Outside one it draws its own canvas, as it always did.
+ *
+ * In Static it is a solid card instead (SolidSurface), so every screen changes engine at once.
  */
 import { Canvas, Fill, Shader } from '@shopify/react-native-skia';
-import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { View, type LayoutChangeEvent, type StyleProp, type ViewProps, type ViewStyle } from 'react-native';
 import { useDerivedValue, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
 import { surfaceLook, type GlassKind, type GlassStyleId } from '@shared/glass/styles';
@@ -31,14 +33,25 @@ export interface GlassSurfaceProps extends ViewProps {
     children?: ReactNode;
 }
 
+/**
+ * Reading frost: the panes that hold words (cards, sheets, the tab bar) frost and tint a little
+ * more than the website's, so the liquid behind never fights what you read; thin and clear glass
+ * (chips, round buttons) stays as bright and clear as it was.
+ */
+const READING: Partial<Record<GlassKind, { frost: number; tint: number }>> = {
+    reg: { frost: 0.12, tint: 1.3 },
+    thick: { frost: 0.06, tint: 1.2 },
+};
+
 /** The uniforms that change only with the look. */
 function useSurfaceLook(kind: GlassKind, glassStyle?: GlassStyleId): SurfaceLook {
     const { pal, glassStyle: chosen } = useLook();
     return useMemo(() => {
         const look = surfaceLook(kind, glassStyle ?? chosen);
+        const reading = READING[kind];
         return {
-            uFrost: look.frost,
-            uTint: look.tint,
+            uFrost: reading ? Math.min(1, look.frost + reading.frost) : look.frost,
+            uTint: reading && look.tint > 0 ? Math.min(0.85, look.tint * reading.tint) : look.tint,
             uTintK: pal.tintK,
             uTintC: look.colored ? pal.tinted : pal.tint,
             uAcc: pal.acc,
@@ -54,7 +67,39 @@ function useSurfaceLook(kind: GlassKind, glassStyle?: GlassStyleId): SurfaceLook
 }
 
 export function GlassSurface(props: GlassSurfaceProps) {
-    return useLayer() ? <LayeredSurface {...props} /> : <StandaloneSurface {...props} />;
+    const { solid } = useLook();
+    const layer = useLayer();
+    if (solid) return <SolidSurface {...props} />;
+    return layer ? <LayeredSurface {...props} /> : <StandaloneSurface {...props} />;
+}
+
+/** How deep a solid surface sits: 0 on the page, 1 inside a card, and so on. */
+const DepthContext = createContext(0);
+
+/**
+ * Static's surface: a solid card. On the page it is white (graphite in dark) with a soft shadow;
+ * inside another card it becomes a quiet inset (a chip, a field, a key) with no shadow of its own,
+ * so controls adapt to what they sit on, as in the best native apps. A filled one is the accent,
+ * with a hairline of light along its top and a glow of its own colour beneath.
+ */
+function SolidSurface({ kind = 'reg', radius = 24, glassStyle: _glassStyle, scale: _scale, dimmed, style, children, ...rest }: GlassSurfaceProps) {
+    const { tokens } = useLook();
+    const depth = useContext(DepthContext);
+    const nested = depth > 0;
+    const look: ViewStyle = (() => {
+        if (kind === 'clear') return { backgroundColor: 'transparent' };
+        if (kind === 'accent') return { backgroundColor: tokens.accent, boxShadow: `inset 0px 1px 0px rgba(255,255,255,0.24), ${tokens.shadowGlow}` };
+        if (nested) return { backgroundColor: kind === 'thick' ? tokens.raised : tokens.inset };
+        if (kind === 'thick') return { backgroundColor: tokens.raised, borderWidth: 1, borderColor: tokens.border, boxShadow: tokens.shadowRaised };
+        return { backgroundColor: kind === 'thin' && tokens.mode === 'dark' ? tokens.raised : tokens.card, borderWidth: 1, borderColor: tokens.border, boxShadow: tokens.shadowCard };
+    })();
+    return (
+        <DepthContext.Provider value={depth + 1}>
+            <View style={[{ borderRadius: radius }, look, dimmed ? { opacity: 0.5 } : null, style]} {...rest}>
+                {children}
+            </View>
+        </DepthContext.Provider>
+    );
 }
 
 function LayeredSurface({ kind = 'reg', radius = 24, glassStyle, scale, dimmed, style, children, onLayout, ...rest }: GlassSurfaceProps) {

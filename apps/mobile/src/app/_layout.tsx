@@ -1,7 +1,7 @@
 /**
  * The frame every screen sits in: the fonts, the person's look, the ledger, one clock for the
- * glass, the liquid behind everything, a stack of screens with clear backgrounds so the liquid
- * shows, and the toasts above them.
+ * glass, the liquid (or Static's calm page) behind everything, a stack of screens with clear
+ * backgrounds so it shows, the toasts above them, and the switch moment's circle above all.
  */
 import { useFonts } from 'expo-font';
 import { DarkTheme, DefaultTheme, SplashScreen, Stack, ThemeProvider as NavigationTheme, type ErrorBoundaryProps } from 'expo-router';
@@ -16,6 +16,7 @@ import { GlassProvider, TouchRipples } from '~/glass/GlassProvider';
 import { LiquidWall } from '~/glass/LiquidWall';
 import { ThemeProvider, useLook } from '~/theme/ThemeProvider';
 import { FONT_FILES } from '~/theme/type';
+import { RevealProvider } from '~/ui/Reveal';
 import { ShareReceiver } from '~/ui/ShareReceiver';
 import { ToastProvider } from '~/ui/Toast';
 import { AuthProvider } from '~/auth/AuthProvider';
@@ -88,6 +89,7 @@ function Frame() {
         <GlassProvider>
             <TouchRipples style={{ flex: 1, backgroundColor: tokens.bg }}>
                 <LiquidWall />
+                <RevealProvider>
                 <ToastProvider>
                     <AuthProvider>
                     <LedgerProvider>
@@ -133,6 +135,7 @@ function Frame() {
                     </LedgerProvider>
                     </AuthProvider>
                 </ToastProvider>
+                </RevealProvider>
                 <StatusBar style={mode === 'dark' ? 'light' : 'dark'} />
             </TouchRipples>
         </GlassProvider>

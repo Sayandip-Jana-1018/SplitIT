@@ -27,11 +27,11 @@ export function press(current: string, key: Key): string {
 }
 
 export function Keypad({ value, onChange }: { value: string; onChange: (next: string) => void }) {
-    const { tokens } = useLook();
+    const { tokens, solid } = useLook();
     return (
-        <GlassSurface kind="reg" radius={28} style={{ padding: 6, gap: 4 }}>
+        <GlassSurface kind="reg" radius={28} style={{ padding: solid ? 8 : 6, gap: solid ? 6 : 4 }}>
             {ROWS.map((row) => (
-                <View key={row.join('')} style={{ flexDirection: 'row', gap: 4 }}>
+                <View key={row.join('')} style={{ flexDirection: 'row', gap: solid ? 6 : 4 }}>
                     {row.map((key) => (
                         <Pressable
                             key={key}
@@ -42,7 +42,12 @@ export function Keypad({ value, onChange }: { value: string; onChange: (next: st
                                 onChange(press(value, key));
                             }}
                             onLongPress={key === 'back' ? () => onChange('') : undefined}
-                            style={({ pressed }) => ({ flex: 1, height: 56, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? tokens.chip : 'transparent' })}
+                            // Static: each key a solid key of its own that presses down.
+                            style={({ pressed }) =>
+                                solid
+                                    ? { flex: 1, height: 56, borderRadius: 18, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? tokens.borderStrong : tokens.inset, transform: [{ scale: pressed ? 0.95 : 1 }] }
+                                    : { flex: 1, height: 56, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: pressed ? tokens.chip : 'transparent' }
+                            }
                         >
                             {key === 'back' ? (
                                 <Delete size={24} color={tokens.fg} strokeWidth={2} />

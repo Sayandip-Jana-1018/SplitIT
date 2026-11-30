@@ -1,6 +1,10 @@
 /**
  * One clock for all the glass, so the wall and every surface show the same moment of the liquid.
- * In calm motion the clock stops, and with it every redraw.
+ * When the phone asks for reduced motion, or in Static (no glass at all), the clock stops, and with
+ * it every redraw.
+ *
+ * The liquid rests while you read: while a page scrolls, the keyboard is up or a sheet is open, it
+ * slows almost to a stop, so the words stay steady over it, and flows again a second later.
  *
  * The clock is paced by the website's own governor (src/lib/glass/governor.ts): the UI thread
  * times each frame it draws, hands the governor forty at a time, and the governor picks how often
@@ -14,7 +18,7 @@
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Keyboard, useWindowDimensions, View, type StyleProp, type ViewStyle } from 'react-native';
 import { Easing, useDerivedValue, useFrameCallback, useSharedValue, withTiming, type DerivedValue, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { frameIsDue, Governor, nextFrameDue, type PacedLevel } from '@shared/glass/governor';
@@ -52,7 +56,16 @@ interface Glass {
     fps: number;
     /** 0 moving, 1 at rest: eases to 1 as calm comes on, so the coins turn to face you (coins.ts restingPose). */
     still: SharedValue<number>;
+    /** Bumped by every scroll (on the UI thread), so the liquid rests while a page moves. */
+    scrolled: SharedValue<number>;
+    /** Asks the liquid to rest while something is held open (a sheet): true on opening, false on closing. */
+    hold: (on: boolean) => void;
 }
+
+/** How fast the liquid flows while you read, against its usual pace. */
+const READING_PACE = 0.12;
+/** Seconds after the last scroll before it flows again. */
+const SETTLE_S = 1.1;
 
 const GlassContext = createContext<Glass | null>(null);
 
@@ -60,9 +73,33 @@ const GlassContext = createContext<Glass | null>(null);
 const START = (Date.now() % 600_000) / 1000;
 
 export function GlassProvider({ children }: { children: ReactNode }) {
-    const { calm, pal, restored } = useLook();
+    const { calm, pal, restored, solid } = useLook();
     const { width, height } = useWindowDimensions();
     const time = useSharedValue(START);
+    const scrolled = useSharedValue(0);
+    const seen = useSharedValue(0);
+    const quiet = useSharedValue(SETTLE_S);
+    const holds = useSharedValue(0);
+    const speed = useSharedValue(1);
+    const hold = useCallback((on: boolean) => holds.set(Math.max(0, holds.value + (on ? 1 : -1))), [holds]);
+
+    // The keyboard up is reading (typing) too.
+    useEffect(() => {
+        let up = false;
+        const shown = Keyboard.addListener('keyboardDidShow', () => {
+            if (!up) hold(true);
+            up = true;
+        });
+        const hidden = Keyboard.addListener('keyboardDidHide', () => {
+            if (up) hold(false);
+            up = false;
+        });
+        return () => {
+            shown.remove();
+            hidden.remove();
+            if (up) hold(false);
+        };
+    }, [hold]);
     const touch = useSharedValue<number[]>([0, 0, -1]);
     const before = useSharedValue(pal);
     const rip = useSharedValue<number[]>([0, 0, -1]);
@@ -137,6 +174,7 @@ export function GlassProvider({ children }: { children: ReactNode }) {
         const pace = rippling ? RIPPLE_FRAME_MS : frameMs.value;
         if (!frameIsDue(now, due.value)) return;
         due.set(nextFrameDue(now, due.value, pace));
+        const dt = last.value > 0 ? Math.min(0.1, (now - last.value) / 1000) : 0;
         if (last.value > 0) {
             const took = now - last.value;
             samples.modify((list) => {
@@ -151,21 +189,33 @@ export function GlassProvider({ children }: { children: ReactNode }) {
             }
         }
         last.set(now);
-        time.set(START + frame.timeSinceFirstFrame / 1000);
+        // Resting while you read: a scroll in the last moment, the keyboard, a sheet. A ripple still
+        // plays at its own pace.
+        if (scrolled.value !== seen.value) {
+            seen.set(scrolled.value);
+            quiet.set(0);
+        } else quiet.set(quiet.value + dt);
+        const reading = !rippling && (holds.value > 0 || quiet.value < SETTLE_S);
+        const target = reading ? READING_PACE : 1;
+        speed.set(speed.value + (target - speed.value) * Math.min(1, dt * (reading ? 6 : 2)));
+        time.set(time.value + dt * speed.value);
     }, false);
 
     useEffect(() => {
-        clock.setActive(!calm);
-    }, [calm, clock]);
+        clock.setActive(!calm && !solid);
+    }, [calm, solid, clock]);
 
     const ripple = useCallback(
         (x: number, y: number) => {
-            if (!calm) touch.set([x, y, time.value]);
+            if (!calm && !solid) touch.set([x, y, time.value]);
         },
-        [calm, touch, time],
+        [calm, solid, touch, time],
     );
 
-    const value = useMemo(() => ({ time, touch, liquid, ripple, width, height, fps: PACE[level].fps, still }), [time, touch, liquid, ripple, width, height, level, still]);
+    const value = useMemo(
+        () => ({ time, touch, liquid, ripple, width, height, fps: PACE[level].fps, still, scrolled, hold }),
+        [time, touch, liquid, ripple, width, height, level, still, scrolled, hold],
+    );
     return <GlassContext.Provider value={value}>{children}</GlassContext.Provider>;
 }
 

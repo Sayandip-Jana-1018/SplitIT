@@ -11,6 +11,7 @@ import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { interpolate, useAnimatedStyle, useDerivedValue, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN } from 'react-native-worklets';
+import { useGlass } from '~/glass/GlassProvider';
 import { GlassSurface } from '~/glass/GlassSurface';
 import { GlassLayer } from '~/glass/layer';
 import { ScrollContext } from '~/glass/origin';
@@ -21,6 +22,7 @@ const RISE = { damping: 22, stiffness: 240, mass: 0.9 };
 
 export function Sheet({ open, onClose, title, hint, children }: { open: boolean; onClose: () => void; title: string; hint?: string; children: ReactNode }) {
     const { tokens, calm } = useLook();
+    const { hold } = useGlass();
     const { height } = useWindowDimensions();
     const insets = useSafeAreaInsets();
     // Closing keeps the sheet on screen until it has slid away.
@@ -44,6 +46,13 @@ export function Sheet({ open, onClose, title, hint, children }: { open: boolean;
                 }),
             );
     }, [open, calm, height, drop]);
+
+    // The liquid rests while a sheet is open, so its words stay steady.
+    useEffect(() => {
+        if (!open) return;
+        hold(true);
+        return () => hold(false);
+    }, [open, hold]);
 
     useEffect(() => {
         if (!open) return;
@@ -70,7 +79,7 @@ export function Sheet({ open, onClose, title, hint, children }: { open: boolean;
     if (!shown) return null;
     return (
         <View style={StyleSheet.absoluteFill}>
-            <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(0,0,0,0.45)' }, dim]}>
+            <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: tokens.engine === 'static' && tokens.mode === 'light' ? 'rgba(23,20,15,0.32)' : 'rgba(0,0,0,0.5)' }, dim]}>
                 <Pressable style={StyleSheet.absoluteFill} accessibilityRole="button" accessibilityLabel="Close" onPress={onClose} />
             </Animated.View>
             <GestureDetector gesture={drag}>

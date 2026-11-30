@@ -27,11 +27,11 @@ export function Wordmark({ size = 'label' }: { size?: 'label' | 'heading' }) {
     );
 }
 
-/** The way to Appearance (colour, mode, glass, motion), on every screen: a colour can be changed anywhere. */
+/** The way to Appearance (Liquid or Static, mode, colour), on every screen: a look can be changed anywhere. */
 export function ThemeButton({ size = 46 }: { size?: number }) {
     const { tokens } = useLook();
     return (
-        <GlassButton kind="thin" contentStyle={{ width: size, height: size }} accessibilityLabel="Appearance: colour, mode and glass" onPress={() => router.push('/appearance')}>
+        <GlassButton kind="thin" contentStyle={{ width: size, height: size }} accessibilityLabel="Appearance: Liquid or Static, mode and colour" onPress={() => router.push('/appearance')}>
             <Palette size={20} color={tokens.fg} strokeWidth={2} />
         </GlassButton>
     );

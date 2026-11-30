@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GlassSurface } from '~/glass/GlassSurface';
 import { GlassLayer } from '~/glass/layer';
 import { useLook } from '~/theme/ThemeProvider';
+import { feel } from './haptics';
 import { Text } from './Text';
 
 interface Message {
@@ -19,17 +20,21 @@ const ToastContext = createContext<(text: string, tone?: Message['tone']) => voi
 
 export function ToastProvider({ children }: { children: ReactNode }) {
     const insets = useSafeAreaInsets();
-    const { tokens, calm } = useLook();
+    const { tokens, calm, solid } = useLook();
     const [message, setMessage] = useState<Message | null>(null);
     const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
     const show = useCallback((text: string, tone: Message['tone'] = 'done') => {
         if (timer.current) clearTimeout(timer.current);
         setMessage({ id: Date.now(), text, tone });
+        // Something saved or settled: you feel it too.
+        if (tone === 'done') feel('success');
         timer.current = setTimeout(() => setMessage(null), 2600);
     }, []);
 
     const Icon = message?.tone === 'info' ? Info : Check;
+    // Static turns the pill over (dark on a light page, light on a dark one), as native toasts do.
+    const inverted = solid;
     return (
         <ToastContext.Provider value={show}>
             {children}
@@ -37,9 +42,21 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 {message ? (
                     <Animated.View key={message.id} entering={calm ? undefined : FadeInUp.springify().damping(16)} exiting={calm ? undefined : FadeOutUp.duration(220)} accessibilityLiveRegion="polite">
                         <GlassLayer always>
-                            <GlassSurface kind="thick" radius={999} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 12, paddingHorizontal: 18, maxWidth: 360 }}>
-                                <Icon size={18} color={tokens.accentText} strokeWidth={2.6} />
-                                <Text variant="label">{message.text}</Text>
+                            <GlassSurface
+                                kind="thick"
+                                radius={999}
+                                style={[{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 12, paddingHorizontal: 18, maxWidth: 360 }, inverted ? { backgroundColor: tokens.fg, borderColor: 'transparent' } : null]}
+                            >
+                                {inverted ? (
+                                    <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: tokens.accent, alignItems: 'center', justifyContent: 'center' }}>
+                                        <Icon size={13} color={tokens.onAccent} strokeWidth={3} />
+                                    </View>
+                                ) : (
+                                    <Icon size={18} color={tokens.accentText} strokeWidth={2.6} />
+                                )}
+                                <Text variant="label" style={inverted ? { color: tokens.bg } : undefined}>
+                                    {message.text}
+                                </Text>
                             </GlassSurface>
                         </GlassLayer>
                     </Animated.View>

@@ -24,6 +24,7 @@ import { Keyboard, PixelRatio, Platform, useWindowDimensions, View, type LayoutC
 import { useAnimatedReaction, useFrameCallback, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { scheduleOnRN } from 'react-native-worklets';
 import { blendPose, coinPose, restingPose, type CoinKind } from '@shared/glass/coins';
+import { useLook } from '~/theme/ThemeProvider';
 import { effects } from './effects';
 import { useGlass } from './GlassProvider';
 import { useScreenPlace, type Place } from './origin';
@@ -292,6 +293,9 @@ interface Props {
 }
 
 export function GlassLayer({ always, ...rest }: Props) {
+    const { solid } = useLook();
+    // Static: no canvas at all; its cards draw themselves as plain views.
+    if (solid) return <View style={[{ zIndex: 0 }, rest.style]}>{rest.children}</View>;
     return always ? <LayerCanvas active {...rest} /> : <ScreenLayer {...rest} />;
 }
 

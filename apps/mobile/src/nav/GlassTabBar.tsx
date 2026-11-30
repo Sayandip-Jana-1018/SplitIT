@@ -3,8 +3,9 @@
  * where the thumb rests.
  *
  * The place you're on sits in a lens of brighter glass that glides to the next one you tap,
- * stretching a little on the way like a drop of liquid, and the icon you chose springs. Calm moves
- * the lens at once.
+ * stretching a little on the way like a drop of liquid, and the icon you chose springs. With reduced
+ * motion the lens moves at once. In Static the bar is the same, solid, and the place you're on
+ * takes the accent.
  */
 import { router } from 'expo-router';
 import type { TabTriggerSlotProps } from 'expo-router/ui';
@@ -26,7 +27,7 @@ const GLIDE = { damping: 17, stiffness: 190, mass: 0.9 };
 
 export function GlassTabBar({ children }: ViewProps & { children?: ReactNode }) {
     const insets = useSafeAreaInsets();
-    const { tokens, calm } = useLook();
+    const { tokens, calm, solid } = useLook();
     const x = useSharedValue(0);
     const width = useSharedValue(0);
     const stretch = useSharedValue(1);
@@ -50,6 +51,8 @@ export function GlassTabBar({ children }: ViewProps & { children?: ReactNode }) 
     );
 
     const lens = useAnimatedStyle(() => ({ width: width.value, opacity: width.value > 0 ? 1 : 0, transform: [{ translateX: x.value }, { scaleX: stretch.value }, { scaleY: 2 - stretch.value }] }));
+    // Static: the same lens, as a soft pill of the accent.
+    const lensLook = solid ? { backgroundColor: tokens.accentSoft } : { backgroundColor: tokens.chip, borderWidth: 1, borderColor: tokens.border };
 
     return (
         <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: Math.max(insets.bottom, 12) + 4, alignItems: 'center' }}>
@@ -57,7 +60,7 @@ export function GlassTabBar({ children }: ViewProps & { children?: ReactNode }) 
                 <GlassSurface kind="thick" radius={999} style={{ flexDirection: 'row', alignItems: 'center', padding: 6 }}>
                     <Animated.View
                         pointerEvents="none"
-                        style={[{ position: 'absolute', left: 0, top: 6, bottom: 6, borderRadius: 999, backgroundColor: tokens.chip, borderWidth: 1, borderColor: tokens.border }, lens]}
+                        style={[{ position: 'absolute', left: 0, top: 6, bottom: 6, borderRadius: 999 }, lensLook, lens]}
                     />
                     <LensContext.Provider value={moveTo}>{children}</LensContext.Provider>
                 </GlassSurface>
@@ -73,11 +76,13 @@ interface TabButtonProps extends TabTriggerSlotProps {
 
 // The trigger's ref is for its own default button; this one doesn't need it.
 export function TabButton({ icon: Icon, label, isFocused, onPress, ref: _ref, ...rest }: TabButtonProps) {
-    const { tokens, calm } = useLook();
+    const { tokens, calm, solid } = useLook();
     const moveLens = useContext(LensContext);
     const spot = useRef<{ x: number; width: number } | null>(null);
     const pop = useSharedValue(1);
-    const color = isFocused ? tokens.fg : tokens.muted;
+    // Static: the place you're on takes the accent, its icon filled in.
+    const color = isFocused ? (solid ? tokens.accentText : tokens.fg) : tokens.muted;
+    const fill = isFocused && solid ? tokens.accentSoft : 'none';
 
     // Focused: the lens comes here, and the icon springs.
     useEffect(() => {
@@ -107,7 +112,7 @@ export function TabButton({ icon: Icon, label, isFocused, onPress, ref: _ref, ..
             style={{ flex: 1, minHeight: 52, borderRadius: 999, alignItems: 'center', justifyContent: 'center', gap: 2 }}
         >
             <Animated.View style={icon}>
-                <Icon size={21} color={color} strokeWidth={isFocused ? 2.4 : 2} />
+                <Icon size={21} color={color} fill={fill} strokeWidth={isFocused ? 2.4 : 2} />
             </Animated.View>
             <Text variant="caption" weight={isFocused ? 'bold' : 'semibold'} style={labelStyle}>
                 {label}

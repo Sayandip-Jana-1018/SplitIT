@@ -26,7 +26,31 @@ interface Props {
 }
 
 export function Coin(props: Props) {
-    return useLayer() ? <LayeredCoin {...props} /> : <StandaloneCoin {...props} />;
+    const { solid } = useLook();
+    const layer = useLayer();
+    if (solid) return <Medallion {...props} />;
+    return layer ? <LayeredCoin {...props} /> : <StandaloneCoin {...props} />;
+}
+
+/**
+ * Static's coin: a still medallion, a solid disc ringed in the accent with a fine inner line, like
+ * a minted coin seen face on. Whatever is put inside sits on its face, as on the glass coin.
+ */
+function Medallion({ size, style, children }: Props) {
+    const { tokens } = useLook();
+    const ring = Math.max(5, Math.round(size * 0.028));
+    const inner = Math.round(size * 0.075);
+    return (
+        <View
+            style={[
+                { width: size, height: size, borderRadius: size / 2, backgroundColor: tokens.card, borderWidth: ring, borderColor: tokens.accentSoft, boxShadow: tokens.shadowRaised, alignItems: 'center', justifyContent: 'center' },
+                style,
+            ]}
+        >
+            <View pointerEvents="none" style={{ position: 'absolute', left: inner, top: inner, right: inner, bottom: inner, borderRadius: size, borderWidth: 1, borderColor: tokens.border }} />
+            {children}
+        </View>
+    );
 }
 
 /** Room for a slice at its furthest, a tall bill, and the shadow. */

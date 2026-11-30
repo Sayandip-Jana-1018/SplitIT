@@ -1,11 +1,15 @@
-/** A glass control: it gives a little under the thumb, with a tap you can feel. */
-import * as Haptics from 'expo-haptics';
+/**
+ * A control on glass (or, in Static, a solid card): it gives a little under the thumb, lights up
+ * while held so a tap never feels unsure, and answers with a tap you can feel: a firmer one for a
+ * filled (main) button. A small one is easier to hit than it looks: its touch area reaches 48 points.
+ */
 import type { ReactNode } from 'react';
-import { Platform, Pressable, type StyleProp, type ViewStyle } from 'react-native';
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from 'react-native-reanimated';
+import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
+import Animated, { useAnimatedStyle, useSharedValue, withSpring, withTiming } from 'react-native-reanimated';
 import type { GlassKind } from '@shared/glass/styles';
 import { GlassSurface } from '~/glass/GlassSurface';
 import { useLook } from '~/theme/ThemeProvider';
+import { feel } from './haptics';
 
 interface Props {
     kind?: GlassKind;
@@ -21,14 +25,22 @@ interface Props {
 
 const SPRING = { damping: 16, stiffness: 420, mass: 0.6 };
 
+/** Room around a small button so a thumb finds it: 48 points across, at least. */
+const REACH = 6;
+
+/** The light tap of choosing something. */
 export function tap() {
-    if (Platform.OS !== 'web') Haptics.selectionAsync().catch(() => undefined);
+    feel('tick');
 }
 
 export function GlassButton({ kind = 'thin', radius = 999, onPress, accessibilityLabel, disabled, style, contentStyle, children }: Props) {
-    const { calm } = useLook();
+    const { calm, solid, tokens } = useLook();
     const scale = useSharedValue(1);
+    const lit = useSharedValue(0);
     const pressed = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
+    const glow = useAnimatedStyle(() => ({ opacity: lit.value }));
+    // What a held button shows: glass brightens, a solid card dims a touch (a filled one brightens).
+    const held = solid && kind !== 'accent' ? (tokens.mode === 'dark' ? 'rgba(255,255,255,0.07)' : 'rgba(23,20,15,0.05)') : tokens.mode === 'dark' ? 'rgba(255,255,255,0.14)' : 'rgba(255,255,255,0.32)';
     return (
         <Animated.View style={[pressed, style, disabled ? { opacity: 0.5 } : null]}>
             <Pressable
@@ -36,18 +48,22 @@ export function GlassButton({ kind = 'thin', radius = 999, onPress, accessibilit
                 accessibilityLabel={accessibilityLabel}
                 accessibilityState={{ disabled }}
                 disabled={disabled}
+                hitSlop={REACH}
                 onPressIn={() => {
-                    if (!calm) scale.set(withSpring(0.95, SPRING));
+                    if (!calm) scale.set(withSpring(solid ? 0.97 : 0.95, SPRING));
+                    lit.set(withTiming(1, { duration: 90 }));
                 }}
                 onPressOut={() => {
                     scale.set(withSpring(1, SPRING));
+                    lit.set(withTiming(0, { duration: 220 }));
                 }}
                 onPress={() => {
-                    tap();
+                    feel(kind === 'accent' ? 'press' : 'tick');
                     onPress?.();
                 }}
             >
                 <GlassSurface kind={kind} radius={radius} scale={scale} dimmed={disabled} style={[{ alignItems: 'center', justifyContent: 'center' }, contentStyle]}>
+                    <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: radius, backgroundColor: held }, glow]} />
                     {children}
                 </GlassSurface>
             </Pressable>
