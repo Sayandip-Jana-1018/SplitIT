@@ -41,6 +41,7 @@ describe('deleting an account', () => {
         await expense(trip.id, alice, 20_000, [alice, bob]);
         await prisma.settlement.create({ data: { tripId: trip.id, fromId: bob.id, toId: alice.id, amount: 10_000, status: 'completed' } });
         await prisma.user.update({ where: { id: bob.id }, data: { password: 'hash', phone: '+91 90000 00000', upiId: 'bob@upi', image: 'https://photo' } });
+        await prisma.personalExpense.create({ data: { userId: bob.id, title: 'Gym', amount: 150_000 } });
 
         const res = await deleteAs(bob);
 
@@ -48,6 +49,8 @@ describe('deleting an account', () => {
         const erased = await prisma.user.findUniqueOrThrow({ where: { id: bob.id } });
         expect(erased).toMatchObject({ name: 'Deleted user', email: null, password: null, phone: null, upiId: null, image: null, tokenVersion: 1 });
         expect(await prisma.groupMember.count({ where: { userId: bob.id } })).toBe(0);
+        // What was only his goes with him.
+        expect(await prisma.personalExpense.count({ where: { userId: bob.id } })).toBe(0);
 
         // The history is still there, still adds up, and names him as he now is.
         expect(await prisma.splitItem.count({ where: { userId: bob.id } })).toBe(1);

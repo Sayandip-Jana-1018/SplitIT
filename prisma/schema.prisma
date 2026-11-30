@@ -107,6 +107,7 @@ model User {
   notifications      Notification[] @relation("NotificationRecipient")
   actorNotifications Notification[] @relation("NotificationActor")
   budgets        Budget[]
+  personalExpenses PersonalExpense[]
   auditLogs      AuditLog[]
   chatMessages   ChatMessage[]
   groupMessages  GroupMessage[] @relation("GroupMessagesSent")
@@ -321,6 +322,31 @@ model Notification {
 }
 
 // ── Phase 2: Budget ─────────────────────────────────────────
+
+/// Money that's only yours (docs/mobile/ROADMAP.md, Phase 6 step 3): kept apart from groups and
+/// their balances, and seen by no one else, on the website and the phone alike. Most come from
+/// payment capture ("Personal" on a payment you made); src/lib/services/personal.ts.
+model PersonalExpense {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  amount    Int      // paise
+  category  String   @default("general")
+  /// When the money went (a captured payment's time, or the day you picked); createdAt is when it was saved.
+  date      DateTime @default(now())
+  note      String?
+  /// The UPI reference of the payment it came from: the same payment is never added twice.
+  reference String?
+  /// "<userId>:<key>" from the phone's clientId or the website's Idempotency-Key: a retried save finds this one.
+  idempotencyKey String? @unique
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, reference])
+  @@index([userId, date])
+}
 
 model Budget {
   id       String @id @default(cuid())

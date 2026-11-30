@@ -32,7 +32,7 @@ export interface DeletionOutcome {
  *   longest-standing member; a group nobody else is in is closed.
  * - They leave every group; everything personal is deleted: sign-in links
  *   (a later Google or GitHub sign-in makes a new account), contacts, budgets,
- *   AI chat, notifications, pending invitations and emailed links.
+ *   personal expenses, AI chat, notifications, pending invitations and emailed links.
  * - Every session ends (tokenVersion), and the address is free to sign up again.
  *
  * One serializable transaction: nothing is half-deleted, and money moving at
@@ -84,6 +84,7 @@ export async function deleteAccount(userId: string): Promise<DeletionOutcome> {
         await tx.contact.updateMany({ where: { linkedUserId: userId }, data: { linkedUserId: null } });
         await tx.contact.deleteMany({ where: { ownerId: userId } });
         await tx.budget.deleteMany({ where: { userId } });
+        await tx.personalExpense.deleteMany({ where: { userId } });
         await tx.chatMessage.deleteMany({ where: { userId } });
         await tx.notification.deleteMany({ where: { userId } });
         await tx.account.deleteMany({ where: { userId } });

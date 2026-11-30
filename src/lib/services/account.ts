@@ -37,6 +37,7 @@ export async function exportAccount(userId: string) {
         budgets,
         contacts,
         notifications,
+        personalExpenses,
     ] = await Promise.all([
         prisma.groupMember.findMany({
             where: { userId: user.id },
@@ -169,6 +170,12 @@ export async function exportAccount(userId: string) {
             orderBy: { createdAt: 'desc' },
             take: 100,
         }),
+        // Money that was only yours (Phase 6 step 3).
+        prisma.personalExpense.findMany({
+            where: { userId: user.id },
+            select: { id: true, title: true, amount: true, category: true, date: true, note: true, createdAt: true },
+            orderBy: { date: 'desc' },
+        }),
     ]);
 
     return {
@@ -184,6 +191,7 @@ export async function exportAccount(userId: string) {
             settlementsFrom,
             settlementsTo,
             budgets,
+            personalExpenses,
         },
         contacts,
         notifications,

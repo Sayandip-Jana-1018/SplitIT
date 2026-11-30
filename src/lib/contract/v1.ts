@@ -203,6 +203,56 @@ export type ExpenseEdit = z.infer<typeof ExpenseEdit>;
 export const ExpenseEdited = z.object({ expense: Expense });
 export type ExpenseEdited = z.infer<typeof ExpenseEdited>;
 
+/**
+ * Personal expenses (Phase 6 step 3): money that's only yours, apart from groups and balances, seen
+ * by no one else. The website and the phone send the same shapes (src/lib/services/personal.ts).
+ */
+export const PersonalExpense = z.object({
+    id: z.string(),
+    title: z.string(),
+    amount: Paise,
+    category: z.string(),
+    /** When the money went. */
+    date: z.string(),
+    note: z.string().nullable(),
+    /** The UPI reference of the captured payment it came from. */
+    reference: z.string().nullable(),
+    createdAt: z.string(),
+    updatedAt: z.string(),
+});
+export type PersonalExpense = z.infer<typeof PersonalExpense>;
+
+export const NewPersonalExpense = z.object({
+    /** Made where it was added (a UUID), and the save's key: a retried save never makes a second one. */
+    clientId: z.string().regex(IDEMPOTENCY_KEY_PATTERN),
+    title: z.string().trim().min(1).max(100),
+    amount: z.number().int().positive().max(MAX_EXPENSE_PAISE),
+    category: z.string().min(1).max(40).default('general'),
+    /** When the money went; now, when left out. */
+    date: z.string().datetime().optional(),
+    note: z.string().trim().max(200).nullish(),
+    /** A captured payment's UPI reference: the same payment, sent again, finds the one saved. */
+    reference: z.string().trim().min(1).max(64).nullish(),
+});
+export type NewPersonalExpense = z.infer<typeof NewPersonalExpense>;
+
+/** Changes to a personal expense: only what's sent changes. */
+export const PersonalEdit = z.object({
+    title: z.string().trim().min(1).max(100).optional(),
+    amount: z.number().int().positive().max(MAX_EXPENSE_PAISE).optional(),
+    category: z.string().min(1).max(40).optional(),
+    date: z.string().datetime().optional(),
+    note: z.string().trim().max(200).nullish(),
+});
+export type PersonalEdit = z.infer<typeof PersonalEdit>;
+
+/** What saving one answers; `replayed` when it was saved before (same clientId, or the same captured payment). */
+export const PersonalSaved = z.object({ expense: PersonalExpense, replayed: z.boolean() });
+export type PersonalSaved = z.infer<typeof PersonalSaved>;
+
+export const PersonalList = z.object({ expenses: z.array(PersonalExpense) });
+export type PersonalList = z.infer<typeof PersonalList>;
+
 // ── Contacts and invitations (Phase 4 step 4) ───────────────
 
 /** One of your contacts; `userId` is their account's when their email has one (they can be invited into a group). */
