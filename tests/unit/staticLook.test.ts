@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { ACCENT_IDS, accentNear, ACCENTS, categoryColour, coverColour, DEFAULT_ACCENT, isAccent, STATIC_NEUTRALS, withAlpha, type StaticMode } from '@/lib/static/look';
 
 /** WCAG 2 contrast between two `#RRGGBB` colours. */
@@ -67,5 +69,29 @@ describe('Static colour in place of photos', () => {
         expect(coverColour('🏖️', 'g1')).toBe('#0EA5E9');
         expect(coverColour('🦄', 'cgroup000000001')).toBe(coverColour('🦄', 'cgroup000000001'));
         expect(coverColour('🦄', 'cgroup000000001')).toMatch(/^#[0-9A-F]{6}$/);
+    });
+});
+
+describe('the website draws Static in the phone’s colours', () => {
+    const css = readFileSync(join(process.cwd(), 'src/styles/themes/static.css'), 'utf8');
+    it.each(MODES)('every accent’s block carries look.ts’s fill, words and ink (%s)', (mode) => {
+        for (const id of ACCENT_IDS) {
+            const start = css.indexOf(`[data-theme='${mode}'][data-accent='${id}'] {`);
+            expect(start, `${id} ${mode} block`).toBeGreaterThan(-1);
+            const block = css.slice(start, css.indexOf('}', start));
+            const shades = ACCENTS[id][mode];
+            expect(block).toContain(`--accent-500: ${shades.fill};`);
+            expect(block).toContain(`--on-accent: ${shades.onFill};`);
+            expect(block).toContain(`--accent-strong: ${shades.ink};`);
+        }
+    });
+
+    it.each(MODES)('the page and its words are look.ts’s neutrals (%s)', (mode) => {
+        const start = css.indexOf(`html[data-engine='static'][data-theme='${mode}'] {`);
+        const block = css.slice(start, css.indexOf('}', start));
+        const n = STATIC_NEUTRALS[mode];
+        for (const [name, value] of [['--bg-primary', n.bg], ['--surface-card', n.card], ['--fg-primary', n.fg], ['--fg-secondary', n.fg2], ['--fg-muted', n.muted], ['--money-in', n.moneyIn], ['--money-out', n.moneyOut]]) {
+            expect(block, name).toContain(`${name}: ${value};`);
+        }
     });
 });

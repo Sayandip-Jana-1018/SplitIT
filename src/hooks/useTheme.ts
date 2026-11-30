@@ -3,9 +3,13 @@
 import { useCallback, useSyncExternalStore } from 'react';
 import { GLASS_THEMES, glassPalette, PALETTE_NAMES, type PaletteId } from '@/lib/glass/palette';
 import { GLASS_STYLE_IDS, type GlassStyleId } from '@/lib/glass/styles';
+import { accentNear, DEFAULT_ACCENT, isAccent, STATIC_NEUTRALS, type AccentId } from '@/lib/static/look';
 
 export type ThemePreference = 'light' | 'dark' | 'system';
 export type MotionPreference = 'full' | 'calm';
+/** How SplitIT is drawn: liquid glass, or solid cards on a calm page (docs/mobile/DESIGN-ENGINES.md). */
+export type Engine = 'liquid' | 'static';
+export type { AccentId };
 export type ResolvedTheme = 'light' | 'dark';
 
 export type { PaletteId };
@@ -21,6 +25,8 @@ const THEME_STORAGE_KEY = 'SplitX-theme';
 const PALETTE_STORAGE_KEY = 'SplitX-palette';
 const GLASS_STORAGE_KEY = 'SplitX-glass';
 const MOTION_STORAGE_KEY = 'SplitX-motion';
+const ENGINE_STORAGE_KEY = 'SplitX-engine';
+const ACCENT_STORAGE_KEY = 'SplitX-accent';
 const DEFAULT_PALETTE: PaletteId = 'amethyst-haze';
 
 /** The palettes on offer. The colours themselves come from one hue each (lib/glass/palette.ts). */
@@ -68,10 +74,14 @@ interface ThemeState {
     palette: PaletteId;
     glass: GlassStyleId;
     motion: MotionPreference;
+    engine: Engine;
+    accent: AccentId;
+    /** Whether an accent was ever chosen: until then, Static opens in the one nearest your palette. */
+    accentChosen: boolean;
     systemDark: boolean;
 }
 
-const SERVER_STATE: ThemeState = { preference: 'system', palette: DEFAULT_PALETTE, glass: 'liquid', motion: 'full', systemDark: true };
+const SERVER_STATE: ThemeState = { preference: 'system', palette: DEFAULT_PALETTE, glass: 'liquid', motion: 'full', engine: 'liquid', accent: DEFAULT_ACCENT, accentChosen: false, systemDark: true };
 const listeners = new Set<() => void>();
 let current: ThemeState | null = null;
 
@@ -80,16 +90,31 @@ function readState(): ThemeState {
     let palette: PaletteId = DEFAULT_PALETTE;
     let glass: GlassStyleId = 'liquid';
     let motion: MotionPreference = 'full';
+    let engine: Engine = 'liquid';
+    let accent: AccentId = DEFAULT_ACCENT;
+    let accentChosen = false;
     try {
         preference = normalizePreference(localStorage.getItem(THEME_STORAGE_KEY));
         palette = normalizePalette(localStorage.getItem(PALETTE_STORAGE_KEY));
         glass = normalizeGlass(localStorage.getItem(GLASS_STORAGE_KEY));
         motion = localStorage.getItem(MOTION_STORAGE_KEY) === 'calm' ? 'calm' : 'full';
+        const savedEngine = localStorage.getItem(ENGINE_STORAGE_KEY);
+        if (savedEngine === 'liquid' || savedEngine === 'static') engine = savedEngine;
+        else if (motion === 'calm') {
+            // Calm asked for a quieter SplitIT: Static is that now, and Calm is gone from Appearance.
+            engine = 'static';
+            motion = 'full';
+            localStorage.setItem(ENGINE_STORAGE_KEY, engine);
+            localStorage.setItem(MOTION_STORAGE_KEY, motion);
+        }
+        const savedAccent = localStorage.getItem(ACCENT_STORAGE_KEY);
+        accentChosen = isAccent(savedAccent);
+        accent = isAccent(savedAccent) ? savedAccent : accentNear(palette);
     } catch {
         // storage unavailable (private mode) — fall back to defaults
     }
     const systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-    return { preference, palette, glass, motion, systemDark };
+    return { preference, palette, glass, motion, engine, accent, accentChosen, systemDark };
 }
 
 function resolveTheme(state: ThemeState): ResolvedTheme {
@@ -104,6 +129,8 @@ function applyToDocument(state: ThemeState) {
     root.setAttribute('data-palette', state.palette);
     root.setAttribute('data-glass-style', state.glass);
     root.setAttribute('data-motion', state.motion);
+    root.setAttribute('data-engine', state.engine);
+    root.setAttribute('data-accent', state.accent);
     root.style.colorScheme = resolved;
 
     // Clean up inline overrides written by older builds
@@ -111,10 +138,11 @@ function applyToDocument(state: ThemeState) {
         root.style.removeProperty(prop);
     }
 
-    // The phone's status bar follows the page's deepest colour.
+    // The phone's status bar follows the page: the liquid's deepest colour, or Static's own page.
     const [r, g, b] = glassPalette(state.palette, resolved).a0.map((x) => Math.round(x * 255));
+    const bar = state.engine === 'static' ? STATIC_NEUTRALS[resolved].bg : `rgb(${r}, ${g}, ${b})`;
     document.querySelectorAll('meta[name="theme-color"]').forEach((meta) => {
-        meta.setAttribute('content', `rgb(${r}, ${g}, ${b})`);
+        meta.setAttribute('content', bar);
     });
 
     document.cookie = `theme=${resolved};path=/;max-age=31536000;samesite=lax`;
@@ -141,6 +169,8 @@ function update(partial: Partial<ThemeState>) {
         localStorage.setItem(PALETTE_STORAGE_KEY, current.palette);
         localStorage.setItem(GLASS_STORAGE_KEY, current.glass);
         localStorage.setItem(MOTION_STORAGE_KEY, current.motion);
+        localStorage.setItem(ENGINE_STORAGE_KEY, current.engine);
+        if (current.accentChosen) localStorage.setItem(ACCENT_STORAGE_KEY, current.accent);
     } catch {
         // ignore
     }
@@ -157,7 +187,7 @@ function subscribe(listener: () => void) {
         emit();
     };
     const onStorage = (event: StorageEvent) => {
-        if (event.key === null || ![THEME_STORAGE_KEY, PALETTE_STORAGE_KEY, GLASS_STORAGE_KEY, MOTION_STORAGE_KEY].includes(event.key)) return;
+        if (event.key === null || ![THEME_STORAGE_KEY, PALETTE_STORAGE_KEY, GLASS_STORAGE_KEY, MOTION_STORAGE_KEY, ENGINE_STORAGE_KEY, ACCENT_STORAGE_KEY].includes(event.key)) return;
         current = readState();
         applyToDocument(current);
         emit();
@@ -185,6 +215,12 @@ export function useTheme() {
     const setPalette = useCallback((palette: PaletteId) => update({ palette }), []);
     const setGlass = useCallback((glass: GlassStyleId) => update({ glass }), []);
     const setMotion = useCallback((motion: MotionPreference) => update({ motion }), []);
+    const setEngine = useCallback((engine: Engine) => {
+        const now = getSnapshot();
+        // The first visit to Static keeps your colour: the accent nearest your palette.
+        update(engine === 'static' && !now.accentChosen ? { engine, accent: accentNear(now.palette), accentChosen: true } : { engine });
+    }, []);
+    const setAccent = useCallback((accent: AccentId) => update({ accent, accentChosen: true }), []);
 
     return {
         theme,
@@ -192,11 +228,15 @@ export function useTheme() {
         palette: state.palette,
         glass: state.glass,
         motion: state.motion,
+        engine: state.engine,
+        accent: state.accent,
         mounted,
         setTheme,
         toggleTheme,
         setPalette,
         setGlass,
         setMotion,
+        setEngine,
+        setAccent,
     };
 }

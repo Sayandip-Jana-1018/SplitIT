@@ -272,3 +272,115 @@
     position: absolute;
     inset: -5px;
 }
+
+/* ── Look: Liquid or Static, each a small live picture (docs/mobile/DESIGN-ENGINES.md) ── */
+.engineArea {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
+.engineRow {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.engineCard {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding: 6px 6px 12px;
+    border-radius: 24px;
+    outline: 2px solid transparent;
+    outline-offset: 2px;
+    transition: outline-color var(--duration-fast) var(--ease-out), transform 300ms var(--spring);
+}
+
+.engineCard:active {
+    transform: scale(0.98);
+}
+
+.engineCard[aria-checked='true'] {
+    outline-color: var(--accent-strong);
+}
+
+.enginePicture {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    height: 132px;
+    padding-top: 14px;
+    border-radius: 18px;
+    overflow: hidden;
+}
+
+.engineName {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--fg-primary);
+}
+
+.engineHint {
+    margin-top: -6px;
+    font-size: 12.5px;
+    color: var(--fg-secondary);
+}
+
+.pictureCoin {
+    width: 52px;
+    height: 52px;
+    border-radius: 50%;
+}
+
+.pictureHero {
+    width: calc(100% - 24px);
+    height: 44px;
+    border-radius: 13px;
+}
+
+.pictureRow {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    width: calc(100% - 24px);
+}
+
+.pictureRow > span {
+    height: 22px;
+    border-radius: 8px;
+}
+
+.pictureBar {
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    bottom: 10px;
+    height: 16px;
+    border-radius: 8px;
+}
+
+/* Static's accents: a disc running from the fill to the bright. */
+.accentDisc {
+    display: block;
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    outline: 2px solid transparent;
+    outline-offset: 3px;
+    transition: outline-color var(--duration-fast) var(--ease-out);
+}
+
+.paletteItem[aria-checked='true'] .accentDisc {
+    outline-color: var(--fg-primary);
+}
+
+@container (min-width: 640px) {
+    .colourAreaFull {
+        grid-row: 1 / span 3;
+    }
+}

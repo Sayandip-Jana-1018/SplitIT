@@ -13,7 +13,15 @@
     - money typography (idea 4) for Static's big amounts;
     - the category colour system and group covers (idea 5), in `CategoryTile`/`GroupBadge` (`ui/Tile.tsx`);
     - Insights as a ring in category colours with coloured bars (idea 10, `ui/Donut.tsx`).
-- Next: step 5, proof on the phone, then step 6, the website.
+- Step 5: the owner tested the phone app and found it fine (1 December).
+- Step 6, the website, built the same day:
+    - `useTheme` keeps the engine and accent (`SplitX-engine`, `SplitX-accent`);
+    - `app/layout.tsx` sets `data-engine`/`data-accent` before the first paint, moving Calm users to Static;
+    - `GlassRoot` never starts the WebGL engine in Static;
+    - `src/styles/themes/static.css` turns every `data-glass` element solid (nested ones inset) in the phone's colours, kept in step by `tests/unit/staticLook.test.ts`;
+    - Home's coin becomes the accent hero card;
+    - Appearance has the Look cards and the 8 accents, and the Calm switch is gone.
+- Still open: the e2e appearance test for the engine switch.
 
 **Why:** friends said the liquid glass is hard to read and to tap ("everything looks like glass"). The owner loves the glass, so it stays, and a second engine sits beside it in Appearance.
 

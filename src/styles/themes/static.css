@@ -1,0 +1,446 @@
+/* ═══════════════════════════════════════
+   Static (docs/mobile/DESIGN-ENGINES.md): no glass at all. Solid cards on a
+   calm page, words at full contrast, and one of eight accents for what you
+   can do. The colours are the phone's own (src/lib/static/look.ts);
+   tests/unit/staticLook.test.ts keeps the two in step.
+   Applied via <html data-engine="static" data-accent="…">, set before first
+   paint (app/layout.tsx). The glass engine never starts (GlassRoot.tsx).
+   ═══════════════════════════════════════ */
+
+/* ── Light: a warm porcelain page, white cards ── */
+html[data-engine='static'][data-theme='light'] {
+    --bg-primary: #F5F3EF;
+    --bg-secondary: #FFFFFF;
+    --bg-tertiary: #EFECE7;
+    --bg-elevated: #FFFFFF;
+    --bg-sunken: #EFECE7;
+    --bg-muted: #F2EFEA;
+    --bg-overlay: rgba(23, 20, 15, 0.32);
+    --scrim: rgba(23, 20, 15, 0.28);
+    --voice-overlay: rgba(245, 243, 239, 0.96);
+
+    --surface-card: #FFFFFF;
+    --surface-card-hover: #FFFFFF;
+    --surface-panel: #FFFFFF;
+    --surface-popover: #FFFFFF;
+    --surface-input: #FFFFFF;
+    --surface-input-hover: #FFFFFF;
+    --surface-sunken: #EFECE7;
+    --surface-secondary: #F2EFEA;
+    --surface-elevated: #FFFFFF;
+    --header-surface: rgba(245, 243, 239, 0.86);
+    --dock-surface: #FFFFFF;
+    --drawer-surface: #FFFFFF;
+
+    --static-raised: #FFFFFF;
+    --static-inset: #EFECE7;
+
+    --fg-primary: #17140F;
+    --fg-secondary: #4A453F;
+    --fg-tertiary: #625C55;
+    --fg-muted: #716B64;
+    --fg-primary-rgb: 23, 20, 15;
+
+    --border-default: rgba(23, 20, 15, 0.1);
+    --border-subtle: rgba(23, 20, 15, 0.07);
+    --border-strong: rgba(23, 20, 15, 0.18);
+
+    --color-success: #0E7A45;
+    --money-in: #0E7A45;
+    --money-out: #C2364A;
+    --color-error: #C8102E;
+
+    --scrollbar-thumb: rgba(23, 20, 15, 0.18);
+    --scrollbar-thumb-hover: rgba(23, 20, 15, 0.3);
+    --skeleton-base: #EFECE7;
+    --skeleton-shine: #F8F6F3;
+
+    /* A crisp contact shadow under a wide soft one. */
+    --shadow-xs: 0 1px 2px rgba(23, 20, 15, 0.06);
+    --shadow-sm: 0 1px 2px rgba(23, 20, 15, 0.05), 0 2px 8px rgba(23, 20, 15, 0.05);
+    --shadow-md: 0 1px 2px rgba(23, 20, 15, 0.06), 0 8px 24px rgba(23, 20, 15, 0.07);
+    --shadow-lg: 0 2px 4px rgba(23, 20, 15, 0.05), 0 18px 44px rgba(23, 20, 15, 0.12);
+    --shadow-xl: 0 4px 8px rgba(23, 20, 15, 0.06), 0 24px 60px rgba(23, 20, 15, 0.16);
+    --shadow-card: 0 1px 2px rgba(23, 20, 15, 0.06), 0 8px 24px rgba(23, 20, 15, 0.06);
+    --shadow-card-hover: 0 2px 4px rgba(23, 20, 15, 0.06), 0 14px 32px rgba(23, 20, 15, 0.1);
+    --shadow-dock: 0 2px 4px rgba(23, 20, 15, 0.05), 0 18px 44px rgba(23, 20, 15, 0.12);
+    --static-shadow-raised: var(--shadow-dock);
+}
+
+/* ── Dark: a near-black page, graphite cards, depth from light along the top ── */
+html[data-engine='static'][data-theme='dark'] {
+    --bg-primary: #0C0C0E;
+    --bg-secondary: #161619;
+    --bg-tertiary: #1E1E22;
+    --bg-elevated: #1E1E22;
+    --bg-sunken: #121214;
+    --bg-muted: #161619;
+    --bg-overlay: rgba(0, 0, 0, 0.55);
+    --scrim: rgba(0, 0, 0, 0.5);
+    --voice-overlay: rgba(12, 12, 14, 0.96);
+
+    --surface-card: #161619;
+    --surface-card-hover: #1B1B1F;
+    --surface-panel: #1E1E22;
+    --surface-popover: #1E1E22;
+    --surface-input: #1E1E22;
+    --surface-input-hover: #232328;
+    --surface-sunken: #121214;
+    --surface-secondary: #1E1E22;
+    --surface-elevated: #1E1E22;
+    --header-surface: rgba(12, 12, 14, 0.86);
+    --dock-surface: #1E1E22;
+    --drawer-surface: #1E1E22;
+
+    --static-raised: #1E1E22;
+    --static-inset: #26262B;
+
+    --fg-primary: #F5F3F0;
+    --fg-secondary: #C9C6C1;
+    --fg-tertiary: #A6A39E;
+    --fg-muted: #8A8885;
+    --fg-primary-rgb: 245, 243, 240;
+
+    --border-default: rgba(255, 255, 255, 0.1);
+    --border-subtle: rgba(255, 255, 255, 0.07);
+    --border-strong: rgba(255, 255, 255, 0.16);
+
+    --color-success: #3DD68C;
+    --money-in: #3DD68C;
+    --money-out: #FF7A85;
+    --color-error: #FF6B7D;
+
+    --scrollbar-thumb: rgba(255, 255, 255, 0.16);
+    --scrollbar-thumb-hover: rgba(255, 255, 255, 0.28);
+    --skeleton-base: #1E1E22;
+    --skeleton-shine: #26262B;
+
+    --shadow-xs: inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    --shadow-sm: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    --shadow-md: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 10px 28px rgba(0, 0, 0, 0.35);
+    --shadow-lg: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 18px 40px rgba(0, 0, 0, 0.5);
+    --shadow-xl: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 24px 60px rgba(0, 0, 0, 0.6);
+    --shadow-card: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+    --shadow-card-hover: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 10px 28px rgba(0, 0, 0, 0.35);
+    --shadow-dock: inset 0 1px 0 rgba(255, 255, 255, 0.07), 0 18px 40px rgba(0, 0, 0, 0.5);
+    --static-shadow-raised: var(--shadow-dock);
+}
+
+/* ── Both: no glass, no liquid, and the accent's meanings from its own shades ── */
+html[data-engine='static'] {
+    --accent: var(--accent-500);
+    --accent-50: color-mix(in oklab, var(--accent-400) 8%, var(--surface-card));
+    --accent-100: color-mix(in oklab, var(--accent-400) 14%, var(--surface-card));
+    --accent-200: color-mix(in oklab, var(--accent-400) 24%, var(--surface-card));
+    --accent-soft: rgba(var(--static-bright-rgb), 0.18);
+    --accent-softer: rgba(var(--static-bright-rgb), 0.11);
+    --accent-ring: rgba(var(--accent-500-rgb), 0.45);
+    --accent-fill: var(--accent-500);
+    --fg-on-accent: var(--on-accent);
+    --color-info: var(--accent-strong);
+    --color-warning: var(--accent-strong);
+    --border-focus: var(--accent-strong);
+    --hero-gradient: linear-gradient(150deg, var(--accent-400) -10%, var(--accent-500) 55%, var(--accent-600) 100%);
+    --shadow-glow: 0 10px 24px -8px rgba(var(--accent-500-rgb), 0.5);
+    --shadow-glow-sm: 0 6px 16px -6px rgba(var(--accent-500-rgb), 0.45);
+    --shadow-glow-lg: 0 18px 40px -10px rgba(var(--accent-500-rgb), 0.55);
+
+    --glass-bg: var(--surface-card);
+    --glass-bg-strong: var(--surface-card);
+    --glass-pearl: var(--surface-card);
+    --glass-tinted: var(--surface-card);
+    --glass-rim: var(--border-subtle);
+    --glass-border: var(--border-subtle);
+    --border-glass: var(--border-subtle);
+    --glass-sheen: transparent;
+    --glass-tint: transparent;
+    --glass-shadow: var(--shadow-card);
+    --glass-inset: 0 0 0 transparent;
+    --surface-inset: 0 0 0 transparent;
+    --ink-on-wall-shadow: none;
+    --wall-1: var(--bg-primary);
+    --wall-2: var(--bg-primary);
+    --wall-3: var(--bg-primary);
+
+    /* A faint glow of the accent from the top of the page, drawn once. */
+    background-color: var(--bg-primary);
+    background-image: radial-gradient(85% 42% at 50% 0%, rgba(var(--static-bright-rgb), 0.14), rgba(var(--static-bright-rgb), 0.04) 55%, transparent 100%);
+    background-attachment: fixed;
+}
+
+html[data-engine='static'][data-theme='dark'] {
+    background-image: radial-gradient(85% 42% at 50% 0%, rgba(var(--static-bright-rgb), 0.2), rgba(var(--static-bright-rgb), 0.06) 55%, transparent 100%);
+}
+
+html[data-engine='static'] [data-glass-wall],
+html[data-engine='static'] [data-glass-layer] {
+    display: none;
+}
+
+/* Every pane of glass is a solid card; one inside another is a quiet inset, as on the phone. */
+html[data-engine='static'] [data-glass] {
+    background: var(--surface-card);
+    border: 1px solid var(--border-subtle);
+    box-shadow: var(--shadow-card);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+}
+
+html[data-engine='static'] [data-glass='thin'] {
+    box-shadow: var(--shadow-sm);
+}
+
+html[data-engine='static'][data-theme='dark'] [data-glass='thin'],
+html[data-engine='static'] [data-glass='thick'] {
+    background: var(--static-raised);
+}
+
+html[data-engine='static'] [data-glass='thick'] {
+    box-shadow: var(--static-shadow-raised);
+}
+
+html[data-engine='static'] [data-glass='clear'] {
+    background: transparent;
+    border-color: transparent;
+    box-shadow: none;
+}
+
+html[data-engine='static'] [data-glass] [data-glass]:not([data-glass='accent'], [data-glass='clear']) {
+    background: var(--static-inset);
+    border-color: transparent;
+    box-shadow: none;
+}
+
+html[data-engine='static'] [data-glass='accent'] {
+    background: var(--accent-500);
+    border-color: transparent;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), var(--shadow-glow);
+}
+
+/* ── The eight accents, from src/lib/static/look.ts ── */
+
+/* Tangerine, light */
+html[data-engine='static'][data-theme='light'][data-accent='tangerine'] {
+    --accent-300: color-mix(in oklab, #FFA571 70%, white);
+    --accent-400: #FFA571;
+    --accent-500: #FF6A0D;
+    --accent-600: color-mix(in oklab, #FF6A0D 88%, black);
+    --accent-700: #B74901;
+    --accent-500-rgb: 255, 106, 13;
+    --static-bright-rgb: 255, 165, 113;
+    --on-accent: #1F0B00;
+    --accent-strong: #B74901;
+}
+
+/* Tangerine, dark */
+html[data-engine='static'][data-theme='dark'][data-accent='tangerine'] {
+    --accent-300: color-mix(in oklab, #FFA571 70%, white);
+    --accent-400: #FFA571;
+    --accent-500: #FF6A0D;
+    --accent-600: color-mix(in oklab, #FF6A0D 88%, black);
+    --accent-700: #FE8F5D;
+    --accent-500-rgb: 255, 106, 13;
+    --static-bright-rgb: 255, 165, 113;
+    --on-accent: #1F0B00;
+    --accent-strong: #FE8F5D;
+}
+
+/* Coral, light */
+html[data-engine='static'][data-theme='light'][data-accent='coral'] {
+    --accent-300: color-mix(in oklab, #FF7269 70%, white);
+    --accent-400: #FF7269;
+    --accent-500: #D33B39;
+    --accent-600: color-mix(in oklab, #D33B39 88%, black);
+    --accent-700: #CA3131;
+    --accent-500-rgb: 211, 59, 57;
+    --static-bright-rgb: 255, 114, 105;
+    --on-accent: #FFFFFF;
+    --accent-strong: #CA3131;
+}
+
+/* Coral, dark */
+html[data-engine='static'][data-theme='dark'][data-accent='coral'] {
+    --accent-300: color-mix(in oklab, #FF7269 70%, white);
+    --accent-400: #FF7269;
+    --accent-500: #D33B39;
+    --accent-600: color-mix(in oklab, #D33B39 88%, black);
+    --accent-700: #FE8B81;
+    --accent-500-rgb: 211, 59, 57;
+    --static-bright-rgb: 255, 114, 105;
+    --on-accent: #FFFFFF;
+    --accent-strong: #FE8B81;
+}
+
+/* Rose, light */
+html[data-engine='static'][data-theme='light'][data-accent='rose'] {
+    --accent-300: color-mix(in oklab, #FF67A4 70%, white);
+    --accent-400: #FF67A4;
+    --accent-500: #CC397A;
+    --accent-600: color-mix(in oklab, #CC397A 88%, black);
+    --accent-700: #C33072;
+    --accent-500-rgb: 204, 57, 122;
+    --static-bright-rgb: 255, 103, 164;
+    --on-accent: #FFFFFF;
+    --accent-strong: #C33072;
+}
+
+/* Rose, dark */
+html[data-engine='static'][data-theme='dark'][data-accent='rose'] {
+    --accent-300: color-mix(in oklab, #FF67A4 70%, white);
+    --accent-400: #FF67A4;
+    --accent-500: #CC397A;
+    --accent-600: color-mix(in oklab, #CC397A 88%, black);
+    --accent-700: #FE83B1;
+    --accent-500-rgb: 204, 57, 122;
+    --static-bright-rgb: 255, 103, 164;
+    --on-accent: #FFFFFF;
+    --accent-strong: #FE83B1;
+}
+
+/* Violet, light */
+html[data-engine='static'][data-theme='light'][data-accent='violet'] {
+    --accent-300: color-mix(in oklab, #AE8AFF 70%, white);
+    --accent-400: #AE8AFF;
+    --accent-500: #8755DF;
+    --accent-600: color-mix(in oklab, #8755DF 88%, black);
+    --accent-700: #7F4DD6;
+    --accent-500-rgb: 135, 85, 223;
+    --static-bright-rgb: 174, 138, 255;
+    --on-accent: #FFFFFF;
+    --accent-strong: #7F4DD6;
+}
+
+/* Violet, dark */
+html[data-engine='static'][data-theme='dark'][data-accent='violet'] {
+    --accent-300: color-mix(in oklab, #AE8AFF 70%, white);
+    --accent-400: #AE8AFF;
+    --accent-500: #8755DF;
+    --accent-600: color-mix(in oklab, #8755DF 88%, black);
+    --accent-700: #B99EFE;
+    --accent-500-rgb: 135, 85, 223;
+    --static-bright-rgb: 174, 138, 255;
+    --on-accent: #FFFFFF;
+    --accent-strong: #B99EFE;
+}
+
+/* Cobalt, light */
+html[data-engine='static'][data-theme='light'][data-accent='cobalt'] {
+    --accent-300: color-mix(in oklab, #699DFF 70%, white);
+    --accent-400: #699DFF;
+    --accent-500: #2D6CE9;
+    --accent-600: color-mix(in oklab, #2D6CE9 88%, black);
+    --accent-700: #2564E0;
+    --accent-500-rgb: 45, 108, 233;
+    --static-bright-rgb: 105, 157, 255;
+    --on-accent: #FFFFFF;
+    --accent-strong: #2564E0;
+}
+
+/* Cobalt, dark */
+html[data-engine='static'][data-theme='dark'][data-accent='cobalt'] {
+    --accent-300: color-mix(in oklab, #699DFF 70%, white);
+    --accent-400: #699DFF;
+    --accent-500: #2D6CE9;
+    --accent-600: color-mix(in oklab, #2D6CE9 88%, black);
+    --accent-700: #86B1FF;
+    --accent-500-rgb: 45, 108, 233;
+    --static-bright-rgb: 105, 157, 255;
+    --on-accent: #FFFFFF;
+    --accent-strong: #86B1FF;
+}
+
+/* Emerald, light */
+html[data-engine='static'][data-theme='light'][data-accent='emerald'] {
+    --accent-300: color-mix(in oklab, #02B477 70%, white);
+    --accent-400: #02B477;
+    --accent-500: #018455;
+    --accent-600: color-mix(in oklab, #018455 88%, black);
+    --accent-700: #027B50;
+    --accent-500-rgb: 1, 132, 85;
+    --static-bright-rgb: 2, 180, 119;
+    --on-accent: #FFFFFF;
+    --accent-strong: #027B50;
+}
+
+/* Emerald, dark */
+html[data-engine='static'][data-theme='dark'][data-accent='emerald'] {
+    --accent-300: color-mix(in oklab, #02B477 70%, white);
+    --accent-400: #02B477;
+    --accent-500: #018455;
+    --accent-600: color-mix(in oklab, #018455 88%, black);
+    --accent-700: #5DCA95;
+    --accent-500-rgb: 1, 132, 85;
+    --static-bright-rgb: 2, 180, 119;
+    --on-accent: #FFFFFF;
+    --accent-strong: #5DCA95;
+}
+
+/* Champagne Gold, light */
+html[data-engine='static'][data-theme='light'][data-accent='gold'] {
+    --accent-300: color-mix(in oklab, #F4D392 70%, white);
+    --accent-400: #F4D392;
+    --accent-500: #E3BF76;
+    --accent-600: color-mix(in oklab, #E3BF76 88%, black);
+    --accent-700: #8B6706;
+    --accent-500-rgb: 227, 191, 118;
+    --static-bright-rgb: 244, 211, 146;
+    --on-accent: #1A1408;
+    --accent-strong: #8B6706;
+}
+
+/* Champagne Gold, dark */
+html[data-engine='static'][data-theme='dark'][data-accent='gold'] {
+    --accent-300: color-mix(in oklab, #F4D392 70%, white);
+    --accent-400: #F4D392;
+    --accent-500: #E3BF76;
+    --accent-600: color-mix(in oklab, #E3BF76 88%, black);
+    --accent-700: #E9C57D;
+    --accent-500-rgb: 227, 191, 118;
+    --static-bright-rgb: 244, 211, 146;
+    --on-accent: #1A1408;
+    --accent-strong: #E9C57D;
+}
+
+/* Graphite, light */
+html[data-engine='static'][data-theme='light'][data-accent='graphite'] {
+    --accent-300: color-mix(in oklab, #55555E 70%, white);
+    --accent-400: #55555E;
+    --accent-500: #1F1F23;
+    --accent-600: color-mix(in oklab, #1F1F23 88%, black);
+    --accent-700: #1F1F23;
+    --accent-500-rgb: 31, 31, 35;
+    --static-bright-rgb: 85, 85, 94;
+    --on-accent: #FFFFFF;
+    --accent-strong: #1F1F23;
+}
+
+/* Graphite, dark */
+html[data-engine='static'][data-theme='dark'][data-accent='graphite'] {
+    --accent-300: color-mix(in oklab, #FFFFFF 70%, white);
+    --accent-400: #FFFFFF;
+    --accent-500: #EDEDF0;
+    --accent-600: color-mix(in oklab, #EDEDF0 88%, black);
+    --accent-700: #EDEDF0;
+    --accent-500-rgb: 237, 237, 240;
+    --static-bright-rgb: 255, 255, 255;
+    --on-accent: #111113;
+    --accent-strong: #EDEDF0;
+}
+
+
+/* Hero markers outside the dashboard: a still medallion and soft drops of the accent. */
+html[data-engine='static'] [data-coin] {
+    background: var(--surface-card);
+    border: 1px solid var(--border-subtle);
+    box-shadow: var(--shadow-card);
+}
+
+html[data-engine='static'] [data-coin='rim'] {
+    border: 10px solid var(--accent-soft);
+    box-shadow: var(--static-shadow-raised);
+}
+
+html[data-engine='static'] [data-drop] {
+    background: var(--accent-soft);
+    border-color: transparent;
+}

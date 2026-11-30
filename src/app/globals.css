@@ -8,6 +8,7 @@
 @import '../styles/themes/accents.css';
 @import '../styles/animations.css';
 @import '../styles/glass.css';
+@import '../styles/themes/static.css';
 
 /* ── Reset ── */
 *,
