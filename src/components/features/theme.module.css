@@ -1,20 +1,195 @@
-.paletteCard {
+/* ═══════════════════════════════════════
+   Appearance: one calm, centred column, the same in the modal and in
+   Settings. The look first (Liquid or Static, each a small live picture),
+   then light or dark, then the kind of glass (Liquid only), then the one
+   colour both looks share: the colours, and the blends apart.
+   ═══════════════════════════════════════ */
+
+.stack {
+    container-type: inline-size;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 26px;
+    text-align: center;
+}
+
+/* One part of the column: its label, what you choose, and a line about it. */
+.block {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
     width: 100%;
-    padding: 16px 8px;
+    max-width: 680px;
+    min-width: 0;
+}
+
+.stackLabel {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: var(--tracking-wide);
+    text-transform: uppercase;
+    text-align: center;
+    color: var(--fg-secondary);
+}
+
+.stackHint {
+    max-width: 420px;
+    font-size: 12.5px;
+    line-height: 1.45;
+    text-align: center;
+    color: var(--fg-tertiary);
+}
+
+/* ── Look: Liquid or Static, each a small live picture (docs/mobile/DESIGN-ENGINES.md) ── */
+.engineRow {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px;
+    width: 100%;
+    max-width: 560px;
+}
+
+.engineCard {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    padding: 8px 8px 14px;
+    border-radius: 26px;
+    outline: 2px solid transparent;
+    outline-offset: 3px;
+    transition: outline-color var(--duration-fast) var(--ease-out), transform 300ms var(--spring);
+}
+
+.engineCard:active {
+    transform: scale(0.98);
+}
+
+.engineCard[aria-checked='true'] {
+    outline-color: var(--accent-strong);
+}
+
+/* The chosen look's tick, on the picture's corner. */
+.engineTick {
+    position: absolute;
+    top: 16px;
+    right: 16px;
+    z-index: 1;
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--accent-500);
+    color: var(--on-accent);
+    box-shadow: 0 4px 10px -2px rgba(var(--accent-500-rgb), 0.55);
+}
+
+.enginePicture {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 9px;
+    width: 100%;
+    height: 148px;
+    margin-bottom: 8px;
+    padding-top: 16px;
+    border-radius: 19px;
+    overflow: hidden;
+}
+
+.engineName {
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--fg-primary);
+}
+
+.engineHint {
+    font-size: 12.5px;
+    color: var(--fg-secondary);
+}
+
+.pictureCoin {
+    width: 54px;
+    height: 54px;
+    border-radius: 50%;
+}
+
+.pictureHero {
+    width: calc(100% - 28px);
+    height: 46px;
+    border-radius: 14px;
+}
+
+.pictureRow {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 7px;
+    width: calc(100% - 28px);
+}
+
+.pictureRow > span {
+    height: 22px;
+    border-radius: 8px;
+}
+
+.pictureBar {
+    position: absolute;
+    left: 18px;
+    right: 18px;
+    bottom: 11px;
+    height: 16px;
+    border-radius: 8px;
+}
+
+/* ── Mode ── */
+.modeRow {
+    width: 100%;
+    max-width: 380px;
+}
+
+.modeLabel {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+/* ── Colour: the colours, then the blends, each in centred rows ── */
+.paletteCard {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 16px;
+    width: 100%;
+    padding: 18px 10px 16px;
     border-radius: 28px;
 }
 
-.paletteGrid {
-    display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 14px 4px;
+.paletteGroupLabel {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: var(--tracking-wide);
+    text-transform: uppercase;
+    color: var(--fg-tertiary);
 }
 
-/* There is room for two even rows of eight once the column is wide. */
-@container (min-width: 560px) {
-    .paletteGrid {
-        grid-template-columns: repeat(8, minmax(0, 1fr));
-    }
+.paletteDivider {
+    width: 100%;
+    max-width: 520px;
+    height: 1px;
+    background: var(--border-subtle);
+}
+
+.paletteGrid {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 14px 2px;
+    width: 100%;
 }
 
 .paletteItem {
@@ -22,9 +197,16 @@
     flex-direction: column;
     align-items: center;
     gap: 7px;
+    width: 72px;
     min-width: 0;
     padding: 2px 0;
     border-radius: 16px;
+}
+
+@container (min-width: 560px) {
+    .paletteItem {
+        width: 78px;
+    }
 }
 
 .swatch {
@@ -45,186 +227,24 @@
     transform: scale(0.86);
 }
 
-.paletteItem[aria-checked="true"] .swatch {
+.paletteItem[aria-checked='true'] .swatch {
     transform: scale(1.08);
     outline-color: var(--fg-primary);
 }
 
 .swatchName {
+    max-width: 100%;
+    overflow: hidden;
     font-size: 11.5px;
     font-weight: 500;
+    white-space: nowrap;
+    text-overflow: ellipsis;
     color: var(--fg-secondary);
 }
 
-.paletteItem[aria-checked="true"] .swatchName {
+.paletteItem[aria-checked='true'] .swatchName {
     color: var(--fg-primary);
     font-weight: 600;
-}
-
-.modeLabel {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-}
-
-.stack {
-    container-type: inline-size;
-    text-align: center;
-}
-
-/* One column on a phone. Given the room, two: what you've chosen beside the choices. */
-.controls {
-    display: flex;
-    flex-direction: column;
-    gap: 18px;
-}
-
-.glassArea,
-.colourArea {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-    min-width: 0;
-}
-
-@container (min-width: 640px) {
-    .controls {
-        display: grid;
-        grid-template-columns: 260px minmax(0, 1fr);
-        gap: 18px 28px;
-    }
-
-    .preview {
-        grid-column: 1;
-        grid-row: 1;
-        align-self: center;
-    }
-
-    .glassArea {
-        grid-column: 2;
-        grid-row: 1;
-    }
-
-    .modeArea {
-        grid-column: 1;
-        grid-row: 2;
-        align-self: end;
-    }
-
-    .calmRow {
-        grid-column: 1;
-        grid-row: 3;
-        align-self: start;
-    }
-
-    .colourArea {
-        grid-column: 2;
-        grid-row: 2 / span 2;
-    }
-}
-
-/* A live drop of what you have chosen, at the top of it all. */
-.preview {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 2px;
-    height: 116px;
-}
-
-.previewDrop {
-    position: absolute;
-    left: calc(50% - 56px);
-    top: 2px;
-    width: 112px;
-    height: 112px;
-    animation: previewBreathe 5s ease-in-out infinite;
-}
-
-@keyframes previewBreathe {
-    0%, 100% { transform: scale(1); }
-    50% { transform: scale(1.06); }
-}
-
-.previewName {
-    position: relative;
-    font-size: 19px;
-    font-weight: 600;
-    letter-spacing: -0.015em;
-    color: var(--fg-primary);
-}
-
-.previewGlass {
-    position: relative;
-    font-size: 12.5px;
-    font-weight: 500;
-    color: var(--fg-secondary);
-}
-
-.calmRow {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 14px;
-    min-height: 44px;
-}
-
-.calmText {
-    font-size: 15px;
-    font-weight: 600;
-    letter-spacing: -0.01em;
-    color: var(--fg-primary);
-}
-
-.toggle {
-    position: relative;
-    flex-shrink: 0;
-    width: 60px;
-    height: 34px;
-    padding: 0;
-    border-radius: 17px;
-    background: var(--surface-secondary);
-    box-shadow: inset 0 0 0 1px var(--border-subtle);
-    transition: background-color var(--duration-normal) var(--ease-out);
-}
-
-.toggle[aria-checked='true'] {
-    background: var(--accent-500);
-}
-
-.toggle::after {
-    content: '';
-    position: absolute;
-    top: 3px;
-    left: 3px;
-    width: 28px;
-    height: 28px;
-    border-radius: 50%;
-    background: #ffffff;
-    box-shadow: 0 2px 6px rgba(0, 0, 0, 0.3);
-    transition: transform 600ms var(--spring);
-}
-
-.toggle[aria-checked='true']::after {
-    transform: translateX(26px);
-}
-
-.stackHint {
-    font-size: 12.5px;
-    line-height: 1.4;
-    text-align: center;
-    color: var(--fg-tertiary);
-}
-
-.stackLabel {
-    font-size: 12px;
-    font-weight: 600;
-    letter-spacing: var(--tracking-wide);
-    text-transform: uppercase;
-    text-align: center;
-    color: var(--fg-secondary);
 }
 
 /* ── Single appearance button (header / navbar) ── */
@@ -263,124 +283,5 @@
     .appearanceButton:hover {
         border-color: var(--border-strong);
         box-shadow: 0 0 0 4px var(--accent-ring);
-    }
-}
-
-/* The switch is slim; the place to tap isn't. */
-.toggle::before {
-    content: '';
-    position: absolute;
-    inset: -5px;
-}
-
-/* ── Look: Liquid or Static, each a small live picture (docs/mobile/DESIGN-ENGINES.md) ── */
-.engineArea {
-    display: flex;
-    flex-direction: column;
-    gap: 10px;
-}
-
-.engineRow {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 12px;
-}
-
-.engineCard {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 6px 12px;
-    border-radius: 24px;
-    outline: 2px solid transparent;
-    outline-offset: 2px;
-    transition: outline-color var(--duration-fast) var(--ease-out), transform 300ms var(--spring);
-}
-
-.engineCard:active {
-    transform: scale(0.98);
-}
-
-.engineCard[aria-checked='true'] {
-    outline-color: var(--accent-strong);
-}
-
-.enginePicture {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
-    width: 100%;
-    height: 132px;
-    padding-top: 14px;
-    border-radius: 18px;
-    overflow: hidden;
-}
-
-.engineName {
-    font-size: 16px;
-    font-weight: 700;
-    color: var(--fg-primary);
-}
-
-.engineHint {
-    margin-top: -6px;
-    font-size: 12.5px;
-    color: var(--fg-secondary);
-}
-
-.pictureCoin {
-    width: 52px;
-    height: 52px;
-    border-radius: 50%;
-}
-
-.pictureHero {
-    width: calc(100% - 24px);
-    height: 44px;
-    border-radius: 13px;
-}
-
-.pictureRow {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 6px;
-    width: calc(100% - 24px);
-}
-
-.pictureRow > span {
-    height: 22px;
-    border-radius: 8px;
-}
-
-.pictureBar {
-    position: absolute;
-    left: 16px;
-    right: 16px;
-    bottom: 10px;
-    height: 16px;
-    border-radius: 8px;
-}
-
-/* Static's accents: a disc running from the fill to the bright. */
-.accentDisc {
-    display: block;
-    width: 44px;
-    height: 44px;
-    border-radius: 50%;
-    outline: 2px solid transparent;
-    outline-offset: 3px;
-    transition: outline-color var(--duration-fast) var(--ease-out);
-}
-
-.paletteItem[aria-checked='true'] .accentDisc {
-    outline-color: var(--fg-primary);
-}
-
-@container (min-width: 640px) {
-    .colourAreaFull {
-        grid-row: 1 / span 3;
     }
 }

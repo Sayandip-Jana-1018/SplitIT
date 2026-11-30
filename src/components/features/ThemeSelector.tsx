@@ -2,37 +2,42 @@
 
 import { useState } from 'react';
 import { motion } from 'framer-motion';
+import { isBlend } from '@/lib/glass/palette';
 import { GLASS_LABELS } from '@/lib/glass/styles';
 import { meshColours, staticNeutrals } from '@/lib/static/look';
 import type { Engine } from '@/hooks/useTheme';
-import { Monitor, Moon, Sun } from 'lucide-react';
+import { Check, Monitor, Moon, Sun } from 'lucide-react';
 import { useThemeContext, COLOR_PALETTES } from '@/components/providers/ThemeProvider';
 import type { PaletteId, ThemePreference } from '@/components/providers/ThemeProvider';
 import { GlassPicker, Segmented } from '@/components/ui/kit';
 import Modal from '@/components/ui/Modal';
 import styles from './theme.module.css';
 
-/** Four even rows of colour, each a little drop of it. */
-function PalettePicker({ value, onChange }: { value: PaletteId; onChange: (id: PaletteId) => void }) {
+/** One row of colour drops, centred, the last row too. */
+function PaletteRow({ palettes, value, onChange, label }: { palettes: typeof COLOR_PALETTES; value: PaletteId; onChange: (id: PaletteId) => void; label: string }) {
     return (
-        <div className={styles.paletteGrid} role="radiogroup" aria-label="Colour">
-            {COLOR_PALETTES.map((palette) => (
-                <button
-                    key={palette.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={palette.id === value}
-                    className={styles.paletteItem}
-                    onClick={() => onChange(palette.id)}
-                >
-                    <span
-                        className={styles.swatch}
-                        style={{ background: `radial-gradient(circle at 34% 28%, ${palette.swatches[0]}, ${palette.swatches[1]} 52%, ${palette.swatches[2]})` }}
-                    />
+        <div className={styles.paletteGrid} role="radiogroup" aria-label={label}>
+            {palettes.map((palette) => (
+                <button key={palette.id} type="button" role="radio" aria-checked={palette.id === value} aria-label={palette.name} className={styles.paletteItem} onClick={() => onChange(palette.id)}>
+                    <span className={styles.swatch} style={{ background: `radial-gradient(circle at 34% 28%, ${palette.swatches[0]}, ${palette.swatches[1]} 52%, ${palette.swatches[2]})` }} />
                     <span className={styles.swatchName}>{palette.name}</span>
                 </button>
             ))}
         </div>
+    );
+}
+
+/** The one colour both looks share: the single colours, then the blends, each in centred rows. */
+function PalettePicker({ value, onChange }: { value: PaletteId; onChange: (id: PaletteId) => void }) {
+    const single = COLOR_PALETTES.filter((palette) => !isBlend(palette.id));
+    const blends = COLOR_PALETTES.filter((palette) => isBlend(palette.id));
+    return (
+        <>
+            <PaletteRow palettes={single} value={value} onChange={onChange} label="Colours" />
+            <span className={styles.paletteDivider} aria-hidden="true" />
+            <span className={styles.paletteGroupLabel}>Blends</span>
+            <PaletteRow palettes={blends} value={value} onChange={onChange} label="Blends" />
+        </>
     );
 }
 
@@ -94,9 +99,10 @@ function ThemeModeSwitch({ size = 'md' }: { size?: 'sm' | 'md' }) {
 }
 
 /**
- * Everything about how SplitIT looks, in Settings and behind the appearance button alike: the look
- * (Liquid or Static), light or dark, one colour for both, and for Liquid the kind of glass. There is
- * no Calm switch any more: Static is the calm choice, and the system's reduced motion is honoured.
+ * Everything about how SplitIT looks, in Settings and behind the appearance button alike, as one
+ * centred column: the look (Liquid or Static, each a small live picture), light or dark, the kind of
+ * glass for Liquid, and the one colour both looks share. There is no Calm switch any more: Static is
+ * the calm choice, and the system's reduced motion is honoured.
  */
 export function AppearanceControls() {
     const { palette, setPalette, glass, engine, setEngine, theme } = useThemeContext();
@@ -104,46 +110,51 @@ export function AppearanceControls() {
     const solid = engine === 'static';
     return (
         <div className={styles.stack}>
-            <section className={styles.engineArea}>
+            <section className={styles.block}>
                 <h4 className={styles.stackLabel}>Look</h4>
                 <div className={styles.engineRow} role="radiogroup" aria-label="Look">
-                    {ENGINES.map((option) => (
-                        <button key={option.id} type="button" role="radio" aria-checked={option.id === engine} aria-label={`${option.name}: ${option.hint}`} className={styles.engineCard} data-glass="reg" onClick={() => setEngine(option.id)}>
-                            <EnginePicture engine={option.id} palette={current} mode={theme} />
-                            <span className={styles.engineName}>{option.name}</span>
-                            <span className={styles.engineHint}>{option.hint}</span>
-                        </button>
-                    ))}
+                    {ENGINES.map((option) => {
+                        const chosen = option.id === engine;
+                        return (
+                            <button key={option.id} type="button" role="radio" aria-checked={chosen} aria-label={`${option.name}: ${option.hint}`} className={styles.engineCard} data-glass="reg" onClick={() => setEngine(option.id)}>
+                                {chosen ? (
+                                    <span className={styles.engineTick} aria-hidden="true">
+                                        <Check size={14} strokeWidth={3} />
+                                    </span>
+                                ) : null}
+                                <EnginePicture engine={option.id} palette={current} mode={theme} />
+                                <span className={styles.engineName}>{option.name}</span>
+                                <span className={styles.engineHint}>{option.hint}</span>
+                            </button>
+                        );
+                    })}
                 </div>
             </section>
 
-            <div className={styles.controls}>
-                <div className={styles.preview} aria-hidden="true">
-                    <i data-drop className={styles.previewDrop} />
-                    <span className={styles.previewName}>{current.name}</span>
-                    <span className={styles.previewGlass}>{solid ? 'Static' : `${GLASS_LABELS[glass].name} glass`}</span>
-                </div>
-
-                <div className={styles.modeArea}>
+            <section className={styles.block}>
+                <h4 className={styles.stackLabel}>Mode</h4>
+                <div className={styles.modeRow}>
                     <ThemeModeSwitch />
                 </div>
+            </section>
 
-                {solid ? null : (
-                    <section className={styles.glassArea}>
-                        <h4 className={styles.stackLabel}>Kind of glass</h4>
-                        <GlassPicker />
-                        <p className={styles.stackHint}>{GLASS_LABELS[glass].hint}</p>
-                    </section>
-                )}
-
-                <section className={solid ? `${styles.colourArea} ${styles.colourAreaFull}` : styles.colourArea}>
-                    <h4 className={styles.stackLabel}>Your colour</h4>
-                    <div className={styles.paletteCard} data-glass="reg">
-                        <PalettePicker value={palette} onChange={setPalette} />
-                    </div>
-                    <p className={styles.stackHint}>One colour for both looks: switch between Liquid and Static and it stays.</p>
+            {solid ? null : (
+                <section className={styles.block}>
+                    <h4 className={styles.stackLabel}>Kind of glass</h4>
+                    <GlassPicker />
+                    <p className={styles.stackHint}>{GLASS_LABELS[glass].hint}</p>
                 </section>
-            </div>
+            )}
+
+            <section className={styles.block}>
+                <h4 className={styles.stackLabel}>Your colour</h4>
+                <div className={styles.paletteCard} data-glass="reg">
+                    <PalettePicker value={palette} onChange={setPalette} />
+                </div>
+                <p className={styles.stackHint}>
+                    {current.name}, in both looks: switch between Liquid and Static and it stays.
+                </p>
+            </section>
         </div>
     );
 }
