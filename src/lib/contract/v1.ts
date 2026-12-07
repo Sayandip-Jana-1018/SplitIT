@@ -260,8 +260,7 @@ export type PersonalList = z.infer<typeof PersonalList>;
 
 // ── Recurring expenses (Phase 6 step 4) ───────────────
 
-export const Repeat = z.enum(REPEATS);
-export type Repeat = z.infer<typeof Repeat>;
+const Repeat = z.enum(REPEATS);
 
 const DateKey = z.string().refine(isDateKey, 'Pick a day');
 

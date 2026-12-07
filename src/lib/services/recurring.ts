@@ -135,7 +135,7 @@ function middayOf(day: string): Date {
 
 // ── Starting one ─────────────────────────────────────────────
 
-export interface RepeatStart {
+interface RepeatStart {
     groupId: string | null;
     title: string;
     amount: number;
@@ -153,7 +153,7 @@ export interface RepeatStart {
  * first time, so the next is one repeat after its day. Never fails the save it
  * rides on: a problem is logged and the expense stands alone.
  */
-export async function startRepeat(userId: string, start: RepeatStart): Promise<string | null> {
+async function startRepeat(userId: string, start: RepeatStart): Promise<string | null> {
     const idempotencyKey = `${userId}:repeat:${start.key}`;
     try {
         const existing = await prisma.recurringExpense.findUnique({ where: { idempotencyKey }, select: { id: true } });
