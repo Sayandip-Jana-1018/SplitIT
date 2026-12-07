@@ -31,7 +31,8 @@ function apiWith(handler: (path: string, init: RequestInit) => Response | Promis
 }
 
 const at = (iso: string) => new Date(iso);
-const coffee: PersonalItem = { id: 'client-0000000000000001', title: 'Coffee', category: 'food', amount: 25_000, date: at('2026-12-01T09:00:00Z') };
+const coffee: PersonalItem = { id: 'client-0000000000000001', title: 'Coffee', category: 'food', amount: 25_000, date: new Date(Date.now() + 24 * 60 * 60_000) };
+// The seed ledger dates its personal expenses relative to today, so the one waiting is dated after them all.
 const addCoffee: Change = { kind: 'personal', id: coffee.id, local: coffee, body: { clientId: coffee.id, title: 'Coffee', amount: 25_000, category: 'food', date: coffee.date.toISOString() } };
 const row = (id: string, extra: Partial<PersonalExpense> = {}): PersonalExpense => ({ id, title: 'Books', amount: 50_000, category: 'shopping', date: '2026-11-28T10:00:00.000Z', note: null, reference: null, createdAt: '2026-11-28T10:00:00.000Z', updatedAt: '2026-11-28T10:00:00.000Z', ...extra });
 
