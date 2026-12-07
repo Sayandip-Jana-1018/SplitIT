@@ -111,7 +111,8 @@
     width: 100%;
     padding: 12px;
     border-radius: 18px;
-    text-align: center;
+    /* A message reads from its icon: left-aligned, full width, never centred into short lines. */
+    text-align: left;
     transition: background-color var(--duration-fast) var(--ease-out);
 }
 
@@ -156,6 +157,9 @@
     font-size: 13.5px;
     line-height: 1.45;
     color: var(--fg-primary);
+    text-align: left;
+    text-wrap: pretty;
+    overflow-wrap: anywhere;
 }
 
 .itemUnread .itemText {
