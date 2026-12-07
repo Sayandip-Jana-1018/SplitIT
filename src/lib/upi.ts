@@ -40,6 +40,38 @@ export function generateUpiLink({
     return `upi://pay?${params.toString()}`;
 }
 
+/** A UPI app an iPhone can be sent to by name. */
+export interface UpiApp {
+    id: 'gpay' | 'phonepe' | 'paytm';
+    name: string;
+    /** The same payment, opened in that app. */
+    href: string;
+}
+
+/**
+ * How each app opens a payment on iOS: its own link scheme, followed by the
+ * same query a `upi://pay` link carries. Android shows its own chooser for
+ * `upi://`; iOS has none and hands `upi://` to whichever app claimed it last,
+ * or to nothing, so on an iPhone the person picks the app instead.
+ */
+const IOS_UPI_APPS: readonly { id: UpiApp['id']; name: string; prefix: string }[] = [
+    { id: 'gpay', name: 'Google Pay', prefix: 'tez://upi/pay?' },
+    { id: 'phonepe', name: 'PhonePe', prefix: 'phonepe://pay?' },
+    { id: 'paytm', name: 'Paytm', prefix: 'paytmmp://pay?' },
+];
+
+/** One link per UPI app for an iPhone, from a `upi://pay?…` link; none when it isn't one. */
+export function upiAppLinks(upiLink: string): UpiApp[] {
+    const match = /^upi:\/\/pay\?(.+)$/i.exec(upiLink.trim());
+    if (!match) return [];
+    return IOS_UPI_APPS.map(({ id, name, prefix }) => ({ id, name, href: `${prefix}${match[1]}` }));
+}
+
+/** Whether this browser runs on an iPhone or iPad (iPadOS calls itself a Mac with a touch screen). */
+export function isAppleMobile(userAgent: string, maxTouchPoints = 0): boolean {
+    return /iPhone|iPad|iPod/i.test(userAgent) || (/Macintosh/i.test(userAgent) && maxTouchPoints > 1);
+}
+
 /** A UPI QR code, as read: who it pays and, when the QR fixes it, how much. */
 export interface UpiQr {
     upiId: string;

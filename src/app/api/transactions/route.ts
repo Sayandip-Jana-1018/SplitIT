@@ -8,6 +8,8 @@ import { logger } from '@/lib/logger';
 import { MAX_EXPENSE_PAISE, SPLIT_TYPES } from '@/lib/expenseSplits';
 import { IDEMPOTENCY_KEY_PATTERN } from '@/lib/idempotency';
 import { createExpense } from '@/lib/services/expenses';
+import { planFromExpense, repeatGroupExpense } from '@/lib/services/recurring';
+import { REPEATS } from '@/lib/recurring';
 
 /** The expense an earlier save with this key made: answered as it was, nothing added. */
 const replay = (transaction: unknown) =>
@@ -30,6 +32,8 @@ const CreateTransactionSchema = z.object({
         userId: z.string().cuid(),
         amount: z.number().int().nonnegative(),
     })).max(200).optional(),
+    // Add it again every week, month or year from today (Phase 6 step 4).
+    repeat: z.enum(REPEATS).optional(),
 });
 
 // GET /api/transactions?tripId=xxx  OR  /api/transactions?limit=N (auto-detect trips)
@@ -165,8 +169,11 @@ export async function POST(req: Request) {
         const idempotencyKey = clientKey === null ? null : `${user.id}:${clientKey}`;
 
         // The rules themselves are shared with the phone app (lib/services/expenses.ts).
-        const outcome = await createExpense(user, parsed.data, idempotencyKey);
+        const { repeat, ...expense } = parsed.data;
+        const outcome = await createExpense(user, expense, idempotencyKey);
         if (!outcome.ok) return NextResponse.json({ error: outcome.error }, { status: outcome.status });
+        // Keyed by the expense, so a repeated save starts no second repeat.
+        await repeatGroupExpense(user.id, repeat, outcome.expense, planFromExpense(expense));
         if (outcome.replayed) return replay(outcome.expense);
         return NextResponse.json(outcome.expense, { status: 201 });
     } catch (error) {

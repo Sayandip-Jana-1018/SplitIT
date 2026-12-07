@@ -31,6 +31,8 @@ const PROTECTED_ROUTES = [
     '/analytics',
     '/settings',
     '/history',
+    '/personal',
+    '/recurring',
     '/admin',
 ];
 

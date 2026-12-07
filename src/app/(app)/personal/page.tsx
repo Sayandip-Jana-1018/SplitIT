@@ -7,9 +7,10 @@
  * with Personal chosen as the group.
  */
 import { useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import useSWR from 'swr';
-import { Plus, User } from 'lucide-react';
+import { Plus, Repeat, User } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import EmptyState from '@/components/ui/EmptyState';
 import ErrorState from '@/components/ui/ErrorState';
@@ -80,6 +81,10 @@ export default function PersonalPage() {
             <Button className={styles.add} leftIcon={<Plus size={17} />} onClick={() => router.push('/transactions/new?personal=1')}>
                 Add one
             </Button>
+            <Link href="/recurring" className={styles.recurringLink}>
+                <Repeat size={14} aria-hidden />
+                Rent or a subscription? Recurring adds it on its day
+            </Link>
 
             {months.length === 0 ? (
                 <EmptyState

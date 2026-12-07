@@ -31,6 +31,8 @@ import {
     PersonalList,
     PersonalSaved,
     PlaceholderLink,
+    RecurringList,
+    RecurringSaved,
     InvitePreview,
     MessagePage,
     MessageSent,
@@ -56,7 +58,9 @@ import {
     type ExpenseEdit,
     type NewExpense,
     type NewPersonalExpense,
+    type NewRecurring,
     type PersonalEdit,
+    type RecurringEdit,
     type NewGroup,
     type NewMessage,
     type NewSettlement,
@@ -271,6 +275,14 @@ export function createApi(options: ApiOptions) {
         savePersonal: (expense: NewPersonalExpense) => authed('/api/v1/personal', PersonalSaved, { method: 'POST', body: JSON.stringify(expense) }),
         editPersonal: (id: string, edit: PersonalEdit) => authed(`/api/v1/personal/${encodeURIComponent(id)}`, PersonalSaved.pick({ expense: true }), { method: 'PATCH', body: JSON.stringify(edit) }),
         deletePersonal: (id: string) => authed(`/api/v1/personal/${encodeURIComponent(id)}`, z.null(), { method: 'DELETE' }),
+        /** Your repeats and those in your groups (Phase 6 step 4), and ones your spending suggests. Due ones are added first. */
+        recurring: () => authed('/api/v1/recurring', RecurringList),
+        /** Sets one up; the same clientId again sets up nothing new (`replayed`). */
+        startRecurring: (rule: NewRecurring) => authed('/api/v1/recurring', RecurringSaved, { method: 'POST', body: JSON.stringify(rule) }),
+        /** Changes, pauses or resumes one you can change: only what's sent changes. */
+        editRecurring: (id: string, edit: RecurringEdit) => authed(`/api/v1/recurring/${encodeURIComponent(id)}`, RecurringSaved.pick({ rule: true }), { method: 'PATCH', body: JSON.stringify(edit) }),
+        /** Stops one for good; what it added stays. 204: no body. */
+        deleteRecurring: (id: string) => authed(`/api/v1/recurring/${encodeURIComponent(id)}`, z.null(), { method: 'DELETE' }),
         askSettlement: (settlement: NewSettlement) => authed('/api/v1/settlements', SettlementSaved, { method: 'POST', body: JSON.stringify(settlement) }),
         moveSettlement: (id: string, move: SettlementMove) => authed(`/api/v1/settlements/${encodeURIComponent(id)}`, SettlementMoved, { method: 'POST', body: JSON.stringify(move) }),
         /** A group's chat, oldest first; `cursor` asks for the page before. */

@@ -861,3 +861,20 @@
     line-height: 1.45;
     color: var(--fg-secondary);
 }
+
+/* Repeat: Never, Weekly, Monthly, Yearly (Phase 6 step 4), centred under the split. */
+.repeatRow {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    align-self: center;
+}
+
+.repeatLabel {
+    color: var(--fg-secondary);
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}

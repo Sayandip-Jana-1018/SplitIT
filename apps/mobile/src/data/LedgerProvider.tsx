@@ -14,6 +14,7 @@ import * as Crypto from 'expo-crypto';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AppState } from 'react-native';
 import { SyncGroup, type PersonalExpense } from '@/lib/contract/v1';
+import type { Repeat } from '@/lib/recurring';
 import { api } from '~/api';
 import { useAuth } from '~/auth/AuthProvider';
 import { useToast } from '~/ui/Toast';
@@ -23,10 +24,11 @@ import { clearInbox } from '~/notifications/inbox';
 import { chatMessage, deleting, deletingPersonal, describe, editBody, editing, editingPersonal, groupOf, RECEIVER_MOVES, sharesBody, reviveChanges, send, withChanges, type Change, type ReceiverMove, type Stuck } from './outbox';
 import { newestFirst, personalItem, revivePersonal } from './personal';
 
-export type NewExpense = Omit<ExpenseInput, 'id' | 'createdAt'>;
+/** `repeat`: a new one comes round on its own from then on (Phase 6 step 4); ignored when changing one. */
+export type NewExpense = Omit<ExpenseInput, 'id' | 'createdAt'> & { repeat?: Repeat };
 
 /** A personal expense as you add or change it (Phase 6 step 3). */
-export type PersonalInput = Pick<PersonalItem, 'title' | 'category' | 'amount'> & { date?: Date; note?: string | null; reference?: string | null };
+export type PersonalInput = Pick<PersonalItem, 'title' | 'category' | 'amount'> & { date?: Date; note?: string | null; reference?: string | null; repeat?: Repeat };
 
 /** Where a signed-in ledger stands with the server. */
 export type SyncState = 'idle' | 'syncing' | 'offline';
@@ -409,7 +411,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
     const serverId = useCallback((id: string) => (id === ME && userId ? userId : id), [userId]);
 
     const addExpense = useCallback(
-        (input: NewExpense) => {
+        ({ repeat, ...input }: NewExpense) => {
             const target = ledger.groups.find((group) => group.id === input.groupId);
             if (!target) throw new Error('That group is gone');
             if (!real) {
@@ -419,7 +421,8 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
             }
             const clientId = Crypto.randomUUID();
             const expense = makeExpense({ ...input, id: clientId, createdAt: new Date() }, target, serverId);
-            queue({ kind: 'expense', id: clientId, local: expense, body: { clientId, groupId: target.id, payerId: serverId(expense.payerId), ...sharesBody(expense, input.among ?? target.memberIds, serverId) } });
+            // A repeat is set up by the server with the expense, once: the same clientId again sets up nothing new.
+            queue({ kind: 'expense', id: clientId, local: expense, body: { clientId, groupId: target.id, payerId: serverId(expense.payerId), ...sharesBody(expense, input.among ?? target.memberIds, serverId), ...(repeat ? { repeat } : {}) } });
             return expense;
         },
         [ledger.groups, real, queue, serverId],
@@ -603,7 +606,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
 
     // ── Personal expenses (Phase 6 step 3) ──
     const addPersonal = useCallback(
-        (input: PersonalInput) => {
+        ({ repeat, ...input }: PersonalInput) => {
             const date = input.date ?? new Date();
             if (!real) {
                 const item: PersonalItem = { ...input, id: nextId('p'), date };
@@ -616,7 +619,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
                 kind: 'personal',
                 id: clientId,
                 local: item,
-                body: { clientId, title: input.title, amount: input.amount, category: input.category, date: date.toISOString(), note: input.note ?? null, reference: input.reference ?? null },
+                body: { clientId, title: input.title, amount: input.amount, category: input.category, date: date.toISOString(), note: input.note ?? null, reference: input.reference ?? null, ...(repeat ? { repeat } : {}) },
             });
             return item;
         },

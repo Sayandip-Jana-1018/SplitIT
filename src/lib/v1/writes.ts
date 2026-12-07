@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/db';
 import type { ChatMessage, Expense, ExpenseEdit, MessagePage, NewExpense, NewMessage, NewSettlement, Settlement, SettlementMove } from '@/lib/contract/v1';
 import { createExpense, deleteExpense, updateExpense } from '@/lib/services/expenses';
+import { planFromExpense, repeatGroupExpense } from '@/lib/services/recurring';
 import { ChatRefused, listGroupMessages, sendGroupMessage, type ChatMessageRow } from '@/lib/services/groupChat';
 import { deleteGroup, removeMember } from '@/lib/services/groups';
 import { decideApproval, markPaid, openUpi, receiverRecords, requestSettlement } from '@/lib/services/settlements';
@@ -67,6 +68,7 @@ export async function saveExpense(userId: string, input: NewExpense): Promise<Wr
         `${userId}:${input.clientId}`,
     );
     if (!outcome.ok) return outcome;
+    await repeatGroupExpense(userId, input.repeat, outcome.expense, planFromExpense(input));
     return { ok: true, value: { expense: expenseOf(outcome.expense, input.groupId), replayed: outcome.replayed } };
 }
 

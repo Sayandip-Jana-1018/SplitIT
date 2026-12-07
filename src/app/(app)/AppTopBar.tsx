@@ -19,6 +19,7 @@ import {
     User,
     Users,
     type LucideIcon,
+    Repeat,
 } from 'lucide-react';
 import ThemeSelector from '@/components/features/ThemeSelector';
 import Avatar from '@/components/ui/Avatar';
@@ -49,6 +50,7 @@ const ACCOUNT_NAV: NavEntry[] = [
     { href: '/settings', icon: Settings, label: 'Profile & settings' },
     { href: '/contacts', icon: Contact, label: 'Contacts' },
     { href: '/personal', icon: User, label: 'Personal spending' },
+    { href: '/recurring', icon: Repeat, label: 'Recurring' },
     { href: '/history', icon: HistoryIcon, label: 'Balance history' },
 ];
 

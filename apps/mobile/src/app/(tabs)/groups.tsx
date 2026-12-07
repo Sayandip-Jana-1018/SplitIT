@@ -24,7 +24,7 @@ import { TopBar } from '~/ui/TopBar';
 
 export default function Groups() {
     const { tokens } = useLook();
-    const { ledger, personOf, onRefresh } = useLedger();
+    const { ledger, real, personOf, onRefresh } = useLedger();
     const total = ledger.expenses.reduce((sum, expense) => sum + expense.amount, 0);
     return (
         <Screen onRefresh={onRefresh}>
@@ -102,6 +102,26 @@ export default function Groups() {
                     </View>
                 </GlassButton>
             </Appear>
+            {real ? (
+                <Appear delay={120 + ledger.groups.length * 70}>
+                    <GlassButton kind="thin" radius={24} contentStyle={{ padding: 16, alignItems: 'stretch' }} accessibilityLabel="Recurring: rent, Wi-Fi and subscriptions, added on their day" onPress={() => router.push('/recurring')}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                            <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: tokens.chip, alignItems: 'center', justifyContent: 'center' }}>
+                                <Text style={{ fontSize: 24, lineHeight: 30 }}>🔁</Text>
+                            </View>
+                            <View style={{ flex: 1, gap: 2 }}>
+                                <Text variant="heading" align="left">
+                                    Recurring
+                                </Text>
+                                <Text variant="caption" tone="secondary" align="left">
+                                    Rent, Wi-Fi, subscriptions: added on their day
+                                </Text>
+                            </View>
+                            <ChevronRight size={20} color={tokens.muted} />
+                        </View>
+                    </GlassButton>
+                </Appear>
+            ) : null}
         </Screen>
     );
 }

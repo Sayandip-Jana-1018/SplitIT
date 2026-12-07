@@ -160,6 +160,8 @@ export async function endSession(refreshToken: string, now = new Date()) {
 export async function endPhoneSessions(userId: string, now = new Date()) {
     await prisma.refreshToken.updateMany({ where: { userId, revokedAt: null }, data: { revokedAt: now } });
     await prisma.device.updateMany({ where: { userId }, data: { pushToken: null } });
+    // Browsers that turned on the website's notifications stop getting them too.
+    await prisma.webPushSubscription.deleteMany({ where: { userId } });
 }
 
 /**

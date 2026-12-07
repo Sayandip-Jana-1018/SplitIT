@@ -5,7 +5,7 @@
  * They come from here, from Add expense's Personal, and from Payment capture's Personal.
  */
 import { router } from 'expo-router';
-import { Plus } from 'lucide-react-native';
+import { Plus, Repeat } from 'lucide-react-native';
 import { useMemo } from 'react';
 import { Pressable, View } from 'react-native';
 import { useLedger } from '~/data/LedgerProvider';
@@ -26,7 +26,7 @@ import { when } from '~/ui/time';
 
 export default function Personal() {
     const { tokens } = useLook();
-    const { ledger, onRefresh } = useLedger();
+    const { ledger, real, onRefresh } = useLedger();
     const months = useMemo(() => byMonth(ledger.personal), [ledger.personal]);
     const now = new Date();
     const spent = thisMonth(ledger.personal, now);
@@ -52,6 +52,14 @@ export default function Personal() {
                     Add one
                 </Text>
             </GlassButton>
+            {real ? (
+                <Pressable accessibilityRole="button" accessibilityLabel="Recurring: ones added on their day" onPress={() => router.push('/recurring')} hitSlop={8} style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, alignSelf: 'center', paddingVertical: 4 }}>
+                    <Repeat size={14} color={tokens.fg2} strokeWidth={2.6} />
+                    <Text variant="caption" weight="bold" tone="secondary" onLiquid>
+                        Rent or a subscription? Recurring adds it on its day
+                    </Text>
+                </Pressable>
+            ) : null}
 
             {months.length === 0 ? (
                 <EmptyState emoji="👤" title="Nothing here yet" hint="What only you pay for: your coffee, books, the gym. Add one here, choose Personal on a new expense, or tap Personal on a payment in Payment capture." />

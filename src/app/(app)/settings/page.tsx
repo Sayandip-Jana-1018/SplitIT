@@ -27,6 +27,7 @@ import Modal from '@/components/ui/Modal';
 import { IconTile, ListGroup, ListRow, Section, Spinner, Stagger, StaggerItem, Tag } from '@/components/ui/kit';
 import { useToast } from '@/components/ui/Toast';
 import { AppearanceControls } from '@/components/features/ThemeSelector';
+import { WebNotificationRows } from '@/components/features/WebNotifications';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { openAssistant, startTour } from '@/lib/uiEvents';
@@ -387,6 +388,7 @@ export default function SettingsPage() {
                     <StaggerItem className={styles.appArea}>
                         <Section title="App">
                             <ListGroup>
+                                <WebNotificationRows />
                                 <ListRow
                                     onClick={isInstalled ? undefined : installApp}
                                     leading={<IconTile tone="neutral"><MonitorSmartphone size={18} /></IconTile>}

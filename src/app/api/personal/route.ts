@@ -4,6 +4,7 @@ import { NewPersonalExpense } from '@/lib/contract/v1';
 import { prisma } from '@/lib/db';
 import { logger } from '@/lib/logger';
 import { addPersonal, listPersonal } from '@/lib/services/personal';
+import { repeatPersonal } from '@/lib/services/recurring';
 
 /** The signed-in person's id, or null. */
 async function me() {
@@ -33,6 +34,7 @@ export async function POST(request: Request) {
         if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? 'Check the amount and what it was for' }, { status: 400 });
         const outcome = await addPersonal(user.id, parsed.data);
         if (!outcome.ok) return NextResponse.json({ error: outcome.error, code: outcome.code }, { status: outcome.status });
+        await repeatPersonal(user.id, parsed.data, outcome.value.expense);
         return NextResponse.json(outcome.value, { status: outcome.value.replayed ? 200 : 201 });
     } catch (error) {
         logger.error('Personal save failed', { err: error });

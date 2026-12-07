@@ -28,7 +28,12 @@ function loadWorker(existingCaches: string[], network: (request: Request) => Pro
         location: { origin: 'https://splitx.example' },
         addEventListener: (type: string, handler: Handler) => handlers.set(type, handler),
         skipWaiting: vi.fn(async () => undefined),
-        clients: { claim: vi.fn(async () => undefined) },
+        clients: {
+            claim: vi.fn(async () => undefined),
+            matchAll: vi.fn(async (): Promise<{ url: string; focus: () => Promise<void>; navigate: (url: string) => Promise<void> }[]> => []),
+            openWindow: vi.fn(async () => undefined),
+        },
+        registration: { showNotification: vi.fn(async () => undefined) },
     };
     const RequestWithBase = class extends Request {
         constructor(input: string, init?: RequestInit) {
@@ -93,5 +98,44 @@ describe('public/sw.js', () => {
         const response = await worker.dispatch('fetch', { request: { mode: 'navigate', url: 'https://splitx.example/dashboard' } });
 
         expect(await response!.text()).toBe('offline page');
+    });
+
+    it('shows a pushed notification with the page it is about', async () => {
+        const worker = loadWorker([], offline);
+
+        await worker.dispatch('push', { data: { json: () => ({ title: 'Asha added an expense', body: '₹450 · Dinner', link: '/groups/g1' }) } });
+
+        expect(worker.self.registration.showNotification).toHaveBeenCalledWith('Asha added an expense', expect.objectContaining({
+            body: '₹450 · Dinner',
+            data: { link: '/groups/g1' },
+        }));
+    });
+
+    it('still shows something for a push it cannot read, and never links off the site', async () => {
+        const worker = loadWorker([], offline);
+
+        await worker.dispatch('push', { data: { json: () => { throw new SyntaxError('bad'); } } });
+        await worker.dispatch('push', { data: { json: () => ({ title: 'x', link: '//evil.example/steal' }) } });
+
+        const calls = worker.self.registration.showNotification.mock.calls as unknown as [string, { data: { link: string } }][];
+        expect(calls[0][0]).toBe('SplitIT');
+        expect(calls[1][1].data.link).toBe('/dashboard');
+    });
+
+    it('opens the page a tapped notification is about, in an open window when there is one', async () => {
+        const worker = loadWorker([], offline);
+        const close = vi.fn();
+
+        await worker.dispatch('notificationclick', { notification: { close, data: { link: '/settlements' } } });
+        expect(close).toHaveBeenCalled();
+        expect(worker.self.clients.openWindow).toHaveBeenCalledWith('https://splitx.example/settlements');
+
+        const focus = vi.fn(async () => undefined);
+        const navigate = vi.fn(async () => undefined);
+        worker.self.clients.matchAll.mockResolvedValueOnce([{ url: 'https://splitx.example/dashboard', focus, navigate }]);
+        await worker.dispatch('notificationclick', { notification: { close, data: { link: '/groups/g1' } } });
+        expect(focus).toHaveBeenCalled();
+        expect(navigate).toHaveBeenCalledWith('https://splitx.example/groups/g1');
+        expect(worker.self.clients.openWindow).toHaveBeenCalledTimes(1);
     });
 });

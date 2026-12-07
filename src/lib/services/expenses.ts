@@ -57,6 +57,8 @@ export interface NewExpense {
     splitType: SplitType;
     splitAmong?: string[];
     splits?: { userId: string; amount: number }[];
+    /** When the money went; now when left out. Set by recurring expenses (the day each was due). */
+    date?: Date;
 }
 
 export type CreateExpenseOutcome =
@@ -138,6 +140,7 @@ export async function createExpense(actor: { id: string; name: string | null }, 
                 receiptUrl: receiptUrl ?? null,
                 splitType,
                 idempotencyKey,
+                ...(input.date ? { date: input.date } : {}),
                 splits: {
                     create: splitData.map((s) => ({
                         userId: s.userId,

@@ -32,6 +32,7 @@ const MONEY_KEY_PREFIXES = [
     '/api/analytics',
     '/api/search',
     '/api/personal',
+    '/api/recurring',
 ];
 
 /**

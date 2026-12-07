@@ -20,6 +20,10 @@
  * Personal (Phase 6 step 3), the first choice of group: money that's only yours, with no one to
  * split it with. Paid by and Who's in go; it's saved apart from every group and balance. Opened
  * with one (`personal`), the same screen changes or deletes it.
+ *
+ * Repeat (Phase 6 step 4), on a new one only: weekly, monthly or yearly, it is added again on its
+ * day from then on (rent, Wi-Fi, a subscription), as you paid it and split it this time. The
+ * server sets it up with the expense; Recurring (recurring.tsx) shows, pauses and stops them.
  */
 import * as Clipboard from 'expo-clipboard';
 import * as Haptics from 'expo-haptics';
@@ -27,6 +31,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Check, ChevronDown, ClipboardPaste, Minus, Plus, X } from 'lucide-react-native';
 import { useCallback, useMemo, useState } from 'react';
 import type { ParsedVoice } from '@/lib/contract/v1';
+import { REPEATS, type Repeat } from '@/lib/recurring';
 import { payeeOf, readPaymentAlert } from '@/lib/payments/alert';
 import { Alert, Platform, Pressable, TextInput, View } from 'react-native';
 import { inferCategory } from '@/lib/categoryInference';
@@ -58,6 +63,9 @@ import { useToast } from '~/ui/Toast';
 import { VoiceButton } from '~/ui/VoiceEntry';
 
 type Share = { userId: string; amount: number };
+
+const REPEAT_CHIP: Record<Repeat, string> = { week: 'Weekly', month: 'Monthly', year: 'Yearly' };
+const REPEAT_WORD: Record<Repeat, string> = { week: 'every week', month: 'every month', year: 'every year' };
 /**
  * The ways to split. `amounts` is the everyday one (src/lib/splitModel.ts): tick who's in, type an
  * amount for anyone, the rest shared equally. Percent and shares sit behind "More ways to split".
@@ -158,7 +166,7 @@ interface Scanned {
 
 function ExpenseForm({ original, originalPersonal, startGroup, scanned }: { original?: Expense; originalPersonal?: PersonalItem; startGroup?: string; scanned?: Scanned }) {
     const { tokens } = useLook();
-    const { ledger, personOf, addExpense, editExpense, setReceipt, addPersonal, editPersonal, deletePersonal } = useLedger();
+    const { ledger, real, personOf, addExpense, editExpense, setReceipt, addPersonal, editPersonal, deletePersonal } = useLedger();
     const toast = useToast();
     const auth = useAuth();
 
@@ -173,6 +181,8 @@ function ExpenseForm({ original, originalPersonal, startGroup, scanned }: { orig
     const [title, setTitle] = useState(edited?.title ?? scanned?.title ?? '');
     const [picked, setPicked] = useState<string | null>(edited?.category ?? (scanned?.category && scanned.category !== 'general' ? scanned.category : null));
     const [choosingCategory, setChoosingCategory] = useState(false);
+    const [repeat, setRepeat] = useState<Repeat | 'never'>('never');
+    const repeating = !edited && real && repeat !== 'never' ? repeat : undefined;
     const [payerId, setPayerId] = useState(original?.payerId ?? ME);
     // Several payers (Phase 6 step 2): each one's part, as typed.
     const [several, setSeveral] = useState(() => Boolean(original?.payers && original.payers.length > 1));
@@ -289,8 +299,8 @@ function ExpenseForm({ original, originalPersonal, startGroup, scanned }: { orig
                 const after = editPersonal(originalPersonal.id, { ...input, date: originalPersonal.date, note: originalPersonal.note });
                 toast(after === originalPersonal ? 'Nothing changed' : 'Saved');
             } else {
-                addPersonal(input);
-                toast('Added to Personal');
+                addPersonal({ ...input, repeat: repeating });
+                toast(repeating ? `Added to Personal · ${REPEAT_WORD[repeating]} from now` : 'Added to Personal');
             }
         } catch (error) {
             toast(error instanceof Error ? error.message : 'That couldn’t be saved', 'info');
@@ -339,14 +349,14 @@ function ExpenseForm({ original, originalPersonal, startGroup, scanned }: { orig
                 if (router.canGoBack()) router.back();
                 return;
             }
-            const added = addExpense(input);
+            const added = addExpense({ ...input, repeat: repeating });
             if (scanned?.receipt) setReceipt(added.id, scanned.receipt);
         } catch (error) {
             toast(error instanceof Error ? error.message : 'That expense could not be saved', 'info');
             return;
         }
         if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
-        toast(`Added to ${group.name}`);
+        toast(repeating ? `Added to ${group.name} · ${REPEAT_WORD[repeating]} from now` : `Added to ${group.name}`);
         if (router.canGoBack()) router.back();
         else router.replace(`/group/${group.id}`);
     };
@@ -695,6 +705,25 @@ function ExpenseForm({ original, originalPersonal, startGroup, scanned }: { orig
                 )}
             </View>
             </>
+            )}
+
+            {edited || !real ? null : (
+                <View style={{ gap: 10 }}>
+                    <Text variant="eyebrow" tone="secondary" onLiquid>
+                        Repeat
+                    </Text>
+                    <Chips
+                        label="Repeat"
+                        options={[{ id: 'never' as const, label: 'Never' }, ...REPEATS.map((id) => ({ id, label: REPEAT_CHIP[id], emoji: '🔁' }))]}
+                        value={repeat}
+                        onChange={setRepeat}
+                    />
+                    {repeating ? (
+                        <Text variant="caption" tone="secondary" onLiquid style={{ maxWidth: 300, alignSelf: 'center' }}>
+                            {personal ? 'Added to Personal' : `Added to ${group.name}, paid and split as now,`} {REPEAT_WORD[repeating]} from today. Pause or stop it in Recurring.
+                        </Text>
+                    ) : null}
+                </View>
             )}
 
             <GlassButton kind="accent" contentStyle={{ height: 58 }} disabled={personal ? paise <= 0 : !split.ok || Boolean(payersProblem)} onPress={save} accessibilityLabel={edited ? 'Save changes' : 'Save expense'}>

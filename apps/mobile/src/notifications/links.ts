@@ -11,5 +11,8 @@ export function screenFor(link: unknown): string {
     // An invitation into a group: answered on Groups, where it waits at the top.
     if (link.startsWith('/invitations/')) return '/groups';
     if (link === '/groups' || link.startsWith('/groups?')) return '/groups';
+    // A recurring expense added or stopped (Phase 6 step 4), and personal spending.
+    if (link === '/recurring') return '/recurring';
+    if (link === '/personal') return '/personal';
     return '/home';
 }

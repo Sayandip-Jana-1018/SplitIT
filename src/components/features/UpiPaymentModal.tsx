@@ -8,6 +8,7 @@ import Button from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import Modal from '@/components/ui/Modal';
 import { Notice } from '@/components/ui/kit';
+import { isAppleMobile, upiAppLinks } from '@/lib/upi';
 import { cn, formatCurrency } from '@/lib/utils';
 import styles from './upi.module.css';
 
@@ -34,7 +35,12 @@ const stepMotion = {
 };
 
 function isMobileDevice() {
-    return typeof navigator !== 'undefined' && /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+    return typeof navigator !== 'undefined' && (/Android/i.test(navigator.userAgent) || isAppleDevice());
+}
+
+/** An iPhone or iPad: it has no chooser for UPI links, so the person picks their app. */
+function isAppleDevice() {
+    return typeof navigator !== 'undefined' && isAppleMobile(navigator.userAgent, navigator.maxTouchPoints);
 }
 
 export default function UpiPaymentModal(props: UpiPaymentModalProps) {
@@ -48,6 +54,7 @@ export default function UpiPaymentModal(props: UpiPaymentModalProps) {
 
 function UpiFlow({ amount, payeeName, settlementId, payeeUpiId: knownUpiId, onClose, onPaymentComplete }: UpiPaymentModalProps) {
     const mobile = isMobileDevice();
+    const apple = isAppleDevice();
     const [step, setStep] = useState<Step>('choose');
     const [manualMode, setManualMode] = useState(!settlementId && !knownUpiId);
     const [manualUpiId, setManualUpiId] = useState('');
@@ -84,6 +91,8 @@ function UpiFlow({ amount, payeeName, settlementId, payeeUpiId: knownUpiId, onCl
         setUpiUrl(url);
         setResolvedUpiId(upiId);
         setStep('paying');
+        // An iPhone shows its UPI apps to pick from (below); Android opens its own chooser.
+        if (apple) return;
         if (mobile) window.location.href = url;
         else setShowQr(true);
     };
@@ -196,7 +205,7 @@ function UpiFlow({ amount, payeeName, settlementId, payeeUpiId: knownUpiId, onCl
                             leftIcon={mobile ? <Smartphone size={18} /> : <QrCode size={18} />}
                             onClick={startPayment}
                         >
-                            {mobile ? 'Open UPI app' : 'Show QR code'}
+                            {apple ? 'Choose your UPI app' : mobile ? 'Open UPI app' : 'Show QR code'}
                         </Button>
                         <p className={styles.hint}>
                             <ShieldCheck size={13} />
@@ -207,6 +216,22 @@ function UpiFlow({ amount, payeeName, settlementId, payeeUpiId: knownUpiId, onCl
 
                 {step === 'paying' && (
                     <motion.div key="paying" className={styles.step} {...stepMotion}>
+                        {apple && upiUrl && (
+                            <div className={styles.apps}>
+                                <span className={styles.appsLabel}>Pay with</span>
+                                <div className={styles.appGrid}>
+                                    {upiAppLinks(upiUrl).map((app) => (
+                                        <a key={app.id} href={app.href} className={styles.appButton}>
+                                            {app.name}
+                                        </a>
+                                    ))}
+                                    <a href={upiUrl} className={styles.appButton}>
+                                        Other UPI app
+                                    </a>
+                                </div>
+                                <span className={styles.hint}>The amount is filled in; you approve it with your UPI PIN there</span>
+                            </div>
+                        )}
                         {showQr && upiUrl && (
                             <div className={styles.qr}>
                                 <div className={styles.qrCard}>
@@ -243,7 +268,7 @@ function UpiFlow({ amount, payeeName, settlementId, payeeUpiId: knownUpiId, onCl
                             <Button fullWidth variant="ghost" leftIcon={<QrCode size={16} />} onClick={() => setShowQr(true)}>
                                 Show QR code instead
                             </Button>
-                        ) : mobile && upiUrl ? (
+                        ) : mobile && !apple && upiUrl ? (
                             <Button fullWidth variant="ghost" leftIcon={<Smartphone size={16} />} onClick={() => { window.location.href = upiUrl; }}>
                                 Open UPI app again
                             </Button>

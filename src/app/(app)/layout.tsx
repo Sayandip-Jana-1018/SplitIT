@@ -154,6 +154,9 @@ function getRouteMeta(pathname: string): RouteMeta {
     if (pathname.startsWith('/personal')) {
         return { title: 'Personal', heading: { title: 'Personal', subtitle: 'What you spent just on you, apart from every group' } };
     }
+    if (pathname.startsWith('/recurring')) {
+        return { title: 'Recurring', heading: { title: 'Recurring', subtitle: 'Rent, Wi-Fi and subscriptions, added on their day' } };
+    }
     if (pathname.startsWith('/contacts')) {
         return { title: 'Contacts', heading: { title: 'Contacts', subtitle: 'The people you split with, and who is already on SplitIT' } };
     }

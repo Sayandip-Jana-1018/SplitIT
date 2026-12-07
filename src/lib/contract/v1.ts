@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { MAX_EXPENSE_PAISE, SPLIT_TYPES } from '@/lib/expenseSplits';
 import { IDEMPOTENCY_KEY_PATTERN } from '@/lib/idempotency';
+import { isDateKey, REPEATS } from '@/lib/recurring';
 
 /**
  * The phone app's API, version 1: what each request sends and each answer
@@ -158,6 +159,8 @@ export const NewExpense = z.object({
     splitAmong: z.array(z.string().max(64)).max(200).optional(),
     /** Percentage and custom splits: each share, in paise. */
     splits: z.array(Share).max(200).optional(),
+    /** Add it again every week, month or year from today, shared the same way (Phase 6 step 4). */
+    repeat: z.enum(REPEATS).optional(),
 });
 export type NewExpense = z.infer<typeof NewExpense>;
 
@@ -233,6 +236,8 @@ export const NewPersonalExpense = z.object({
     note: z.string().trim().max(200).nullish(),
     /** A captured payment's UPI reference: the same payment, sent again, finds the one saved. */
     reference: z.string().trim().min(1).max(64).nullish(),
+    /** Add it again every week, month or year from its day (Phase 6 step 4). */
+    repeat: z.enum(REPEATS).optional(),
 });
 export type NewPersonalExpense = z.infer<typeof NewPersonalExpense>;
 
@@ -252,6 +257,84 @@ export type PersonalSaved = z.infer<typeof PersonalSaved>;
 
 export const PersonalList = z.object({ expenses: z.array(PersonalExpense) });
 export type PersonalList = z.infer<typeof PersonalList>;
+
+// ── Recurring expenses (Phase 6 step 4) ───────────────
+
+export const Repeat = z.enum(REPEATS);
+export type Repeat = z.infer<typeof Repeat>;
+
+const DateKey = z.string().refine(isDateKey, 'Pick a day');
+
+/** An expense that comes round on its own: added for you each time it's due. */
+export const Recurring = z.object({
+    id: z.string(),
+    /** Null: personal. */
+    groupId: z.string().nullable(),
+    groupName: z.string().nullable(),
+    title: z.string(),
+    amount: Paise,
+    category: z.string(),
+    every: Repeat,
+    /** The first day it was due (India date, "2026-12-01"). */
+    startsOn: z.string(),
+    /** The next day it's due (India date). */
+    nextOn: z.string(),
+    /** How many times it has been added. */
+    count: z.number().int(),
+    paused: z.boolean(),
+    /** Why it stopped by itself (someone in it left the group); null when paused by hand or running. */
+    pausedReason: z.string().nullable(),
+    /** Who set it up; it's added as them. */
+    createdBy: z.object({ id: z.string(), name: z.string().nullable() }),
+    /** Whether you can change, pause or delete it: you set it up, or you own its group. */
+    canChange: z.boolean(),
+});
+export type Recurring = z.infer<typeof Recurring>;
+
+/** An expense that looks like it repeats, offered as one to set up. */
+export const RepeatSuggestion = z.object({
+    title: z.string(),
+    amount: Paise,
+    every: Repeat,
+    groupId: z.string().nullable(),
+    groupName: z.string().nullable(),
+    category: z.string(),
+    /** When the next one would be due. */
+    nextOn: z.string(),
+    /** How many times it was seen. */
+    seen: z.number().int(),
+});
+export type RepeatSuggestion = z.infer<typeof RepeatSuggestion>;
+
+export const RecurringList = z.object({ rules: z.array(Recurring), suggestions: z.array(RepeatSuggestion) });
+export type RecurringList = z.infer<typeof RecurringList>;
+
+/**
+ * A new repeat, not tied to an expense already saved (a suggestion taken up): the first one is
+ * added on `startsOn`. A group's is paid by you and shared equally by everyone in it.
+ */
+export const NewRecurring = z.object({
+    clientId: z.string().regex(IDEMPOTENCY_KEY_PATTERN),
+    groupId: z.string().max(64).nullish(),
+    title: z.string().trim().min(1).max(100),
+    amount: z.number().int().positive().max(MAX_EXPENSE_PAISE),
+    category: z.string().min(1).max(40).default('general'),
+    every: Repeat,
+    startsOn: DateKey,
+});
+export type NewRecurring = z.infer<typeof NewRecurring>;
+
+/** Changes to a repeat: only what's sent changes. A new amount keeps each share's proportion. */
+export const RecurringEdit = z.object({
+    title: z.string().trim().min(1).max(100).optional(),
+    amount: z.number().int().positive().max(MAX_EXPENSE_PAISE).optional(),
+    category: z.string().min(1).max(40).optional(),
+    paused: z.boolean().optional(),
+});
+export type RecurringEdit = z.infer<typeof RecurringEdit>;
+
+export const RecurringSaved = z.object({ rule: Recurring, replayed: z.boolean() });
+export type RecurringSaved = z.infer<typeof RecurringSaved>;
 
 // ── Contacts and invitations (Phase 4 step 4) ───────────────
 

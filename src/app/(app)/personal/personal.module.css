@@ -62,6 +62,23 @@
     align-self: center;
 }
 
+.recurringLink {
+    align-self: center;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-top: -6px;
+    font-size: 13px;
+    font-weight: 650;
+    color: var(--fg-secondary);
+    text-decoration: none;
+}
+
+.recurringLink:hover,
+.recurringLink:focus-visible {
+    color: var(--accent-strong);
+}
+
 .month {
     display: flex;
     flex-direction: column;

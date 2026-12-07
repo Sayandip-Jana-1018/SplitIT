@@ -22,4 +22,10 @@ describe('where a tapped notification opens in the app', () => {
     it('opens Groups for an invitation into a group, where it waits to be answered', () => {
         expect(screenFor('/invitations/inv_123')).toBe('/groups');
     });
+
+    it('opens Recurring for a repeat added or stopped, and Personal for personal spending', () => {
+        expect(screenFor('/recurring')).toBe('/recurring');
+        expect(screenFor('/personal')).toBe('/personal');
+        expect(screenFor('/recurring/../profile')).toBe('/home');
+    });
 });

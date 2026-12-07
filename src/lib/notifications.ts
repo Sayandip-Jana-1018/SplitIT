@@ -3,6 +3,7 @@ import { prisma } from '@/lib/db';
 import { isFeatureEnabled } from '@/lib/featureFlags';
 import { logger } from '@/lib/logger';
 import { sendPush } from '@/lib/push';
+import { sendWebPush } from '@/lib/webPush';
 
 /** An in-app notification as saved, which is also what its push says. */
 export interface NotifiedRow {
@@ -14,7 +15,8 @@ export interface NotifiedRow {
 }
 
 /**
- * Sends saved notifications to their recipients' phones as pushes, after the
+ * Sends saved notifications to their recipients' phones as pushes, and to any
+ * browser (or iPhone Home Screen app) that turned the website's own on, after the
  * response has gone (next/server's after), so a slow push never slows a save.
  * Rows saying the same thing go as one send to all their recipients. Outside a
  * request (a script, a test) it simply runs in the background.
@@ -29,7 +31,7 @@ export function pushToPhones(rows: readonly NotifiedRow[]) {
         sends.set(key, send);
     }
     const work = async () => {
-        await Promise.all([...sends.values()].map(({ userIds, ...message }) => sendPush(userIds, message)));
+        await Promise.all([...sends.values()].flatMap(({ userIds, ...message }) => [sendPush(userIds, message), sendWebPush(userIds, message)]));
     };
     try {
         after(work);

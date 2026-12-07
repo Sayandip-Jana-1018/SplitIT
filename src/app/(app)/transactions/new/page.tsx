@@ -29,6 +29,7 @@ import Skeleton from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/Toast';
 import { CategoryTile, PaymentIcon, getCategoryConfig } from '@/components/ui/Icons';
 import { Notice, Progress, Segmented } from '@/components/ui/kit';
+import { REPEAT_LABEL, type Repeat } from '@/lib/recurring';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { useHaptics } from '@/hooks/useHaptics';
 import { inferCategory } from '@/lib/categoryInference';
@@ -145,6 +146,8 @@ function QuickAddContent() {
     const [locked, setLocked] = useState<Record<string, string>>({});
     // Method, percent and shares: there when asked for.
     const [moreOptions, setMoreOptions] = useState(false);
+    /** Add it again every week, month or year (Phase 6 step 4); 'never' for a one-off. */
+    const [repeat, setRepeat] = useState<Repeat | 'never'>('never');
     // Personal (Phase 6 step 3): only yours, in no group; no payer, no split, no balance.
     const [personal, setPersonal] = useState(() => searchParams.get('personal') === '1');
     // Percent or shares: what's typed for each person.
@@ -675,7 +678,7 @@ function QuickAddContent() {
 
     /** Just for you (src/lib/services/personal.ts): kept apart from every group and balance. */
     const savePersonal = async () => {
-        const payload = { title: effectiveTitle, amount: totalPaise, category };
+        const payload = { title: effectiveTitle, amount: totalPaise, category, ...(repeat === 'never' ? {} : { repeat }) };
         const payloadText = JSON.stringify(payload);
         // The same expense keeps its key, so a retry after a lost answer finds the one saved.
         if (saveAttempt.current?.payload !== payloadText) saveAttempt.current = { key: newIdempotencyKey(), payload: payloadText };
@@ -692,8 +695,8 @@ function QuickAddContent() {
             }
             try { window.localStorage.removeItem(EXPENSE_DRAFT_KEY); } catch { /* ignore */ }
             haptics.success();
-            toast(`Added ${formatCurrency(totalPaise)} to Personal`, 'success');
-            router.push('/personal');
+            toast(repeat === 'never' ? `Added ${formatCurrency(totalPaise)} to Personal` : `Added ${formatCurrency(totalPaise)} to Personal · repeats ${REPEAT_LABEL[repeat].toLowerCase()}`, 'success');
+            router.push(repeat === 'never' ? '/personal' : '/recurring');
         } catch {
             toast('Network error — please check your connection', 'error');
         }
@@ -772,6 +775,7 @@ function QuickAddContent() {
                 splitType: splitType === 'amounts' ? (plan.request?.splitType ?? 'equal') : splitType === 'shares' ? 'custom' : splitType,
                 payerId: severalPaid && paidList.length > 0 ? mainPayer(paidList) : payerId,
                 ...(severalPaid ? { payers: paidList } : {}),
+                ...(repeat === 'never' ? {} : { repeat }),
             };
             const receiptUrl = searchParams.get('receiptUrl');
             if (receiptUrl) payload.receiptUrl = receiptUrl;
@@ -801,21 +805,29 @@ function QuickAddContent() {
                 try { window.localStorage.removeItem(EXPENSE_DRAFT_KEY); } catch { /* ignore */ }
                 haptics.success();
                 void refreshMoneyData();
-                toast(`Added ${formatCurrency(totalPaise)} · ${effectiveTitle}`, 'success', created?.id ? {
-                    duration: 6000,
-                    action: {
-                        label: 'Undo',
-                        onClick: async () => {
-                            try {
-                                const undo = await fetch(`/api/transactions/${created.id}`, { method: 'DELETE' });
-                                if (undo.ok) {
-                                    toast('Expense removed', 'info');
-                                    void refreshMoneyData();
-                                }
-                            } catch { /* ignore */ }
+                if (repeat !== 'never') {
+                    // A repeat isn't undone by deleting today's: it's changed on Recurring.
+                    toast(`Added ${formatCurrency(totalPaise)} · repeats ${REPEAT_LABEL[repeat].toLowerCase()}`, 'success', {
+                        duration: 6000,
+                        action: { label: 'See repeats', onClick: () => router.push('/recurring') },
+                    });
+                } else {
+                    toast(`Added ${formatCurrency(totalPaise)} · ${effectiveTitle}`, 'success', created?.id ? {
+                        duration: 6000,
+                        action: {
+                            label: 'Undo',
+                            onClick: async () => {
+                                try {
+                                    const undo = await fetch(`/api/transactions/${created.id}`, { method: 'DELETE' });
+                                    if (undo.ok) {
+                                        toast('Expense removed', 'info');
+                                        void refreshMoneyData();
+                                    }
+                                } catch { /* ignore */ }
+                            },
                         },
-                    },
-                } : undefined);
+                    } : undefined);
+                }
                 setSplitMoment({ value: formatCurrency(totalPaise), title: `${effectiveTitle} is split`, parts: selectedMemberIds.length });
             } else {
                 const err = await res.json().catch(() => ({}));
@@ -1227,6 +1239,23 @@ function QuickAddContent() {
                     )}
                 </section>
             )}
+
+            {/* ── Repeat: rent, Wi-Fi, subscriptions (Phase 6 step 4) ── */}
+            <div className={styles.repeatRow}>
+                <span className={styles.repeatLabel}>Repeat</span>
+                <Segmented<Repeat | 'never'>
+                    size="sm"
+                    ariaLabel="Repeat"
+                    value={repeat}
+                    onChange={(value) => { haptics.light(); setRepeat(value); }}
+                    options={[
+                        { value: 'never', label: 'Never' },
+                        { value: 'week', label: 'Weekly' },
+                        { value: 'month', label: 'Monthly' },
+                        { value: 'year', label: 'Yearly' },
+                    ]}
+                />
+            </div>
 
             {/* ── More options: method, percent, shares ── */}
             {personal ? null : moreOptions ? (

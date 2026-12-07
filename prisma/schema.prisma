@@ -108,6 +108,7 @@ model User {
   actorNotifications Notification[] @relation("NotificationActor")
   budgets        Budget[]
   personalExpenses PersonalExpense[]
+  recurringExpenses RecurringExpense[]
   auditLogs      AuditLog[]
   chatMessages   ChatMessage[]
   groupMessages  GroupMessage[] @relation("GroupMessagesSent")
@@ -116,6 +117,9 @@ model User {
   devices        Device[]
   refreshTokens  RefreshToken[]
   authCodes      AuthCode[]
+
+  // The website's own notifications (a browser, or the app on an iPhone's Home Screen)
+  webPushSubscriptions WebPushSubscription[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -135,6 +139,7 @@ model Group {
   trips       Trip[]
   invitations GroupInvitation[]
   messages    GroupMessage[]
+  recurring   RecurringExpense[]
 
   deletedAt DateTime? // soft delete
   createdAt DateTime @default(now())
@@ -434,6 +439,64 @@ model Device {
 
   user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   refreshTokens RefreshToken[]
+
+  @@index([userId])
+}
+
+/// An expense that comes round on its own (Phase 6 step 4): rent on the 1st,
+/// Wi-Fi, a subscription. Each time it is due, it is added as an ordinary
+/// expense by the person who set it up, in the group (or personal when groupId
+/// is null), and dated that day (src/lib/services/recurring.ts).
+model RecurringExpense {
+  id           String    @id @default(cuid())
+  userId       String
+  /// Null: a personal expense.
+  groupId      String?
+  title        String
+  /// Paise.
+  amount       Int
+  category     String    @default("general")
+  /// How a group expense is paid and shared, as saved: payerId, payers, splitType,
+  /// splitAmong, splits. Null: paid by the person who set it up, shared equally by everyone.
+  plan         Json?
+  /// "week", "month" or "year".
+  every        String
+  /// The first day it was due, as an India date ("2026-12-01"); every later day counts from it.
+  startsOn     String
+  /// How many times it has been added.
+  count        Int       @default(0)
+  /// The next day it is due (India date): startsOn moved on by `count` repeats.
+  nextOn       String
+  pausedAt     DateTime?
+  /// Why it stopped by itself, shown to the person (someone in it left the group).
+  pausedReason String?
+  idempotencyKey String? @unique
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  user  User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  group Group? @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@index([nextOn])
+  @@index([userId])
+  @@index([groupId])
+}
+
+/// A browser that turned on the website's notifications (Web Push): a desktop
+/// browser, or SplitIT added to an iPhone's Home Screen. The endpoint is the
+/// browser's address at its push service; p256dh and auth are its keys, which
+/// each message is encrypted with (src/lib/webPush.ts).
+model WebPushSubscription {
+  id         String   @id @default(cuid())
+  userId     String
+  endpoint   String   @unique
+  p256dh     String
+  auth       String
+  userAgent  String?
+  createdAt  DateTime @default(now())
+  lastSeenAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId])
 }

@@ -92,6 +92,8 @@ export async function deleteAccount(userId: string): Promise<DeletionOutcome> {
         // The phone app's devices (their names and push tokens) and every refresh token.
         await tx.refreshToken.deleteMany({ where: { userId } });
         await tx.device.deleteMany({ where: { userId } });
+        // Browsers that turned on the website's notifications.
+        await tx.webPushSubscription.deleteMany({ where: { userId } });
         if (user.email) {
             await tx.verificationToken.deleteMany({ where: { identifier: { equals: user.email, mode: 'insensitive' } } });
             await tx.passwordResetToken.deleteMany({ where: { email: { equals: user.email, mode: 'insensitive' } } });

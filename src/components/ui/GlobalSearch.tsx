@@ -13,7 +13,7 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowRightLeft, CornerDownLeft, Loader2, Plus, ScanLine, Search, User, Users, X } from 'lucide-react';
+import { ArrowRightLeft, CornerDownLeft, Loader2, Plus, Repeat, ScanLine, Search, User, Users, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { formatCurrency } from '@/lib/utils';
 import { useIsClient } from '@/hooks/useMediaQuery';
@@ -59,6 +59,7 @@ const QUICK_ACTIONS: ResultItem[] = [
     { key: 'qa-settle', section: 'Quick actions', title: 'Settle up', subtitle: 'See who owes whom', href: '/settlements', icon: <ArrowRightLeft size={18} /> },
     { key: 'qa-groups', section: 'Quick actions', title: 'Groups', subtitle: 'Create or join a group', href: '/groups', icon: <Users size={18} /> },
     { key: 'qa-personal', section: 'Quick actions', title: 'Personal spending', subtitle: 'What you spent just on you', href: '/personal', icon: <User size={18} /> },
+    { key: 'qa-recurring', section: 'Quick actions', title: 'Recurring', subtitle: 'Rent, Wi-Fi and subscriptions, added on their day', href: '/recurring', icon: <Repeat size={18} /> },
     { key: 'qa-scan', section: 'Quick actions', title: 'Scan a receipt', subtitle: 'Extract the amount automatically', href: '/transactions/scan', icon: <ScanLine size={18} /> },
 ];
 

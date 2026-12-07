@@ -2,6 +2,7 @@ import { readV1Body, requireCaller, v1Error, v1Json } from '@/lib/apiV1';
 import { NewPersonalExpense } from '@/lib/contract/v1';
 import { logger } from '@/lib/logger';
 import { addPersonal, listPersonal } from '@/lib/services/personal';
+import { repeatPersonal } from '@/lib/services/recurring';
 
 /** GET /api/v1/personal: your personal expenses (Phase 6 step 3), newest first. */
 export async function GET(request: Request) {
@@ -27,6 +28,7 @@ export async function POST(request: Request) {
     try {
         const outcome = await addPersonal(auth.caller.userId, body.data);
         if (!outcome.ok) return v1Error(outcome.error, outcome.status, outcome.code);
+        await repeatPersonal(auth.caller.userId, body.data, outcome.value.expense);
         return v1Json(outcome.value, outcome.value.replayed ? 200 : 201);
     } catch (error) {
         logger.error('Phone personal save failed', { err: error });

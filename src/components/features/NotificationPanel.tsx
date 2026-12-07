@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Bell, BellRing, Check, CheckCheck, X, Receipt, Users, ArrowRightLeft, Clock, Send, Loader2 } from 'lucide-react';
+import { Bell, BellRing, Check, CheckCheck, X, Receipt, Users, ArrowRightLeft, Clock, Send, Loader2, Repeat, PauseCircle } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { isFeatureEnabled } from '@/lib/featureFlags';
 import { IconButton } from '@/components/ui/kit';
@@ -34,6 +34,8 @@ const TYPE_META: Record<string, { icon: React.ReactNode; tone: Tone }> = {
     group_invite: { icon: <Send size={17} />, tone: 'accent' },
     group_invite_accepted: { icon: <CheckCheck size={17} />, tone: 'success' },
     member_joined: { icon: <Users size={17} />, tone: 'info' },
+    recurring_added: { icon: <Repeat size={17} />, tone: 'accent' },
+    recurring_paused: { icon: <PauseCircle size={17} />, tone: 'warning' },
 };
 
 export default function NotificationPanel() {
