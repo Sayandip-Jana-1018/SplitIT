@@ -110,6 +110,45 @@ describe('sending', () => {
         expect(message.text).not.toContain('<');
     });
 
+    it('sends a code that reads in the inbox preview and copies whole', async () => {
+        useSmtp();
+        sendMail.mockResolvedValue({ messageId: 'm1' });
+
+        await email.sendCodeEmail('friend@example.com', '482913', 'sign_in');
+
+        const message = sendMail.mock.calls[0][0];
+        expect(message.subject).toBe('Your SplitIT sign-in code: 482913');
+        // One unbroken run of digits: a long press copies exactly the code, nothing between them.
+        expect(message.html).toContain('>482913</td>');
+        expect(message.html).toContain('482913 is your SplitIT code. It works for 10 minutes.');
+        expect(message.text).toContain('\n482913\n');
+        expect(message.text).not.toContain('<');
+    });
+
+    it('paints the page on a table, since Gmail drops the styles of <body>', async () => {
+        useSmtp();
+        sendMail.mockResolvedValue({ messageId: 'm1' });
+
+        await email.sendCodeEmail('friend@example.com', '705162', 'confirm_sign_up');
+        await email.sendAlreadyRegisteredEmail('friend@example.com');
+
+        for (const [message] of sendMail.mock.calls) {
+            expect(message.html).toMatch(/<table role="presentation" width="100%"[^>]*bgcolor="#07071a" style="background-color:#07071a;/);
+        }
+    });
+
+    it('says how long a link works, and keeps sentences apart in the plain text', async () => {
+        useSmtp();
+        sendMail.mockResolvedValue({ messageId: 'm1' });
+
+        await email.sendVerificationEmail('friend@example.com', 'token');
+
+        const message = sendMail.mock.calls[0][0];
+        expect(message.html).toContain('The link works for 24 hours');
+        expect(message.text).toContain('The link works for 24 hours.');
+        expect(message.text).toContain('you can ignore this email. No account will be opened');
+    });
+
     it('on port 587 requires the connection to turn encrypted before signing in', async () => {
         useSmtp();
         vi.stubEnv('SMTP_PORT', '587');
