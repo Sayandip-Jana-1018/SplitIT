@@ -1,5 +1,6 @@
 import { planSettlement } from '@/lib/settlementPlanner';
-import { paidBy, type PayerPart } from '@/lib/payers';
+import { expenseSum, sinceSquareStart } from '@/lib/journey';
+import { paidBy, paidByPerson, payersPhrase, type PayerPart } from '@/lib/payers';
 import { isCompletedSettlementStatus } from '@/lib/settlementStatus';
 import { compareCodeUnits } from '@/lib/splits';
 import { formatCurrency } from '@/lib/utils';
@@ -73,6 +74,8 @@ export interface BalanceHistoryEntry {
     delta: number;
     afterBalance: number;
     counterparties: string[];
+    /** The sum behind the change, as one line: "Ravi paid ₹1,200 · your share ₹300". */
+    sum: string;
     explanation: string;
     filterKey: 'all' | 'expenses' | 'settlements' | 'edits';
     beforeRouteSummary: string;
@@ -85,7 +88,30 @@ interface BalanceHistoryCursor {
 }
 
 export type BalanceHistoryFilterKey = BalanceHistoryEntry['filterKey'];
-export type BalanceHistoryDateRange = 'all' | '7d' | '30d';
+/** 'square': since your balance was last square (src/lib/journey.ts). */
+export type BalanceHistoryDateRange = 'square' | 'all' | '7d' | '30d';
+
+/** One point of the line on the Balance Journey's chart: your balance just after a change. */
+interface BalanceSeriesPoint {
+    id: string;
+    at: string;
+    eventType: BalanceHistoryEntry['eventType'];
+    label: string;
+    sum: string;
+    delta: number;
+    balance: number;
+}
+
+/** The chart's line for the chosen time, whatever the list's filter: where it starts, then each change. */
+export interface BalanceSeries {
+    /** Your balance just before the first point. */
+    start: number;
+    points: BalanceSeriesPoint[];
+}
+
+/** The most points a chart gets: the newest ones, beginning where the balance then stood. */
+const SERIES_LIMIT = 400;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 type BalanceDeltaMap = Record<string, number>;
 
@@ -104,6 +130,7 @@ type TimelineEvent = {
     occurredAt: Date;
     deltaByUser: BalanceDeltaMap;
     counterparties: string[];
+    sum: string;
     explanation: string;
 };
 
@@ -308,9 +335,13 @@ export function buildBalanceHistory(params: {
         });
     }
 
+    // The chosen time, oldest first: the chart's line, and the list before its filter and page.
+    const firstInRange = rangeStartIndex(changes, params.dateRange || 'all');
+    const series = params.beforeCreatedAt ? null : buildSeries(changes, firstInRange);
     const filteredChanges = changes
+        .slice(firstInRange)
+        .filter((change) => params.filterKey === undefined || params.filterKey === 'all' || change.filterKey === params.filterKey)
         .sort(compareBalanceHistoryEntriesDesc)
-        .filter((change) => matchesHistoryFilters(change, params.filterKey || 'all', params.dateRange || 'all'))
         .filter((change) => isBeforeHistoryCursor(change, params.beforeCreatedAt || null, params.beforeId || null));
 
     // Settle-up routes are planned only for the page being returned, not for
@@ -338,6 +369,7 @@ export function buildBalanceHistory(params: {
             delta: event.deltaByUser[params.userId] || 0,
             afterBalance: change.afterBalance,
             counterparties: event.counterparties,
+            sum: event.sum,
             explanation: `${event.explanation} ${describeRouteChange(beforeRouteSummary, afterRouteSummary)}`.trim(),
             filterKey: event.filterKey,
             beforeRouteSummary,
@@ -362,6 +394,40 @@ export function buildBalanceHistory(params: {
         entries: limitedEntries,
         hasMore,
         nextCursor,
+        /** Only with the first page: later pages leave the chart as it is. */
+        series,
+    };
+}
+
+type RangeFields = { createdAt: string; beforeBalance: number; afterBalance: number };
+
+/** Where the chosen time begins among the changes, oldest first. */
+function rangeStartIndex(changes: readonly RangeFields[], dateRange: BalanceHistoryDateRange) {
+    if (dateRange === 'all') return 0;
+    if (dateRange === 'square') return sinceSquareStart(changes.map((change) => change.afterBalance));
+    const since = Date.now() - (dateRange === '7d' ? 7 : 30) * DAY_MS;
+    const first = changes.findIndex((change) => new Date(change.createdAt).getTime() >= since);
+    return first === -1 ? changes.length : first;
+}
+
+function buildSeries(
+    changes: readonly (RangeFields & { id: string; event: TimelineEvent })[],
+    firstInRange: number
+): BalanceSeries {
+    const from = Math.max(firstInRange, changes.length - SERIES_LIMIT);
+    const kept = changes.slice(from);
+    return {
+        // Nothing in the time: the line is where the balance has stood since.
+        start: kept[0]?.beforeBalance ?? changes.at(-1)?.afterBalance ?? 0,
+        points: kept.map((change) => ({
+            id: change.id,
+            at: change.createdAt,
+            eventType: change.event.eventType,
+            label: change.event.sourceLabel,
+            sum: change.event.sum,
+            delta: change.afterBalance - change.beforeBalance,
+            balance: change.afterBalance,
+        })),
     };
 }
 
@@ -371,24 +437,6 @@ function compareBalanceHistoryEntriesDesc(a: HistoryOrderFields, b: HistoryOrder
     const timeDiff = new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
     if (timeDiff !== 0) return timeDiff;
     return b.id.localeCompare(a.id);
-}
-
-function matchesHistoryFilters(
-    entry: HistoryOrderFields,
-    filterKey: BalanceHistoryFilterKey,
-    dateRange: BalanceHistoryDateRange
-) {
-    const filterMatches = filterKey === 'all' || entry.filterKey === filterKey;
-    if (!filterMatches) return false;
-
-    if (dateRange === 'all') return true;
-
-    const age = Date.now() - new Date(entry.createdAt).getTime();
-    if (dateRange === '7d') {
-        return age <= 7 * 24 * 60 * 60 * 1000;
-    }
-
-    return age <= 30 * 24 * 60 * 60 * 1000;
 }
 
 function isBeforeHistoryCursor(
@@ -450,7 +498,7 @@ function buildTimelineEvents(params: {
 
         if (entityLogs.length === 0) {
             if (!transaction.deletedAt) {
-                events.push(createTransactionCreateEvent(transaction));
+                events.push(createTransactionCreateEvent(transaction, params.userId, memberNames));
             }
             continue;
         }
@@ -464,7 +512,7 @@ function buildTimelineEvents(params: {
             events.push(createTransactionCreateEvent({
                 ...firstSnapshot,
                 createdAt: transaction.createdAt,
-            }));
+            }, params.userId, memberNames));
         }
 
         for (const log of entityLogs) {
@@ -487,6 +535,7 @@ function buildTimelineEvents(params: {
                 beforeSnapshot || afterSnapshot,
                 memberNames
             );
+            const explanation = describeTransactionAuditEvent(log.action, beforeSnapshot, afterSnapshot, params.userId, memberNames);
 
             events.push({
                 id: `transaction-log-${log.id}`,
@@ -497,7 +546,8 @@ function buildTimelineEvents(params: {
                 occurredAt: log.createdAt,
                 deltaByUser,
                 counterparties,
-                explanation: describeTransactionAuditEvent(log.action, beforeSnapshot, afterSnapshot, params.userId, memberNames),
+                sum: explanation,
+                explanation,
             });
         }
     }
@@ -516,6 +566,7 @@ function buildTimelineEvents(params: {
             occurredAt: settlement.updatedAt,
             deltaByUser: buildSettlementDeltaMap(settlement),
             counterparties: [settlement.fromName, settlement.toName].filter((name) => name !== 'Unknown'),
+            sum: describeSettlementSum(settlement),
             explanation: describeSettlementEvent(settlement, params.userId),
         });
     }
@@ -527,7 +578,11 @@ function buildTimelineEvents(params: {
     });
 }
 
-function createTransactionCreateEvent(snapshot: FinanceTransactionSnapshot) {
+function createTransactionCreateEvent(
+    snapshot: FinanceTransactionSnapshot,
+    userId: string,
+    memberNames: Map<string, string>
+): TimelineEvent {
     return {
         id: `transaction-${snapshot.id}-create`,
         sourceId: snapshot.id,
@@ -537,8 +592,24 @@ function createTransactionCreateEvent(snapshot: FinanceTransactionSnapshot) {
         occurredAt: snapshot.createdAt,
         deltaByUser: buildTransactionDeltaMap(snapshot),
         counterparties: collectTransactionCounterparties(snapshot),
+        sum: describeTransactionSum(snapshot, userId, memberNames),
         explanation: describeTransactionCreateEvent(snapshot),
     };
+}
+
+/** The sum behind an expense for one person: who paid what, and their share (src/lib/journey.ts). */
+function describeTransactionSum(snapshot: FinanceTransactionSnapshot, userId: string, memberNames: Map<string, string>) {
+    const firstName = (id: string) => {
+        if (id === userId) return 'You';
+        const name = memberNames.get(id) ?? (id === snapshot.payerId ? snapshot.payerName : '');
+        return name.trim().split(/\s+/)[0] || 'Someone';
+    };
+    return expenseSum({
+        total: snapshot.amount,
+        paid: paidByPerson(snapshot, userId),
+        share: snapshot.splits.filter((split) => split.userId === userId).reduce((sum, split) => sum + split.amount, 0),
+        payers: payersPhrase(paidBy(snapshot), firstName),
+    }, formatCurrency);
 }
 
 function collectTransactionCounterparties(
@@ -605,6 +676,13 @@ function describeSettlementEvent(
         return `${settlement.fromName} paid you ${formatCurrency(settlement.amount)} via ${settlement.method || 'settlement'}.`;
     }
     return `${settlement.fromName} settled ${formatCurrency(settlement.amount)} with ${settlement.toName}.`;
+}
+
+/** A payment as one line: "₹500 by UPI". */
+function describeSettlementSum(settlement: FinanceSettlementSnapshot) {
+    const method = settlement.method?.trim();
+    if (!method) return formatCurrency(settlement.amount);
+    return `${formatCurrency(settlement.amount)} by ${method.toLowerCase() === 'upi' ? 'UPI' : method.toLowerCase()}`;
 }
 
 function describeRouteChange(beforeRouteSummary: string, afterRouteSummary: string) {

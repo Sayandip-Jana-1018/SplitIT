@@ -5,6 +5,7 @@ import { useParams, useRouter } from 'next/navigation';
 import useSWRInfinite from 'swr/infinite';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRightLeft, ChevronDown, Download, GitBranch, History, PencilLine, Printer, ReceiptText } from 'lucide-react';
+import BalanceJourneyChart, { type JourneyPoint } from '@/components/features/BalanceJourneyChart';
 import Button from '@/components/ui/Button';
 import EmptyState from '@/components/ui/EmptyState';
 import ErrorState from '@/components/ui/ErrorState';
@@ -18,7 +19,7 @@ import { cn, formatCurrency, formatDate } from '@/lib/utils';
 import styles from './journey.module.css';
 
 type FilterKey = 'all' | 'expenses' | 'settlements' | 'edits';
-type DateRangeKey = 'all' | '7d' | '30d';
+type DateRangeKey = 'square' | 'all' | '7d' | '30d';
 
 interface BalanceHistoryCursor {
     beforeCreatedAt: string;
@@ -35,6 +36,8 @@ interface BalanceHistoryEntry {
     delta: number;
     afterBalance: number;
     counterparties: string[];
+    /** The sum behind the change: "Ravi paid ₹1,200 · your share ₹300". */
+    sum: string;
     explanation: string;
     filterKey: FilterKey;
     beforeRouteSummary: string;
@@ -50,6 +53,8 @@ interface BalanceHistoryResponse {
     hasMore: boolean;
     nextCursor: BalanceHistoryCursor | null;
     entries: BalanceHistoryEntry[];
+    /** The chart's line for the chosen time, on the first page only. */
+    series: { start: number; points: JourneyPoint[] } | null;
 }
 
 const FILTER_OPTIONS: { value: FilterKey; label: string }[] = [
@@ -59,10 +64,12 @@ const FILTER_OPTIONS: { value: FilterKey; label: string }[] = [
     { value: 'edits', label: 'Edits' },
 ];
 
-const DATE_RANGES: { key: DateRangeKey; label: string }[] = [
-    { key: 'all', label: 'All time' },
-    { key: '7d', label: 'Last 7 days' },
-    { key: '30d', label: 'Last 30 days' },
+// "Since square" first, and the default: the line starts at zero and every change on it adds up to now.
+const DATE_RANGES: { key: DateRangeKey; label: string; began: string }[] = [
+    { key: 'square', label: 'Since square', began: 'Last square' },
+    { key: 'all', label: 'All time', began: 'Where it started' },
+    { key: '30d', label: 'Last 30 days', began: '30 days ago' },
+    { key: '7d', label: 'Last 7 days', began: '7 days ago' },
 ];
 
 const EVENT_META = {
@@ -84,7 +91,7 @@ export default function GroupJourneyPage() {
     const exportEnabled = isFeatureEnabled('balanceJourneyExport');
 
     const [activeFilter, setActiveFilter] = useState<FilterKey>('all');
-    const [dateRange, setDateRange] = useState<DateRangeKey>('all');
+    const [dateRange, setDateRange] = useState<DateRangeKey>('square');
     // undefined → latest entry open by default; null → everything collapsed
     const [expanded, setExpanded] = useState<string | null | undefined>(undefined);
 
@@ -174,6 +181,7 @@ export default function GroupJourneyPage() {
 
     const balance = firstPage.currentBalance;
     const weekCount = firstPage.changeCountThisWeek;
+    const series = firstPage.series;
 
     const exportCsv = () => exportBalanceHistoryAsCSV({
         groupName: firstPage.group.name,
@@ -257,6 +265,18 @@ export default function GroupJourneyPage() {
             </div>
 
             <div className={styles.main}>
+                {/* ── The line ── */}
+                {series && series.points.length > 0 && (
+                    <StaggerItem>
+                        <BalanceJourneyChart
+                            key={dateRange}
+                            start={series.start}
+                            points={series.points}
+                            began={DATE_RANGES.find((range) => range.key === dateRange)?.began ?? ''}
+                        />
+                    </StaggerItem>
+                )}
+
                 {/* ── Timeline ── */}
                 <StaggerItem>
                     {entries.length === 0 ? (
@@ -288,6 +308,7 @@ export default function GroupJourneyPage() {
                                                 <IconTile tone={meta.tone} size={38}><meta.Icon size={17} /></IconTile>
                                                 <span className={styles.cardText}>
                                                     <span className={styles.cardTitle}>{entry.sourceLabel}</span>
+                                                    {entry.sum && <span className={styles.cardSum}>{entry.sum}</span>}
                                                     <span className={styles.cardSub}>
                                                         {index === 0 && <Tag tone="accent">Latest</Tag>}
                                                         {meta.label} · {formatDate(entry.createdAt)}

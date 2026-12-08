@@ -263,6 +263,11 @@ export interface ActivityItem {
     yours: number;
     /** The whole expense, or the payment. */
     amount: number;
+    /** What you paid towards an expense, and your share of it (both 0 for a payment): its sum (src/lib/journey.ts). */
+    paid: number;
+    share: number;
+    /** Who paid an expense, as a phrase: "Ravi", "You and Ravi" ('' for a payment). */
+    payers: string;
     /** Everyone it involves, by first name ("You" for you): for search. */
     who: string[];
     at: Date;
@@ -278,7 +283,7 @@ export function activity(ledger: Ledger, groupId?: string): ActivityItem[] {
         const paid = paidByPerson(expense, ME);
         const payer = payersPhrase(paidBy(expense), (id) => (id === ME ? 'You' : first(id)));
         const who = [...new Set([...paidBy(expense).map((part) => part.userId), ...expense.splits.map((split) => split.userId)])].map((id) => (id === ME ? 'You' : first(id)));
-        items.push({ id: expense.id, kind: 'expense', title: expense.title, groupId: expense.groupId, note: expense.pending ? 'Sending…' : `${payer} paid`, category: expense.category, yours: paid - share, amount: expense.amount, who, at: expense.createdAt });
+        items.push({ id: expense.id, kind: 'expense', title: expense.title, groupId: expense.groupId, note: expense.pending ? 'Sending…' : `${payer} paid`, category: expense.category, yours: paid - share, amount: expense.amount, paid, share, payers: payer, who, at: expense.createdAt });
     }
     for (const settlement of ledger.settlements) {
         if (groupId && settlement.groupId !== groupId) continue;
@@ -288,7 +293,7 @@ export function activity(ledger: Ledger, groupId?: string): ActivityItem[] {
         const title = settlement.toId === ME ? `${first(settlement.fromId)} paid you back` : settlement.fromId === ME ? `You paid ${first(settlement.toId)}` : `${first(settlement.fromId)} paid ${first(settlement.toId)}`;
         const note = settlement.pending ? 'Sending…' : done ? (settlement.method === 'cash' ? 'Settled in cash' : 'Settled by UPI') : 'Waiting to be confirmed';
         const who = [settlement.fromId, settlement.toId].map((id) => (id === ME ? 'You' : first(id)));
-        items.push({ id: settlement.id, kind: 'settlement', title, groupId: settlement.groupId, note, category: 'settlement', yours, amount: settlement.amount, who, at: settlement.createdAt });
+        items.push({ id: settlement.id, kind: 'settlement', title, groupId: settlement.groupId, note, category: 'settlement', yours, amount: settlement.amount, paid: 0, share: 0, payers: '', who, at: settlement.createdAt });
     }
     return items.sort((a, b) => b.at.getTime() - a.at.getTime());
 }

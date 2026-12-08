@@ -3,7 +3,7 @@ import { categoriesUsed, findActivity } from '../../apps/mobile/src/data/find';
 import { activity, seedLedger, type ActivityItem } from '../../apps/mobile/src/data/ledger';
 
 const at = (day: number) => new Date(Date.UTC(2026, 10, day, 12));
-const item = (over: Partial<ActivityItem> & Pick<ActivityItem, 'id' | 'title'>): ActivityItem => ({ kind: 'expense', groupId: 'goa', note: '', category: 'food', yours: 0, amount: 100, who: ['You'], at: at(1), ...over });
+const item = (over: Partial<ActivityItem> & Pick<ActivityItem, 'id' | 'title'>): ActivityItem => ({ kind: 'expense', groupId: 'goa', note: '', category: 'food', yours: 0, amount: 100, paid: 0, share: 0, payers: '', who: ['You'], at: at(1), ...over });
 
 const items = [
     item({ id: 'a', title: 'Beach shack dinner', category: 'food', amount: 4800, who: ['You', 'Ravi', 'Meera'], at: at(5) }),

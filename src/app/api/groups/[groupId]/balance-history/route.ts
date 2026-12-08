@@ -195,6 +195,7 @@ export async function GET(
             entries: history.entries,
             hasMore: history.hasMore,
             nextCursor: history.nextCursor,
+            series: history.series,
         });
     } catch (error) {
         logger.error('Balance history error', { err: error });
@@ -215,6 +216,7 @@ function parseFilterKey(value: string | null): BalanceHistoryFilterKey {
 
 function parseDateRange(value: string | null): BalanceHistoryDateRange {
     switch (value) {
+        case 'square':
         case '7d':
         case '30d':
             return value;

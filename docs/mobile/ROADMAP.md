@@ -289,11 +289,20 @@ I stop and report at the end of each phase, and start the next only when you say
 | 3 | Notifications and reliability | ✅ A push reached your phone; the restore drill passed (15 November) |
 | 4 | The full app: every website screen, the core loop | Code done 19 November: settle-up map and every web screen on the phone; the pretend trip passes as a test. Left: the trip by hand on your phone |
 | 5 | Smart input and auto-capture | Started 21 November: receipt scans work again (Gemini) on the website and the phone, item-by-item splits, voice, share and paste, UPI QR pay-and-split, reading on the phone, payment capture with its inbox (27 November). Left: tuning from your test week |
-| 6 | Missing money features | Started 27 November, during Phase 5's test week. Ledger tests hold for every new case |
+| 6 | Missing money features | Steps 1 to 4 done (placeholders, several payers, personal, recurring, 27 November to 7 December). Steps 5 to 11 skipped by you on 8 December; step 12, the Balance Journey made clear, done 8 December |
 | 7 | The delight layer | Gamification and the last moments, inside budget |
-| 8 | Hardening | Security, privacy, accessibility reports with no high issues; a real signing key |
-| 9 | iPhone | All flows pass on the simulator |
+| 8 | Hardening | Security, privacy, accessibility reports with no high issues (the signing key came early, in Phase 6) |
+| 9 | iPhone | All flows pass on the simulator. Until Apple's membership, the website on the home screen is the iPhone app |
 | 10 | Launch kit and rehearsal | **Launch-ready. Stop here.** |
+
+**The order from 8 December, as you chose:**
+
+1. **The Balance Journey made clear** (Phase 6's last piece, below).
+2. **Loose ends:** the phone's own notifier still treats gift-card refunds as payments (fixed with the next APK); payment capture tuned from your test week and HDFC's app checked before HDFC stops UPI SMS alerts on 1 January 2027, only while you still use the Android phone (capture is Android only).
+3. **Phase 7, the delight layer,** then **Phase 8, hardening** (the app's size, 77 MB, and the website's error tracking move there).
+4. **Later:** Phase 9 (the native iPhone app, after Apple's membership) and Phase 10 (the launch kit).
+
+**Skipped on 8 December** (any can come back): scheduled reminders and the WhatsApp card, comments and edit history with undo, trip budgets, other currencies, the Splitwise import, app lock, and the Balance Journey as a PDF on the phone (the website's Print already saves one). Already done in the meantime: the Liquid and Static looks (1 December, Calm removed), the iPhone home-screen app with notifications and UPI app buttons, and recurring expenses (7 December).
 
 **Replanned on 14 November, at your request:** a real, usable app with real accounts comes first (Phase 2), then notifications (3), then every website screen built on real data (4), so no screen is built twice. Phone-number sign-in is out: SMS codes need a billing account on Firebase since September 2024. Free sign-in codes by email take its place. Phases 3 onward keep their old content under new numbers.
 
@@ -452,13 +461,14 @@ The phone already keeps every group whole (people, expenses, settlements), so li
 3. ✅ **A personal bucket** (live 1 December): payments that are only yours, kept apart from groups and every balance, seen by no one else. A `PersonalExpense` table (additive migration, applied by your approval; the live balances' fingerprint was identical before and after), one service for both (`src/lib/services/personal.ts`), saves safe to repeat by key or by a captured payment's UPI reference; in your data export, deleted with the account. Phone: Personal as the first choice of group on Add expense, a Personal screen (from Groups), Insights as All / Groups / Personal, and Personal on a captured payment in one tap; saved on the phone first, like everything else. Website: Personal in the composer's group picker, a Personal page with change and delete, and a Personal chip in Insights.
 4. ✅ **Recurring expenses** (7 December): rent, Wi-Fi and subscriptions added on their day. Repeat (weekly, monthly, yearly) on a new expense, on the website and the phone, added again as that one was paid and split; a group's is added as whoever set it up, and pauses itself, saying why, if someone in it leaves the group (it resumes shared equally). Suggestions from your own spending: the same name and amount a week, a month or a year apart ("Netflix, ₹649, seen 3 times"), taken up in one tap. A `RecurringExpense` table (one additive migration with the website notifications' table); days counted in India time, months from the first day so a 31st comes back after a short month (`src/lib/recurring.ts`, property-tested); each day added once however many runs overlap (a conditional advance and a key per occurrence). Added by a daily Vercel cron at 06:00 IST, and caught up whenever the list or the phone's sync is read. Website: `/recurring` (total a month, suggestions, pause, resume, a new amount that keeps everyone's share in proportion, delete). Phone: Repeat on Add, a Recurring screen from Groups and Personal; pushes "🔁 Rent added" open it.
     - ✅ **The iPhone, without an App Store build** (7 December, after you moved to an iPhone): the website installed from Safari's Share menu (Add to Home Screen) is the iPhone app for now. Its pay sheet shows GPay, PhonePe and Paytm buttons on Apple devices, where `upi://` opens nothing, and it gets notifications: Web Push (RFC 8291 encryption and VAPID on Node's own crypto, checked against the RFC's worked example), turned on from Settings with a tap (iOS 16.4 and later, home-screen app only), sent alongside the phone pushes, and cleared by signing out everywhere or deleting the account. Phase 8's native iPhone build waits for an Apple membership.
-5. **Reminders that work in India:** scheduled reminders, and a WhatsApp card with your UPI QR.
-6. **Comments on an expense, its edit history, and undo** (the AuditLog already records changes).
-7. **Trip budget and daily burn.**
-8. **Other currencies,** with the rate kept on each expense.
-9. **Import from Splitwise** (its CSV export).
-10. **App lock** with fingerprint or face, hide amounts, and a blurred app switcher.
-11. **The Balance Journey as a PDF** (the website's print page, on the phone).
+5. ~~Reminders that work in India: scheduled reminders, and a WhatsApp card with your UPI QR.~~ Skipped (8 December): Settle's Remind already sends a push, a notification and a chat message.
+6. ~~Comments on an expense, its edit history, and undo.~~ Skipped (8 December).
+7. ~~Trip budget and daily burn.~~ Skipped (8 December).
+8. ~~Other currencies, with the rate kept on each expense.~~ Skipped (8 December).
+9. ~~Import from Splitwise (its CSV export).~~ Skipped (8 December).
+10. ~~App lock with fingerprint or face, hide amounts, and a blurred app switcher.~~ Skipped (8 December).
+11. ~~The Balance Journey as a PDF on the phone.~~ Skipped (8 December): the website's Print already saves a PDF, and the website is the iPhone app.
+12. **The Balance Journey made clear** (instead of 11, on the website and the phone, no database change): it opens on **Since square**, the steps that add up exactly to what you owe now (if you're square now, the stretch that ended in settling); every expense says how its change was worked out ("Ravi paid ₹1,200 · your share ₹300"); the graph is green while you're owed and red while you owe, with "All square" on the zero line and dates at its ends; and the website gets the same graph above its list. All time, 30 days and 7 days stay as choices. A 7-day default was weighed and turned down: a debt from three weeks ago still counts, and a quiet group would open empty. **Done 8 December:** the rules are shared (src/lib/journey.ts), the server sends each change's sum and the chart's line (`dateRange=square`, `series`), and the phone gets it over the air. The line uses each look's own money colours, as you asked for money on 3 November: green and red on Static, the bright accent and a dimmer white on Liquid.
 
 ### The old plan's Phase 3: core loop (now part of Phase 4)
 
@@ -468,7 +478,7 @@ The phone already keeps every group whole (people, expenses, settlements), so li
   - Pretend trip: add 30 expenses in airplane mode, reconnect, and the phone, web and server agree to the paisa.
 - **Your part:** run a real expense week with someone on it.
 
-### Phase 4: auto-capture and smart input
+### The old plan's Phase 4: auto-capture and smart input (now Phase 5)
 
 - **First, the two proofs moved here from the old Phase 0:** a tiny capture app on your phone for a week, which masks each alert before storing it, and ₹1 UPI test payments between your own accounts. Their answers shape the rest of this phase. Please don't paste raw bank messages into chat.
 - Everything in section 7, plus QR pay-and-split, share target, ML Kit OCR, native voice, clipboard.
@@ -478,34 +488,37 @@ The phone already keeps every group whole (people, expenses, settlements), so li
   - A test proves no raw text leaves the phone.
   - Kill switch works; no battery or wake-lock flags over a week.
 
-### Phase 5: missing money features
+### The old plan's Phase 5: missing money features (now Phase 6)
 
 - The Phase 5 rows in section 8.
 - **Exit test:** property tests cover multi-payer, placeholders and currency; existing data audits unchanged; a placeholder claim moves history correctly.
 
-### Phase 6: the delight layer
+### Phase 7: the delight layer
 
 - Real-time 3D on capable phones and fallbacks elsewhere; full transition set; XP, streaks, quests, stickers, skins; trip recap; widget and tile.
-- **Exit test:** budgets hold on the low tier; every effect has a Calm version; server tests show XP can't be farmed by adding and deleting expenses.
+- On the website too, since the website is the iPhone app for now (the widget and the quick tile are Android only).
+- **Exit test:** budgets hold on the low tier; every effect has a Static (and reduced-motion) version; server tests show XP can't be farmed by adding and deleting expenses.
 
-### Phase 7: hardening
+### Phase 8: hardening
 
 - **Security:** OWASP's mobile checklist as the review guide, token handling, dependency and secret scans.
 - **Privacy:** notices, consent records, withdrawal, retention, a grievance contact, following India's DPDP rules, whose main duties start on 13 May 2027.
 - **Accessibility:** TalkBack, 200% font scale, colour-blind checks.
 - **Failure drills:** no network, server down, slow network, expired session, app killed mid-sync.
+- **Moved here from the loose ends:** the APK's size (77 MB: Skia 14, ML Kit 12, the JavaScript 9) down towards 40 to 45 MB, and error tracking for the website (Sentry, kept apart from its OpenTelemetry setup).
 - **Also:** landing page, Privacy, Terms and account-deletion pages, English text finalised for translation.
 - **Exit test:** written reports with no high issues open; two weeks of real use with at least 99.5% crash-free sessions; memory under Play's lines.
 - **Advice:** have a lawyer read the privacy text before real launch. I can draft it, but it isn't legal advice.
 
-### Phase 8: iPhone
+### Phase 9: iPhone
 
+- **Until then (decided 7 December):** the website added to the home screen is the iPhone app, with notifications (Web Push) and GPay, PhonePe and Paytm buttons.
 - Swift share extension, App Intents, Shortcuts recipe, widgets, Sign in with Apple, push.
 - CI runs all flows on an iOS simulator. macOS runners are free while the repo stays public.
 - **Exit test:** flow suite green on the simulator, with screenshots reviewed.
 - **Can't be proven until you buy Apple's membership:** push on a real device, Sign in with Apple, TestFlight.
 
-### Phase 9: launch kit and rehearsal
+### Phase 10: launch kit and rehearsal
 
 - Signed Android App Bundle from CI, with safe custody of the upload key.
 - Store listing text, screenshots and video; Data Safety answers; capture disclosure and review demo video; `LAUNCH.md`.

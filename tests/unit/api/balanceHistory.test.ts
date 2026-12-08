@@ -35,8 +35,8 @@ const expense = (id: string) => ({
     ],
 });
 
-const history = () => GET(
-    new Request(`http://localhost/api/groups/${ids.group}/balance-history?limit=10`),
+const history = (query = '') => GET(
+    new Request(`http://localhost/api/groups/${ids.group}/balance-history?limit=10${query}`),
     { params: Promise.resolve({ groupId: ids.group }) }
 );
 
@@ -82,5 +82,20 @@ describe('GET /api/groups/:groupId/balance-history', () => {
 
         expect(body.currentBalance).toBe(600);
         expect(body.entries).toHaveLength(2);
+    });
+
+    it('sends the chart line since you were last square, and the sum of each step', async () => {
+        const body = await (await history('&dateRange=square')).json();
+
+        expect(body.entries[0].sum).toBe('You paid ₹6 · your share ₹3');
+        expect(body.series.start).toBe(0);
+        expect(body.series.points.map((point: { balance: number }) => point.balance)).toEqual([300, 600]);
+    });
+
+    it('leaves the chart out of later pages', async () => {
+        const body = await (await history('&beforeCreatedAt=2026-09-21T00:00:00.000Z&beforeId=zzz')).json();
+
+        expect(body.entries).toHaveLength(2);
+        expect(body.series).toBeNull();
     });
 });

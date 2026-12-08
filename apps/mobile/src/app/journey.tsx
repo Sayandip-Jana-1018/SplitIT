@@ -1,16 +1,20 @@
 /**
  * Balance Journey: how your balance got to where it is, one expense or payment at a time. The
- * line draws itself in; tap anywhere on it to see which expense moved it and by how much. Across
- * every group, or one group with ?group=.
+ * line draws itself in; tap anywhere on it to see which expense moved it, the sum behind it, and
+ * where it left you. Across every group, or one group with ?group=.
  *
- * As on the website: all time, or the last 30 or 7 days (the line then starts where your balance
- * stood when that began), and the steps underneath can be only expenses or only payments.
+ * It opens on "Since square": the steps since your balance was last back to zero (square now, the
+ * stretch that ended in squaring up), so the line starts at zero and every step on it adds up to
+ * where you stand. All time and the last 30 or 7 days are a tap away, as on the website, and the
+ * steps underneath can be only expenses or only payments. The line is the money-in colour while
+ * you are owed and the money-out colour while you owe, with the zero line marked "All square".
  */
-import { Canvas, Circle, DashPathEffect, Group, LinearGradient, Path, Skia, vec } from '@shopify/react-native-skia';
+import { Canvas, Circle, DashPathEffect, Group, Path, Skia } from '@shopify/react-native-skia';
 import { useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { View, type LayoutChangeEvent } from 'react-native';
 import { Easing, useDerivedValue, useSharedValue, withTiming } from 'react-native-reanimated';
+import { balanceWords, expenseSum, nearestPoint, plotJourney, sinceSquareStart } from '@shared/journey';
 import { activity, type ActivityItem } from '~/data/ledger';
 import { useLedger } from '~/data/LedgerProvider';
 import { GlassSurface } from '~/glass/GlassSurface';
@@ -25,7 +29,7 @@ import { Screen } from '~/ui/Screen';
 import { Segmented } from '~/ui/Segmented';
 import { Text } from '~/ui/Text';
 import { CategoryTile } from '~/ui/Tile';
-import { when } from '~/ui/time';
+import { dayHeading, when } from '~/ui/time';
 
 interface Step extends ActivityItem {
     /** What it did to your balance: an expense you paid for raises it, a payment you received lowers it. */
@@ -34,16 +38,18 @@ interface Step extends ActivityItem {
     after: number;
 }
 
-type Period = 'all' | '30d' | '7d';
+type Period = 'square' | 'all' | '30d' | '7d';
 type Kind = 'all' | 'expense' | 'settlement';
-const DAYS: Record<Period, number> = { all: 0, '30d': 30, '7d': 7 };
+const DAYS: Record<Period, number> = { square: 0, all: 0, '30d': 30, '7d': 7 };
+const BEGAN: Record<Period, string> = { square: 'Last square', all: 'Where it started', '30d': '30 days ago', '7d': '7 days ago' };
 
 const CHART_H = 210;
 const PAD_X = 14;
 const PAD_Y = 18;
 
-/** 'rgb(1, 2, 3)' at an alpha, for the fill under the line. */
-const fade = (color: string, alpha: number) => (color.startsWith('rgb(') ? color.replace('rgb(', 'rgba(').replace(')', `, ${alpha})`) : color);
+/** The arithmetic behind a step, as one line: "Ravi paid ₹1,200.00 · your share ₹300.00", "₹500.00 · Settled by UPI". */
+const sumOf = (step: Step) =>
+    step.kind === 'expense' ? expenseSum({ total: step.amount, paid: step.paid, share: step.share, payers: step.payers }, (paise) => rupees(paise)) : `${rupees(step.amount)} · ${step.note}`;
 
 export default function Journey() {
     const params = useLocalSearchParams<{ group?: string }>();
@@ -51,7 +57,7 @@ export default function Journey() {
     const { ledger } = useLedger();
     const group = ledger.groups.find((candidate) => candidate.id === params.group);
     const [width, setWidth] = useState(0);
-    const [period, setPeriod] = useState<Period>('all');
+    const [period, setPeriod] = useState<Period>('square');
     // When the chosen period began, worked out as it is chosen.
     const [since, setSince] = useState(0);
     const [kind, setKind] = useState<Kind>('all');
@@ -72,6 +78,7 @@ export default function Journey() {
     // The period's steps, and the balance just before the first of them.
     const { steps, start } = useMemo(() => {
         if (period === 'all') return { steps: allSteps, start: 0 };
+        if (period === 'square') return { steps: allSteps.slice(sinceSquareStart(allSteps.map((step) => step.after))), start: 0 };
         const first = allSteps.findIndex((entry) => entry.at.getTime() >= since);
         if (first === -1) return { steps: [], start: now };
         return { steps: allSteps.slice(first), start: first === 0 ? 0 : allSteps[first - 1].after };
@@ -80,21 +87,9 @@ export default function Journey() {
     const [selected, setSelected] = useState<number | null>(null);
     const chosen = selected === null ? steps.length : Math.min(selected, steps.length);
 
-    // The points: where it started (nothing), then the balance after each step.
+    // The points: where it started, then the balance after each step; the line, and the area between it and zero.
     const chart = useMemo(() => {
-        const values = [start, ...steps.map((step) => step.after)];
-        let low = Math.min(0, ...values);
-        let high = Math.max(0, ...values);
-        if (high === low) high = low + 1;
-        const span = high - low;
-        low -= span * 0.08;
-        high += span * 0.08;
-        const inner = Math.max(1, width - PAD_X * 2);
-        const x = (index: number) => PAD_X + (values.length === 1 ? inner / 2 : (index * inner) / (values.length - 1));
-        const y = (value: number) => PAD_Y + ((high - value) / (high - low)) * (CHART_H - PAD_Y * 2);
-        const points = values.map((value, index) => ({ x: x(index), y: y(value) }));
-
-        // The same smooth curve, twice: once as the line, once closed down to the bottom as the fill.
+        const { points, zeroY } = plotJourney([start, ...steps.map((step) => step.after)], { width, height: CHART_H, padX: PAD_X, padY: PAD_Y });
         const curve = (builder: ReturnType<typeof Skia.PathBuilder.Make>) => {
             points.forEach((point, index) => {
                 if (index === 0) {
@@ -108,9 +103,12 @@ export default function Journey() {
             return builder;
         };
         const line = curve(Skia.PathBuilder.Make()).detach();
-        const area = curve(Skia.PathBuilder.Make()).lineTo(points.at(-1)!.x, CHART_H).lineTo(points[0].x, CHART_H).close().detach();
-        const zero = Skia.PathBuilder.Make().moveTo(PAD_X, y(0)).lineTo(width - PAD_X, y(0)).detach();
-        return { points, line, area, zero };
+        const area = curve(Skia.PathBuilder.Make()).lineTo(points.at(-1)!.x, zeroY).lineTo(points[0].x, zeroY).close().detach();
+        const zero = Skia.PathBuilder.Make().moveTo(PAD_X, zeroY).lineTo(width - PAD_X, zeroY).detach();
+        // Above zero you are owed, below it you owe: each half keeps to its own colour.
+        const above = Skia.XYWHRect(0, 0, width, zeroY);
+        const below = Skia.XYWHRect(0, zeroY, width, CHART_H - zeroY);
+        return { points, zeroY, line, area, zero, above, below };
     }, [steps, start, width]);
 
     const progress = useSharedValue(calm ? 1 : 0);
@@ -122,16 +120,17 @@ export default function Journey() {
     const fill = useDerivedValue(() => progress.value);
 
     const choose = (x: number) => {
-        if (chart.points.length < 2) return;
-        const gap = chart.points[1].x - chart.points[0].x;
-        const index = Math.max(0, Math.min(chart.points.length - 1, Math.round((x - PAD_X) / gap)));
+        const index = nearestPoint(chart.points, x);
+        if (chart.points.length < 2 || index < 0) return;
         tap();
         setSelected(index);
     };
 
     const step = chosen > 0 ? steps[chosen - 1] : null;
     const point = chart.points[chosen];
+    const pointBalance = step ? step.after : start;
     const groupName = (id: string) => ledger.groups.find((candidate) => candidate.id === id)?.name ?? '';
+    const money = (paise: number) => rupees(paise);
 
     return (
         <Screen tabBar={false}>
@@ -146,7 +145,9 @@ export default function Journey() {
 
             {allSteps.length > 0 ? (
                 <Segmented
+                    compact
                     options={[
+                        { id: 'square', label: 'Since square' },
                         { id: 'all', label: 'All time' },
                         { id: '30d', label: '30 days' },
                         { id: '7d', label: '7 days' },
@@ -163,16 +164,19 @@ export default function Journey() {
             {allSteps.length === 0 ? (
                 <EmptyState emoji="🧭" title="Your journey starts here" hint="Add an expense or a payment, and every one of them moves this line." />
             ) : steps.length === 0 ? (
-                <EmptyState emoji="🌙" title={`Nothing in the last ${DAYS[period]} days`} hint="No expense or payment moved your balance in that time." />
+                <EmptyState emoji="🌙" title={`Nothing in the last ${DAYS[period]} days`} hint={`No expense or payment moved your balance in that time. ${balanceWords(start, money)}.`} />
             ) : (
                 <>
-                    <GlassSurface style={{ paddingTop: 14, paddingBottom: 8, paddingHorizontal: 6, gap: 6 }}>
-                        <View style={{ minHeight: 40, paddingHorizontal: 10, gap: 2 }} accessibilityLiveRegion="polite">
+                    <GlassSurface style={{ paddingTop: 14, paddingBottom: 10, paddingHorizontal: 6, gap: 6 }}>
+                        <View style={{ minHeight: 58, paddingHorizontal: 10, gap: 2 }} accessibilityLiveRegion="polite">
                             <Text variant="label" numberOfLines={1}>
-                                {step ? `${categoryEmoji(step.category)} ${step.title}` : period === 'all' ? 'Where it started' : `${DAYS[period]} days ago`}
+                                {step ? `${categoryEmoji(step.category)} ${step.title}` : BEGAN[period]}
                             </Text>
-                            <Text variant="caption" tone="secondary" tabular>
-                                {step ? `${rupees(step.delta, { sign: true })} → ${rupees(step.after, { sign: true })} · ${when(step.at)}` : start === 0 ? 'Nothing owed either way' : `${start > 0 ? 'You were owed' : 'You owed'} ${rupees(Math.abs(start))}`}
+                            <Text variant="caption" tone="secondary" numberOfLines={1}>
+                                {step ? sumOf(step) : steps[0] ? `Before ${dayHeading(steps[0].at)}` : ''}
+                            </Text>
+                            <Text variant="caption" tone={pointBalance < 0 ? 'out' : 'in'} weight="bold" tabular numberOfLines={1}>
+                                {step ? `${rupees(step.delta, { sign: true })} → ${balanceWords(step.after, money)}` : balanceWords(start, money)}
                             </Text>
                         </View>
                         <View
@@ -182,7 +186,7 @@ export default function Journey() {
                             accessible
                             accessibilityRole="adjustable"
                             accessibilityLabel="Your balance over time"
-                            accessibilityValue={{ text: step ? `${step.title}, ${rupees(step.after, { sign: true })}` : 'Start' }}
+                            accessibilityValue={{ text: step ? `${step.title}, ${balanceWords(step.after, money)}` : `${BEGAN[period]}, ${balanceWords(start, money)}` }}
                             accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
                             onAccessibilityAction={(event) => setSelected(Math.max(0, Math.min(steps.length, chosen + (event.nativeEvent.actionName === 'increment' ? 1 : -1))))}
                         >
@@ -192,25 +196,48 @@ export default function Journey() {
                                         <DashPathEffect intervals={[4, 6]} />
                                     </Path>
                                     <Group opacity={fill}>
-                                        <Path path={chart.area}>
-                                            <LinearGradient start={vec(0, 0)} end={vec(0, CHART_H)} colors={[fade(tokens.accentText, 0.38), fade(tokens.accentText, 0)]} />
-                                        </Path>
+                                        <Group clip={chart.above}>
+                                            <Path path={chart.area} color={tokens.moneyIn} opacity={0.22} />
+                                        </Group>
+                                        <Group clip={chart.below}>
+                                            <Path path={chart.area} color={tokens.moneyOut} opacity={0.16} />
+                                        </Group>
                                     </Group>
-                                    <Path path={chart.line} style="stroke" strokeWidth={3} strokeCap="round" strokeJoin="round" color={tokens.accentText} start={0} end={progress} />
+                                    <Group clip={chart.above}>
+                                        <Path path={chart.line} style="stroke" strokeWidth={3} strokeCap="round" strokeJoin="round" color={tokens.moneyIn} start={0} end={progress} />
+                                    </Group>
+                                    <Group clip={chart.below}>
+                                        <Path path={chart.line} style="stroke" strokeWidth={3} strokeCap="round" strokeJoin="round" color={tokens.moneyOut} start={0} end={progress} />
+                                    </Group>
                                     <Group opacity={fill}>
                                         {chart.points.map((dot, index) => (
-                                            <Circle key={index} cx={dot.x} cy={dot.y} r={3} color={tokens.fg} opacity={0.75} />
+                                            <Circle key={index} cx={dot.x} cy={dot.y} r={3} color={tokens.fg} opacity={0.7} />
                                         ))}
                                         {point ? (
                                             <>
-                                                <Circle cx={point.x} cy={point.y} r={13} color={fade(tokens.accentText, 0.25)} />
-                                                <Circle cx={point.x} cy={point.y} r={6.5} color={tokens.accentText} />
+                                                <Circle cx={point.x} cy={point.y} r={13} color={pointBalance < 0 ? tokens.moneyOut : tokens.moneyIn} opacity={0.25} />
+                                                <Circle cx={point.x} cy={point.y} r={6.5} color={pointBalance < 0 ? tokens.moneyOut : tokens.moneyIn} />
                                                 <Circle cx={point.x} cy={point.y} r={2.5} color={tokens.fg} />
                                             </>
                                         ) : null}
                                     </Group>
                                 </Canvas>
                             ) : null}
+                            {width > 0 ? (
+                                <View pointerEvents="none" style={{ position: 'absolute', right: PAD_X, top: Math.max(0, Math.min(CHART_H - 16, chart.zeroY - 17)) }}>
+                                    <Text variant="caption" tone="muted" weight="bold">
+                                        All square
+                                    </Text>
+                                </View>
+                            ) : null}
+                        </View>
+                        <View style={{ flexDirection: 'row', justifyContent: 'space-between', paddingHorizontal: PAD_X - 4 }}>
+                            <Text variant="caption" tone="muted" align="left">
+                                {dayHeading(steps[0].at)}
+                            </Text>
+                            <Text variant="caption" tone="muted" align="right">
+                                {dayHeading(steps.at(-1)!.at)}
+                            </Text>
                         </View>
                     </GlassSurface>
 
@@ -241,7 +268,10 @@ export default function Journey() {
                                         <Text variant="label" align="left" numberOfLines={1}>
                                             {entry.title}
                                         </Text>
-                                        <Text variant="caption" tone="secondary" align="left" numberOfLines={1}>
+                                        <Text variant="caption" tone="secondary" align="left" numberOfLines={2}>
+                                            {sumOf(entry)}
+                                        </Text>
+                                        <Text variant="caption" tone="muted" align="left" numberOfLines={1}>
                                             {group ? when(entry.at) : `${groupName(entry.groupId)} · ${when(entry.at)}`}
                                         </Text>
                                     </View>
