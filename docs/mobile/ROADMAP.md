@@ -297,8 +297,8 @@ I stop and report at the end of each phase, and start the next only when you say
 
 **The order from 8 December, as you chose:**
 
-1. **The Balance Journey made clear** (Phase 6's last piece, below).
-2. **Loose ends:** the phone's own notifier still treats gift-card refunds as payments (fixed with the next APK); payment capture tuned from your test week and HDFC's app checked before HDFC stops UPI SMS alerts on 1 January 2027, only while you still use the Android phone (capture is Android only).
+1. **The Balance Journey made clear** (Phase 6's last piece, below). Done 8 December.
+2. **Loose ends.** Done 8 December. You use the website on your iPhone; your friends use the Android app. So: the phone's own "₹450 sent" notification now refuses exactly what the app's reader refuses (gift-card refunds were the gap), and a test reads the Kotlin file and fails if the two lists ever part; it ships in the next APK, which the app offers to friends by itself. OnePlus's older SMS app joined the apps capture reads (Xiaomi, Redmi, POCO, Oppo and Realme already share `com.android.mms`), over the air. Dropped, as they needed your own Android phone: tuning from your test week and checking HDFC's app before HDFC stops UPI SMS alerts on 1 January 2027 (HDFC's app stays on the list; if a friend's bank words its alerts in a way capture misses, the masked copy shared from Payment capture shows it, marked "worded like one").
 3. **Phase 7, the delight layer,** then **Phase 8, hardening** (the app's size, 77 MB, and the website's error tracking move there).
 4. **Later:** Phase 9 (the native iPhone app, after Apple's membership) and Phase 10 (the launch kit).
 

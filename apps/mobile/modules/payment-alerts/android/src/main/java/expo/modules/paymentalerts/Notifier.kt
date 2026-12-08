@@ -19,7 +19,8 @@ import kotlin.math.abs
  *
  * A deliberately small check: the full reader is the app's (src/lib/payments/alert.ts), which
  * decides what the inbox shows. This one only has to avoid a notification for an offer, a code,
- * a bill due or a failure, so it refuses the same kinds of text.
+ * a bill due, a failure or a gift card, so it refuses the same texts with the same patterns, word
+ * for word (tests/unit/captureNotifier.test.ts fails if the two lists part).
  */
 internal object Notifier {
   private const val CHANNEL = "capture"
@@ -30,11 +31,20 @@ internal object Notifier {
   /** A UPI or bank reference in the text: such an alert names its own payment. */
   private val REFERENCE = Regex("""(?i)\b(ref|utr|rrn)\b|\b[0-9]{12}\b""")
 
-  private val NOT_A_PAYMENT = Regex(
-    """(?i)\botp\b|one[- ]time password|verification code|cash ?back|\boffer\b|\bwin\b|reward|coupon|voucher|discount|\bdeal\b|\bsale\b|\b(is|are|falls?|payment) due\b|\bdue (on|date|by)\b|\boverdue\b|minimum amount|total amount due|\bstatement\b|\bwill be (debited|deducted|charged)\b|\bscheduled\b|\bupcoming\b|\bmandate\b|\bfailed\b|\bdeclined\b|\bunsuccessful\b|\bnot (been )?(processed|completed)\b|\bcould not be\b|\binsufficient\b|\brequest(ed|s)? (money|payment|for)\b|\bcollect request\b|\bhas requested\b|\bpre-?approved\b|\bloan of\b|\beligible\b"""
+  /** The app reader's NOT_A_PAYMENT, in the same order: alerts that name an amount but move no money now. */
+  private val NOT_A_PAYMENT = listOf(
+    Regex("""(?i)\botp\b|one[- ]time password|verification code"""),
+    Regex("""(?i)cash ?back|\boffer\b|\bwin\b|\bwon\b|reward|coupon|voucher|discount|\bdeal\b|\bsale\b"""),
+    Regex("""(?i)\b(is|are|falls?|payment) due\b|\bdue (on|date|by)\b|\boverdue\b|minimum amount|total amount due|\bstatement\b"""),
+    Regex("""(?i)\bwill be (debited|deducted|charged)\b|\bscheduled\b|\bupcoming\b|\bmandate\b|\bauto-?pay (set|created|registered)"""),
+    Regex("""(?i)\bfailed\b|\bdeclined\b|\bunsuccessful\b|\bnot (been )?(processed|completed)\b|\bcould not be\b|\binsufficient\b"""),
+    Regex("""(?i)\brequest(ed|s)? (money|payment|for)\b|\bcollect request\b|\bhas requested\b|\brequested ₹|\brequested rs\b|\bpay request\b"""),
+    Regex("""(?i)\bpre-?approved\b|\bloan of\b|\bcredit limit (of|increased)\b|\beligible\b"""),
+    // A gift card or a store's own balance is no one paying anyone (Amazon Pay's "Refund Gift Card").
+    Regex("""(?i)\bgift ?card\b"""),
   )
-  private val DEBIT = Regex("""(?i)\b(debited|deducted|sent|paid|spent|withdrawn|withdrawal|purchase|transferred|charged)\b""")
-  private val CREDIT = Regex("""(?i)\b(credited|received|deposited|refund(ed)?|reversed)\b""")
+  private val DEBIT = Regex("""(?i)\b(debited|deducted|sent|paid|spent|withdrawn|withdrawal|purchase|transferred|txn of|payment of|charged)\b""")
+  private val CREDIT = Regex("""(?i)\b(credited|received|deposited|refund(ed)?|reversed|reversal|cashback credited)\b""")
   private val SUM = Regex("""(?i)(?:\brs\.?|\binr\b|₹)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)""")
   private val VERB_SUM = Regex("""(?i)\b(?:debited|credited)\s+(?:by|with|for)?\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)""")
   private val BALANCE_BEFORE = Regex("""(?i)\b(bal|balance|avl|available|lmt|limit)\b[^0-9]{0,12}$""")
@@ -55,7 +65,7 @@ internal object Notifier {
   }
 
   fun maybeNotify(context: Context, app: String, text: String, at: Long) {
-    if (!enabled(context) || NOT_A_PAYMENT.containsMatchIn(text)) return
+    if (!enabled(context) || NOT_A_PAYMENT.any { it.containsMatchIn(text) }) return
     val debit = DEBIT.find(text)
     val credit = CREDIT.find(text)
     if (debit == null && credit == null) return

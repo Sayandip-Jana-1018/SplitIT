@@ -33,7 +33,10 @@ export const CAPTURE_SOURCES: CaptureSource[] = [
     { id: 'com.fedmobile', name: 'FedMobile', kind: 'bank' },
     { id: 'com.google.android.apps.messaging', name: 'Messages', kind: 'sms' },
     { id: 'com.samsung.android.messaging', name: 'Samsung Messages', kind: 'sms' },
+    // Xiaomi, Redmi, POCO, Oppo and Realme name their own SMS app com.android.mms too.
     { id: 'com.android.mms', name: 'Messaging', kind: 'sms' },
+    // OnePlus phones from before they switched to Google Messages.
+    { id: 'com.oneplus.mms', name: 'OnePlus Messages', kind: 'sms' },
     { id: 'com.truecaller', name: 'Truecaller', kind: 'sms' },
 ];
 

@@ -28,8 +28,11 @@ export interface PaymentAlert {
     source: 'upi' | 'card' | 'bank';
 }
 
-/** Alerts that name an amount but move no money now. */
-const NOT_A_PAYMENT = [
+/**
+ * Alerts that name an amount but move no money now. The phone's own "payment noticed" alert
+ * (Notifier.kt) carries the same list, and DEBIT and CREDIT below, word for word: a test compares them.
+ */
+export const NOT_A_PAYMENT = [
     /\botp\b|one[- ]time password|verification code/i,
     /cash ?back|\boffer\b|\bwin\b|\bwon\b|reward|coupon|voucher|discount|\bdeal\b|\bsale\b/i,
     /\b(is|are|falls?|payment) due\b|\bdue (on|date|by)\b|\boverdue\b|minimum amount|total amount due|\bstatement\b/i,
@@ -42,8 +45,8 @@ const NOT_A_PAYMENT = [
     /\bgift ?card\b/i,
 ];
 
-const DEBIT = /\b(debited|deducted|sent|paid|spent|withdrawn|withdrawal|purchase|transferred|txn of|payment of|charged)\b/i;
-const CREDIT = /\b(credited|received|deposited|refund(ed)?|reversed|reversal|cashback credited)\b/i;
+export const DEBIT = /\b(debited|deducted|sent|paid|spent|withdrawn|withdrawal|purchase|transferred|txn of|payment of|charged)\b/i;
+export const CREDIT = /\b(credited|received|deposited|refund(ed)?|reversed|reversal|cashback credited)\b/i;
 
 const MONEY = String.raw`(?:rs\.?|inr|₹)\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)`;
 
