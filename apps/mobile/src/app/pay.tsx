@@ -11,8 +11,10 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Banknote, Check, Smartphone } from 'lucide-react-native';
 import { useState } from 'react';
 import { Linking, View } from 'react-native';
+import { settlementMoment } from '@/lib/moments';
 import { api } from '~/api';
 import { authErrorMessage } from '~/auth/AuthProvider';
+import { groupTransfers } from '~/data/ledger';
 import { ME, useLedger } from '~/data/LedgerProvider';
 import { Coin } from '~/glass/Coin';
 import { GlassSurface } from '~/glass/GlassSurface';
@@ -42,8 +44,14 @@ export default function Pay() {
 
     const markPaid = (method: 'cash' | 'upi') => {
         if (!group || !ready) return;
+        // What you owed them there, before this: a made-up friend's payment is in at once, so it can square you.
+        const owed = groupTransfers(ledger, group.id).find((transfer) => transfer.from === ME && transfer.to === person.id)?.amount ?? amount;
         recordPayment({ groupId: group.id, fromId: ME, toId: person.id, amount, method });
-        toast(real ? `Saved. ${person.first} confirms it next` : `Paid ${person.first} ${rupees(amount)}`);
+        if (real) toast(`Marked ${rupees(amount)} as paid. ${person.first} confirms it next`, 'money');
+        else {
+            const moment = settlementMoment(amount, owed, true);
+            toast(moment === 'square' ? `Paid ${person.first} ${rupees(amount)}. All square` : `Paid ${person.first} ${rupees(amount)}`, moment);
+        }
         router.back();
     };
 
@@ -74,7 +82,7 @@ export default function Pay() {
             const { settlement } = await api.askSettlement({ groupId: group.id, toUserId: person.id, amount, method: 'upi' });
             await api.moveSettlement(settlement.id, { action: 'mark_paid', utrNumber: params.reference || undefined });
             await refresh();
-            toast(`Told ${person.first}. They confirm it next`);
+            toast(`Told ${person.first} you paid ${rupees(amount)}. They confirm it next`, 'money');
             router.back();
         } catch (error) {
             toast(authErrorMessage(error), 'info');
@@ -89,7 +97,7 @@ export default function Pay() {
         try {
             await api.moveSettlement(opened, { action: 'mark_paid' });
             await refresh();
-            toast(`Told ${person.first}. They confirm it next`);
+            toast(`Told ${person.first} you paid ${rupees(amount)}. They confirm it next`, 'money');
             router.back();
         } catch (error) {
             toast(authErrorMessage(error), 'info');

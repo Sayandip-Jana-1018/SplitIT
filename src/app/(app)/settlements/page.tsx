@@ -39,6 +39,7 @@ import { usePerformanceMode } from '@/hooks/usePerformanceMode';
 import { isFeatureEnabled } from '@/lib/featureFlags';
 import { getNetworkErrorCopy, NetworkTaggedError } from '@/lib/networkErrors';
 import { exportAsText, shareSettlement } from '@/lib/export';
+import { settlementMoment } from '@/lib/moments';
 import { refreshMoneyData } from '@/lib/swr';
 import { cn, formatCurrency, formatDate, PAYMENT_METHODS } from '@/lib/utils';
 import {
@@ -207,15 +208,18 @@ export default function SettlementsPage() {
         setBusyId(item.id);
         try {
             const changed = await action();
-            if (changed) {
-                haptics.success();
-                await refresh();
-            }
+            if (changed) await refresh();
         } catch {
             toast('Network error — please try again', 'error');
         } finally {
             setBusyId(null);
         }
+    };
+
+    /** What the payer owed the receiver in its group before this payment: the transfer it pays off. */
+    const owedBetween = (item: TransferItem) => {
+        const group = groups.find((entry) => entry.groupId === item.groupId);
+        return group?.computed.find((transfer) => transfer.from === item.from.id && transfer.to === item.to.id)?.amount ?? item.amount;
     };
 
     const createSettlement = async (item: TransferItem, method: string, asReceiver = false) => {
@@ -265,7 +269,7 @@ export default function SettlementsPage() {
             toast(typeof body.error === 'string' ? body.error : 'Could not mark this as paid', 'error');
             return true;
         }
-        toast(`Marked as paid — ${firstName(item.to.name)} will confirm receipt`, 'success');
+        toast(`Marked ${formatCurrency(item.amount)} as paid — ${firstName(item.to.name)} will confirm`, 'success', { moment: 'money' });
         return true;
     });
 
@@ -280,7 +284,13 @@ export default function SettlementsPage() {
             toast(body.error || 'Could not update this payment', 'error');
             return false;
         }
-        toast(body.message || (action === 'approve' ? 'Payment approved' : 'Sent back to the payer'), 'success');
+        if (action === 'approve') {
+            const moment = settlementMoment(item.amount, owedBetween(item), true);
+            toast(`${formatCurrency(item.amount)} from ${firstName(item.from.name)} ${moment === 'square' ? '— all square' : 'approved'}`, 'success', { moment });
+        } else {
+            haptics.light();
+            toast(body.message || 'Sent back to the payer', 'success');
+        }
         return true;
     });
 
@@ -300,7 +310,8 @@ export default function SettlementsPage() {
             toast(body.error || 'Could not record the cash payment', 'error');
             return false;
         }
-        toast(`Cash from ${firstName(item.from.name)} recorded`, 'success');
+        const moment = settlementMoment(item.amount, owedBetween(item), true);
+        toast(`${formatCurrency(item.amount)} in cash from ${firstName(item.from.name)} ${moment === 'square' ? '— all square' : 'recorded'}`, 'success', { moment });
         return true;
     });
 
@@ -315,6 +326,7 @@ export default function SettlementsPage() {
             toast(body.error || 'Could not decline this request', 'error');
             return false;
         }
+        haptics.light();
         toast(`Marked as not paid — ${firstName(item.from.name)} was notified`, 'success');
         return true;
     });

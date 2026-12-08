@@ -294,9 +294,9 @@ html[data-glass-calm] .glass-strong {
     text-wrap: pretty;
 }
 
-/* ── Page transition (template.tsx) ── */
+/* ── Page transition (template.tsx): as quick as the phone app's screen fade, so a page never keeps you waiting ── */
 .page-transition {
-    animation: pageIn 520ms var(--soft) both;
+    animation: pageIn 360ms var(--soft) both;
 }
 
 .workspace-page {

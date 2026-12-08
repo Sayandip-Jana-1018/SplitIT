@@ -3,6 +3,9 @@
 import { createContext, useContext, useState, useCallback, useEffect } from 'react';
 import { motion, AnimatePresence, type PanInfo } from 'framer-motion';
 import { X, CheckCircle2, AlertCircle, AlertTriangle, Info } from 'lucide-react';
+import { pulse } from '@/hooks/useHaptics';
+import { MOMENT_TIMING, type MomentLevel } from '@/lib/moments';
+import { MomentCoin } from './MomentCoin';
 
 type ToastType = 'success' | 'error' | 'warning' | 'info';
 
@@ -12,10 +15,21 @@ interface Toast {
     type: ToastType;
     duration?: number;
     action?: { label: string; onClick: () => void };
+    moment?: MomentLevel;
+}
+
+interface ToastOptions {
+    duration?: number;
+    action?: Toast['action'];
+    /**
+     * When money moved: the pill's icon becomes a coin that turns from ₹ to ✓ (and bursts, for a
+     * square), with its own touch, so the caller adds no haptic of its own (src/lib/moments.ts).
+     */
+    moment?: MomentLevel;
 }
 
 interface ToastContextValue {
-    toast: (message: string, type?: ToastType, options?: { duration?: number; action?: Toast['action'] }) => void;
+    toast: (message: string, type?: ToastType, options?: ToastOptions) => void;
 }
 
 const ToastContext = createContext<ToastContextValue | null>(null);
@@ -46,10 +60,13 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     const [toasts, setToasts] = useState<Toast[]>([]);
 
     const addToast = useCallback(
-        (message: string, type: ToastType = 'info', options?: { duration?: number; action?: Toast['action'] }) => {
+        (message: string, type: ToastType = 'info', options?: ToastOptions) => {
             toastCounter += 1;
             const id = `toast-${toastCounter}`;
-            setToasts((prev) => [...prev.slice(-2), { id, message, type, duration: options?.duration ?? 3800, action: options?.action }]);
+            const moment = options?.moment;
+            if (moment) pulse(moment === 'square' ? 'celebrate' : 'success');
+            const duration = options?.duration ?? (moment ? MOMENT_TIMING.hold[moment] : 3800);
+            setToasts((prev) => [...prev.slice(-2), { id, message, type, duration, action: options?.action, moment }]);
         },
         []
     );
@@ -126,20 +143,22 @@ function ToastItem({ toast, onDismiss }: { toast: Toast; onDismiss: () => void }
                 touchAction: 'none',
             }}
         >
-            <span
-                style={{
-                    width: 32,
-                    height: 32,
-                    borderRadius: 11,
-                    display: 'grid',
-                    placeItems: 'center',
-                    flexShrink: 0,
-                    color: tone.fg,
-                    background: tone.bg,
-                }}
-            >
-                {ICONS[toast.type]}
-            </span>
+            {toast.moment ? <MomentCoin level={toast.moment} /> : (
+                <span
+                    style={{
+                        width: 32,
+                        height: 32,
+                        borderRadius: 11,
+                        display: 'grid',
+                        placeItems: 'center',
+                        flexShrink: 0,
+                        color: tone.fg,
+                        background: tone.bg,
+                    }}
+                >
+                    {ICONS[toast.type]}
+                </span>
+            )}
             <span style={{ flex: 1, minWidth: 0, textAlign: 'center', fontSize: 13.5, lineHeight: 1.4, fontWeight: 600, color: 'var(--fg-primary)' }}>
                 {toast.message}
             </span>

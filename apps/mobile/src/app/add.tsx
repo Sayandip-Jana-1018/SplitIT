@@ -26,14 +26,13 @@
  * server sets it up with the expense; Recurring (recurring.tsx) shows, pauses and stops them.
  */
 import * as Clipboard from 'expo-clipboard';
-import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Check, ChevronDown, ClipboardPaste, Minus, Plus, X } from 'lucide-react-native';
 import { useCallback, useMemo, useState } from 'react';
 import type { ParsedVoice } from '@/lib/contract/v1';
 import { REPEATS, type Repeat } from '@/lib/recurring';
 import { payeeOf, readPaymentAlert } from '@/lib/payments/alert';
-import { Alert, Platform, Pressable, TextInput, View } from 'react-native';
+import { Alert, Pressable, TextInput, View } from 'react-native';
 import { inferCategory } from '@/lib/categoryInference';
 import { resolveSplits, type SplitRequest } from '@/lib/expenseSplits';
 import { checkPayers, mainPayer } from '@/lib/payers';
@@ -300,13 +299,12 @@ function ExpenseForm({ original, originalPersonal, startGroup, scanned }: { orig
                 toast(after === originalPersonal ? 'Nothing changed' : 'Saved');
             } else {
                 addPersonal({ ...input, repeat: repeating });
-                toast(repeating ? `Added to Personal · ${REPEAT_WORD[repeating]} from now` : 'Added to Personal');
+                toast(repeating ? `${rupees(paise)} added to Personal · ${REPEAT_WORD[repeating]} from now` : `${rupees(paise)} added to Personal`, 'money');
             }
         } catch (error) {
             toast(error instanceof Error ? error.message : 'That couldn’t be saved', 'info');
             return;
         }
-        if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
         if (router.canGoBack()) router.back();
         else router.replace('/personal');
     };
@@ -355,8 +353,7 @@ function ExpenseForm({ original, originalPersonal, startGroup, scanned }: { orig
             toast(error instanceof Error ? error.message : 'That expense could not be saved', 'info');
             return;
         }
-        if (Platform.OS !== 'web') Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => undefined);
-        toast(repeating ? `Added to ${group.name} · ${REPEAT_WORD[repeating]} from now` : `Added to ${group.name}`);
+        toast(repeating ? `${rupees(paise)} added to ${group.name} · ${REPEAT_WORD[repeating]} from now` : `${rupees(paise)} added to ${group.name}`, 'money');
         if (router.canGoBack()) router.back();
         else router.replace(`/group/${group.id}`);
     };

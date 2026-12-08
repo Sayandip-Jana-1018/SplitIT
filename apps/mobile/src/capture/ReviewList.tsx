@@ -218,7 +218,7 @@ function Card({ payment, match, now, onDecide }: { payment: CapturedPayment; mat
         const title = payeeOf(payment) || 'Payment';
         addPersonal({ title, amount: payment.amount, category: inferCategory(title) ?? 'general', date: new Date(payment.at), reference: payment.reference ?? null });
         onDecide();
-        toast('Added to Personal');
+        toast(`${rupees(payment.amount)} added to Personal`, 'money');
     };
 
     return (

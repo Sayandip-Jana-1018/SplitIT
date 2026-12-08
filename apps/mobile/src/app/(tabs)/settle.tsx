@@ -9,6 +9,7 @@ import { router } from 'expo-router';
 import { Banknote, Check, Undo2 } from 'lucide-react-native';
 import { useMemo, useState } from 'react';
 import { Alert, View } from 'react-native';
+import { settlementMoment } from '@/lib/moments';
 import { isAwaitingReceiverApproval, isCompletedSettlementStatus, isPendingSettlementStatus } from '@/lib/settlementStatus';
 import { groupTransfers, ME, type Settlement } from '~/data/ledger';
 import { useLedger } from '~/data/LedgerProvider';
@@ -107,15 +108,19 @@ export default function Settle() {
                     // A payment they already started is the one taken as cash; otherwise one is recorded.
                     if (transfer.open) answerPayment(transfer.open.id, 'accept_cash');
                     else receivedCash({ groupId: transfer.groupId, fromId: transfer.from, amount: transfer.amount });
-                    toast(`Cash from ${first} recorded`);
+                    const amount = transfer.open?.amount ?? transfer.amount;
+                    const moment = settlementMoment(amount, transfer.amount, true);
+                    toast(`${rupees(amount)} in cash from ${first}${moment === 'square' ? '. All square' : ' recorded'}`, moment);
                 },
             },
         ]);
     };
 
-    const confirm = (open: Settlement, first: string) => {
+    /** `owed`: what they owed you there before this payment, so a payment that clears it is celebrated. */
+    const confirm = (open: Settlement, first: string, owed: number) => {
         answerPayment(open.id, 'approve');
-        toast(`Confirmed. ${first}’s payment is in`);
+        const moment = settlementMoment(open.amount, owed, true);
+        toast(moment === 'square' ? `${rupees(open.amount)} from ${first} is in. All square` : `${rupees(open.amount)} from ${first} is in`, moment);
     };
 
     const notYet = (open: Settlement, first: string) => {
@@ -225,7 +230,7 @@ export default function Settle() {
                                         </GlassButton>
                                     ) : (
                                         <View style={{ flexDirection: 'row', gap: 8 }}>
-                                            <GlassButton kind={toConfirm ? 'accent' : 'thin'} contentStyle={{ height: 36, paddingHorizontal: 16 }} onPress={() => (toConfirm ? confirm(toConfirm, first) : remind(transfer))}>
+                                            <GlassButton kind={toConfirm ? 'accent' : 'thin'} contentStyle={{ height: 36, paddingHorizontal: 16 }} onPress={() => (toConfirm ? confirm(toConfirm, first, transfer.amount) : remind(transfer))}>
                                                 <Text variant="caption" weight="bold" tone={toConfirm ? 'onAccent' : 'primary'}>
                                                     {toConfirm ? 'Confirm' : 'Remind'}
                                                 </Text>

@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import { LOGO_RUPEE, LOGO_VIEWBOX, LOGO_WAVE } from '@/lib/brand';
 import { cn } from '@/lib/utils';
 import styles from './brand.module.css';
 
@@ -17,7 +18,7 @@ export default function BrandMark({ size = 30, wordmark = true, className }: Bra
     const id = useId();
     return (
         <span className={cn(styles.brand, className)}>
-            <svg width={size} height={size} viewBox="42 42 428 428" className={styles.mark} aria-hidden="true">
+            <svg width={size} height={size} viewBox={LOGO_VIEWBOX} className={styles.mark} aria-hidden="true">
                 <defs>
                     <linearGradient id={`${id}rim`} x1="0.1" y1="0" x2="0.9" y2="1">
                         <stop offset="0" className={styles.coin1} />
@@ -38,10 +39,10 @@ export default function BrandMark({ size = 30, wordmark = true, className }: Bra
                 <circle cx="256" cy="256" r="186" fill={`url(#${id}rim)`} />
                 <circle cx="256" cy="256" r="150" className={styles.face} />
                 <g clipPath={`url(#${id}face)`}>
-                    <path d={`${WAVE} L426 440 L86 440 Z`} fill={`url(#${id}liquid)`} />
-                    <path d={WAVE} fill="none" className={styles.surface} strokeWidth="8" />
+                    <path d={`${LOGO_WAVE} L426 440 L86 440 Z`} fill={`url(#${id}liquid)`} />
+                    <path d={LOGO_WAVE} fill="none" className={styles.surface} strokeWidth="8" />
                 </g>
-                <path d={RUPEE} fill="none" stroke={`url(#${id}glyph)`} strokeWidth="32" strokeLinecap="round" strokeLinejoin="round" />
+                <path d={LOGO_RUPEE} fill="none" stroke={`url(#${id}glyph)`} strokeWidth="32" strokeLinecap="round" strokeLinejoin="round" />
             </svg>
             {wordmark && (
                 <span className={styles.word} style={{ fontSize: Math.max(15, Math.round(size * 0.6)) }}>
@@ -51,6 +52,3 @@ export default function BrandMark({ size = 30, wordmark = true, className }: Bra
         </span>
     );
 }
-
-const WAVE = 'M86 306 C166 214 211 216 256 258 S346 322 426 214';
-const RUPEE = 'M190 158 H322 M190 208 H322 M232 158 C276 158 298 180 298 208 C298 240 270 260 232 260 H194 L294 368';

@@ -694,8 +694,7 @@ function QuickAddContent() {
                 return;
             }
             try { window.localStorage.removeItem(EXPENSE_DRAFT_KEY); } catch { /* ignore */ }
-            haptics.success();
-            toast(repeat === 'never' ? `Added ${formatCurrency(totalPaise)} to Personal` : `Added ${formatCurrency(totalPaise)} to Personal · repeats ${REPEAT_LABEL[repeat].toLowerCase()}`, 'success');
+            toast(repeat === 'never' ? `Added ${formatCurrency(totalPaise)} to Personal` : `Added ${formatCurrency(totalPaise)} to Personal · repeats ${REPEAT_LABEL[repeat].toLowerCase()}`, 'success', { moment: 'money' });
             router.push(repeat === 'never' ? '/personal' : '/recurring');
         } catch {
             toast('Network error — please check your connection', 'error');
@@ -803,16 +802,17 @@ function QuickAddContent() {
             if (res.ok) {
                 const created = await res.json().catch(() => null);
                 try { window.localStorage.removeItem(EXPENSE_DRAFT_KEY); } catch { /* ignore */ }
-                haptics.success();
                 void refreshMoneyData();
                 if (repeat !== 'never') {
                     // A repeat isn't undone by deleting today's: it's changed on Recurring.
                     toast(`Added ${formatCurrency(totalPaise)} · repeats ${REPEAT_LABEL[repeat].toLowerCase()}`, 'success', {
+                        moment: 'money',
                         duration: 6000,
                         action: { label: 'See repeats', onClick: () => router.push('/recurring') },
                     });
                 } else {
                     toast(`Added ${formatCurrency(totalPaise)} · ${effectiveTitle}`, 'success', created?.id ? {
+                        moment: 'money',
                         duration: 6000,
                         action: {
                             label: 'Undo',
@@ -826,7 +826,7 @@ function QuickAddContent() {
                                 } catch { /* ignore */ }
                             },
                         },
-                    } : undefined);
+                    } : { moment: 'money' });
                 }
                 setSplitMoment({ value: formatCurrency(totalPaise), title: `${effectiveTitle} is split`, parts: selectedMemberIds.length });
             } else {

@@ -8,6 +8,7 @@ import Button from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import Modal from '@/components/ui/Modal';
 import { Notice } from '@/components/ui/kit';
+import { pulse } from '@/hooks/useHaptics';
 import { isAppleMobile, upiAppLinks } from '@/lib/upi';
 import { cn, formatCurrency } from '@/lib/utils';
 import styles from './upi.module.css';
@@ -154,6 +155,7 @@ function UpiFlow({ amount, payeeName, settlementId, payeeUpiId: knownUpiId, onCl
                 setError(data?.error || 'We couldn’t send the approval request. Try again.');
                 return;
             }
+            pulse('success');
             setStep('done');
         } catch {
             setError('Network error — please try again.');
