@@ -10,7 +10,7 @@ import Button from '@/components/ui/Button';
 import EmptyState from '@/components/ui/EmptyState';
 import ErrorState from '@/components/ui/ErrorState';
 import Skeleton, { ListSkeleton } from '@/components/ui/Skeleton';
-import { Amount, Chip, ChipRow, IconTile, Notice, Segmented, Stagger, StaggerItem, Tag } from '@/components/ui/kit';
+import { Amount, IconTile, Notice, Segmented, Stagger, StaggerItem, Tag } from '@/components/ui/kit';
 import { exportBalanceHistoryAsCSV } from '@/lib/export';
 import { isFeatureEnabled } from '@/lib/featureFlags';
 import { getNetworkErrorCopy, NetworkTaggedError } from '@/lib/networkErrors';
@@ -65,11 +65,12 @@ const FILTER_OPTIONS: { value: FilterKey; label: string }[] = [
 ];
 
 // "Since square" first, and the default: the line starts at zero and every change on it adds up to now.
-const DATE_RANGES: { key: DateRangeKey; label: string; began: string }[] = [
-    { key: 'square', label: 'Since square', began: 'Last square' },
-    { key: 'all', label: 'All time', began: 'Where it started' },
-    { key: '30d', label: 'Last 30 days', began: '30 days ago' },
-    { key: '7d', label: 'Last 7 days', began: '7 days ago' },
+// The labels are the phone's, short enough for one row of four on a phone.
+const DATE_RANGES: { value: DateRangeKey; label: string; began: string }[] = [
+    { value: 'square', label: 'Since square', began: 'Last square' },
+    { value: 'all', label: 'All time', began: 'Where it started' },
+    { value: '30d', label: '30 days', began: '30 days ago' },
+    { value: '7d', label: '7 days', began: '7 days ago' },
 ];
 
 const EVENT_META = {
@@ -252,13 +253,14 @@ export default function GroupJourneyPage() {
                             onChange={changeFilter}
                             options={FILTER_OPTIONS}
                         />
-                        <ChipRow center className={styles.ranges}>
-                            {DATE_RANGES.map((range) => (
-                                <Chip key={range.key} active={dateRange === range.key} onClick={() => changeRange(range.key)}>
-                                    {range.label}
-                                </Chip>
-                            ))}
-                        </ChipRow>
+                        <Segmented<DateRangeKey>
+                            ariaLabel="Time period"
+                            size="sm"
+                            className={styles.ranges}
+                            value={dateRange}
+                            onChange={changeRange}
+                            options={DATE_RANGES}
+                        />
                     </div>
                 </StaggerItem>
 
@@ -272,7 +274,7 @@ export default function GroupJourneyPage() {
                             key={dateRange}
                             start={series.start}
                             points={series.points}
-                            began={DATE_RANGES.find((range) => range.key === dateRange)?.began ?? ''}
+                            began={DATE_RANGES.find((range) => range.value === dateRange)?.began ?? ''}
                         />
                     </StaggerItem>
                 )}

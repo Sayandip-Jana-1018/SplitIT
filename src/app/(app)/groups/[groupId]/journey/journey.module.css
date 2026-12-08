@@ -107,6 +107,11 @@
     gap: 10px;
 }
 
+/* The periods' labels differ in length ("Since square", "7 days"): each takes the room its words need. */
+.ranges > button {
+    flex: 1 1 auto;
+}
+
 /* ── Timeline ── */
 .timeline {
     display: flex;
@@ -346,16 +351,4 @@
         border-radius: 30px;
     }
 
-    .side .ranges {
-        margin: 0;
-    }
-
-    .side .ranges > div {
-        flex-wrap: wrap;
-        justify-content: center;
-        padding: 0;
-        overflow: visible;
-        -webkit-mask-image: none;
-        mask-image: none;
-    }
 }
