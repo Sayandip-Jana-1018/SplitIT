@@ -6,7 +6,7 @@ import { istDateKey } from '@/lib/indiaTime';
 import { logger } from '@/lib/logger';
 import { pushToPhones } from '@/lib/notifications';
 import { checkPayers, type PayerPart } from '@/lib/payers';
-import { daysBetween, findRepeating, isDateKey, occurrence, REPEATS, sameName, scaleParts, type Part, type PastExpense, type Repeat } from '@/lib/recurring';
+import { daysBetween, findRepeating, isDateKey, isRepeat, occurrence, sameName, scaleParts, type Part, type PastExpense, type Repeat } from '@/lib/recurring';
 import { createExpense } from '@/lib/services/expenses';
 import { addPersonal } from '@/lib/services/personal';
 import { formatCurrency } from '@/lib/utils';
@@ -56,8 +56,6 @@ const INCLUDE = {
 type Row = Prisma.RecurringExpenseGetPayload<{ include: typeof INCLUDE }>;
 
 const NOT_FOUND = { ok: false, status: 404, error: 'That repeat isn’t here, or isn’t yours to change.', code: 'not_found' } as const;
-
-const isRepeat = (value: string): value is Repeat => (REPEATS as readonly string[]).includes(value);
 
 function planOf(value: Prisma.JsonValue | null): Plan | null {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return null;

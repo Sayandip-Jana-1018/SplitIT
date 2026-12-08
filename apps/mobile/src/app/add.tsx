@@ -30,7 +30,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Check, ChevronDown, ClipboardPaste, Minus, Plus, X } from 'lucide-react-native';
 import { useCallback, useMemo, useState } from 'react';
 import type { ParsedVoice } from '@/lib/contract/v1';
-import { REPEATS, type Repeat } from '@/lib/recurring';
+import { isRepeat, REPEATS, type Repeat } from '@/lib/recurring';
 import { payeeOf, readPaymentAlert } from '@/lib/payments/alert';
 import { Alert, Pressable, TextInput, View } from 'react-native';
 import { inferCategory } from '@/lib/categoryInference';
@@ -67,7 +67,7 @@ const REPEAT_CHIP: Record<Repeat, string> = { week: 'Weekly', month: 'Monthly', 
 const REPEAT_WORD: Record<Repeat, string> = { week: 'every week', month: 'every month', year: 'every year' };
 /**
  * The ways to split. `amounts` is the everyday one (src/lib/splitModel.ts): tick who's in, type an
- * amount for anyone, the rest shared equally. Percent and shares sit behind "More ways to split".
+ * amount for anyone, the rest shared equally. Percent and shares sit behind "More options", with Repeat.
  */
 type SplitMode = 'amounts' | 'percentage' | 'shares';
 
@@ -116,7 +116,7 @@ function splitFrom(expense: Expense, group: Group): { mode: SplitMode; among: st
 }
 
 export default function AddExpense() {
-    const params = useLocalSearchParams<{ group?: string; edit?: string; personal?: string; amount?: string; title?: string; category?: string; receipt?: string }>();
+    const params = useLocalSearchParams<{ group?: string; edit?: string; personal?: string; amount?: string; title?: string; category?: string; receipt?: string; repeat?: string }>();
     const { ledger } = useLedger();
     // The expense as it was when the screen opened: what the edit is measured against.
     const [original] = useState(() => (params.edit ? ledger.expenses.find((expense) => expense.id === params.edit) : undefined));
@@ -145,7 +145,7 @@ export default function AddExpense() {
         );
     }
     const scanned = params.amount ? { amount: Number(params.amount), title: params.title ?? '', category: params.category, receipt: params.receipt } : undefined;
-    return <ExpenseForm original={original} originalPersonal={originalPersonal} startGroup={params.group} scanned={scanned} />;
+    return <ExpenseForm original={original} originalPersonal={originalPersonal} startGroup={params.group} scanned={scanned} startRepeat={isRepeat(params.repeat) ? params.repeat : undefined} />;
 }
 
 /** `/add?group=personal`: a new one just for you. */
@@ -163,7 +163,8 @@ interface Scanned {
     receipt?: string;
 }
 
-function ExpenseForm({ original, originalPersonal, startGroup, scanned }: { original?: Expense; originalPersonal?: PersonalItem; startGroup?: string; scanned?: Scanned }) {
+/** `startRepeat`: "Add a repeating expense" (on Recurring) opens More options with this repeat chosen. */
+function ExpenseForm({ original, originalPersonal, startGroup, scanned, startRepeat }: { original?: Expense; originalPersonal?: PersonalItem; startGroup?: string; scanned?: Scanned; startRepeat?: Repeat }) {
     const { tokens } = useLook();
     const { ledger, real, personOf, addExpense, editExpense, setReceipt, addPersonal, editPersonal, deletePersonal } = useLedger();
     const toast = useToast();
@@ -180,8 +181,10 @@ function ExpenseForm({ original, originalPersonal, startGroup, scanned }: { orig
     const [title, setTitle] = useState(edited?.title ?? scanned?.title ?? '');
     const [picked, setPicked] = useState<string | null>(edited?.category ?? (scanned?.category && scanned.category !== 'general' ? scanned.category : null));
     const [choosingCategory, setChoosingCategory] = useState(false);
-    const [repeat, setRepeat] = useState<Repeat | 'never'>('never');
-    const repeating = !edited && real && repeat !== 'never' ? repeat : undefined;
+    const [repeat, setRepeat] = useState<Repeat | 'never'>(startRepeat ?? 'never');
+    // Only a new, real expense can repeat (an edit changes one expense; the demo has no server to repeat it).
+    const canRepeat = !edited && real;
+    const repeating = canRepeat && repeat !== 'never' ? repeat : undefined;
     const [payerId, setPayerId] = useState(original?.payerId ?? ME);
     // Several payers (Phase 6 step 2): each one's part, as typed.
     const [several, setSeveral] = useState(() => Boolean(original?.payers && original.payers.length > 1));
@@ -192,8 +195,10 @@ function ExpenseForm({ original, originalPersonal, startGroup, scanned }: { orig
     const [typed, setTyped] = useState<Record<string, string>>(start?.typed ?? {});
     // Amounts: what's typed for anyone, in rupees; the rest is shared by everyone else who's in.
     const [locked, setLocked] = useState<Record<string, string>>(start?.locked ?? {});
-    const [moreWays, setMoreWays] = useState(Boolean(start && start.mode !== 'amounts'));
+    // Percent, shares and Repeat wait behind "More options": most expenses are split evenly, once.
+    const [moreOptions, setMoreOptions] = useState(Boolean(startRepeat) || Boolean(start && start.mode !== 'amounts'));
 
+    const moreHolds = personal ? (canRepeat ? 'More options: repeat' : null) : canRepeat ? 'More options: percent, shares, repeat' : 'More options: percent, shares';
     const paise = toPaise(amount);
     const guessed = inferCategory(title);
     const category = picked ?? guessed ?? 'general';
@@ -373,7 +378,6 @@ function ExpenseForm({ original, originalPersonal, startGroup, scanned }: { orig
         const people = parsed.members.map((member) => ({ id: idOf(member.name), amount: member.amount })).filter((member): member is { id: string; amount: number | null | undefined } => Boolean(member.id));
         if (people.length > 0) {
             setSplitType('amounts');
-            setMoreWays(false);
             setAmong(people.map((member) => member.id));
             setTyped({});
             setLocked(parsed.splitType === 'custom' ? Object.fromEntries(people.filter((member) => member.amount).map((member) => [member.id, String(member.amount)])) : {});
@@ -531,7 +535,7 @@ function ExpenseForm({ original, originalPersonal, startGroup, scanned }: { orig
                 <Text variant="eyebrow" tone="secondary" onLiquid>
                     {splitType === 'amounts' ? 'Who’s in' : 'Split'}
                 </Text>
-                {moreWays ? (
+                {moreOptions ? (
                     <Segmented<SplitMode>
                         compact
                         options={[
@@ -683,28 +687,29 @@ function ExpenseForm({ original, originalPersonal, startGroup, scanned }: { orig
                         </Text>
                     </GlassButton>
                 ) : null}
-                {moreWays ? null : (
-                    <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel="More ways to split: by percent or by shares"
-                        onPress={() => {
-                            tap();
-                            setMoreWays(true);
-                        }}
-                        hitSlop={8}
-                        style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, alignSelf: 'center', paddingVertical: 6 }}
-                    >
-                        <Text variant="caption" weight="bold" tone="secondary" onLiquid>
-                            More ways to split
-                        </Text>
-                        <ChevronDown size={14} color={tokens.fg2} strokeWidth={2.6} />
-                    </Pressable>
-                )}
             </View>
             </>
             )}
 
-            {edited || !real ? null : (
+            {moreOptions || !moreHolds ? null : (
+                <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={moreHolds}
+                    onPress={() => {
+                        tap();
+                        setMoreOptions(true);
+                    }}
+                    hitSlop={8}
+                    style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, alignSelf: 'center', paddingVertical: 6 }}
+                >
+                    <Text variant="caption" weight="bold" tone="secondary" onLiquid>
+                        {moreHolds}
+                    </Text>
+                    <ChevronDown size={14} color={tokens.fg2} strokeWidth={2.6} />
+                </Pressable>
+            )}
+
+            {moreOptions && canRepeat ? (
                 <View style={{ gap: 10 }}>
                     <Text variant="eyebrow" tone="secondary" onLiquid>
                         Repeat
@@ -721,7 +726,7 @@ function ExpenseForm({ original, originalPersonal, startGroup, scanned }: { orig
                         </Text>
                     ) : null}
                 </View>
-            )}
+            ) : null}
 
             <GlassButton kind="accent" contentStyle={{ height: 58 }} disabled={personal ? paise <= 0 : !split.ok || Boolean(payersProblem)} onPress={save} accessibilityLabel={edited ? 'Save changes' : 'Save expense'}>
                 <Text variant="heading" tone="onAccent">

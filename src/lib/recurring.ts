@@ -12,6 +12,9 @@ export type Repeat = (typeof REPEATS)[number];
 
 export const REPEAT_LABEL: Record<Repeat, string> = { week: 'Every week', month: 'Every month', year: 'Every year' };
 
+/** Whether a value (a stored row's, a link's `?repeat=`) names one of the repeats. */
+export const isRepeat = (value: unknown): value is Repeat => typeof value === 'string' && (REPEATS as readonly string[]).includes(value);
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 const DATE_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/;
 

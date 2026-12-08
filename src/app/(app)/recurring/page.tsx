@@ -111,7 +111,7 @@ export default function RecurringPage() {
                 </span>
             </section>
 
-            <Button className={styles.add} leftIcon={<Plus size={17} />} onClick={() => router.push('/transactions/new')}>
+            <Button className={styles.add} leftIcon={<Plus size={17} />} onClick={() => router.push('/transactions/new?repeat=month')}>
                 Add a repeating expense
             </Button>
 

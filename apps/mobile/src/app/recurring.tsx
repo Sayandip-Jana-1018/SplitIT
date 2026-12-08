@@ -158,7 +158,7 @@ export default function RecurringScreen() {
                         </Text>
                     </GlassSurface>
 
-                    <GlassButton kind="accent" contentStyle={{ height: 52, flexDirection: 'row', gap: 8 }} accessibilityLabel="Add a repeating expense" onPress={() => router.push('/add')}>
+                    <GlassButton kind="accent" contentStyle={{ height: 52, flexDirection: 'row', gap: 8 }} accessibilityLabel="Add a repeating expense" onPress={() => router.push('/add?repeat=month')}>
                         <Plus size={18} color={tokens.onAccent} strokeWidth={2.6} />
                         <Text variant="label" weight="bold" tone="onAccent">
                             Add a repeating expense

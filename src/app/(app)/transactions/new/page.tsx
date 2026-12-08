@@ -29,7 +29,7 @@ import Skeleton from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/Toast';
 import { CategoryTile, PaymentIcon, getCategoryConfig } from '@/components/ui/Icons';
 import { Notice, Progress, Segmented } from '@/components/ui/kit';
-import { REPEAT_LABEL, type Repeat } from '@/lib/recurring';
+import { isRepeat, REPEAT_LABEL, type Repeat } from '@/lib/recurring';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { useHaptics } from '@/hooks/useHaptics';
 import { inferCategory } from '@/lib/categoryInference';
@@ -144,10 +144,12 @@ function QuickAddContent() {
     const [splitType, setSplitType] = useState<SplitMode>('amounts');
     // Amounts: what's typed for anyone, in rupees; the rest is shared by everyone else who's in.
     const [locked, setLocked] = useState<Record<string, string>>({});
-    // Method, percent and shares: there when asked for.
-    const [moreOptions, setMoreOptions] = useState(false);
+    // "Add a repeating expense" (on Recurring) asks for one with ?repeat=month.
+    const askedRepeat = searchParams.get('repeat');
+    // Method, percent, shares and Repeat: there when asked for (or when the link asked for a repeat).
+    const [moreOptions, setMoreOptions] = useState(() => isRepeat(askedRepeat));
     /** Add it again every week, month or year (Phase 6 step 4); 'never' for a one-off. */
-    const [repeat, setRepeat] = useState<Repeat | 'never'>('never');
+    const [repeat, setRepeat] = useState<Repeat | 'never'>(() => (isRepeat(askedRepeat) ? askedRepeat : 'never'));
     // Personal (Phase 6 step 3): only yours, in no group; no payer, no split, no balance.
     const [personal, setPersonal] = useState(() => searchParams.get('personal') === '1');
     // Percent or shares: what's typed for each person.
@@ -959,7 +961,7 @@ function QuickAddContent() {
                         </motion.div>
                     ) : (
                         <motion.div key="hint" className={styles.expression} style={{ color: 'var(--fg-muted)', fontWeight: 600 }} initial={false}>
-                            {selectedCount > 0 && totalPaise > 0 && splitType === 'amounts' && !anyTyped
+                            {!personal && selectedCount > 0 && totalPaise > 0 && splitType === 'amounts' && !anyTyped
                                 ? `${formatCurrency(shareFor(selectedMemberIds[0]))} each · ${selectedCount} ${selectedCount === 1 ? 'person' : 'people'}`
                                 : 'Tip: type 450+120 to add bills'}
                         </motion.div>
@@ -1240,37 +1242,43 @@ function QuickAddContent() {
                 </section>
             )}
 
-            {/* ── Repeat: rent, Wi-Fi, subscriptions (Phase 6 step 4) ── */}
-            <div className={styles.repeatRow}>
-                <span className={styles.repeatLabel}>Repeat</span>
-                <Segmented<Repeat | 'never'>
-                    size="sm"
-                    ariaLabel="Repeat"
-                    value={repeat}
-                    onChange={(value) => { haptics.light(); setRepeat(value); }}
-                    options={[
-                        { value: 'never', label: 'Never' },
-                        { value: 'week', label: 'Weekly' },
-                        { value: 'month', label: 'Monthly' },
-                        { value: 'year', label: 'Yearly' },
-                    ]}
-                />
-            </div>
-
-            {/* ── More options: method, percent, shares ── */}
-            {personal ? null : moreOptions ? (
-                <div className={cn(styles.pickers, styles.pickersOne)}>
-                    <button type="button" className={styles.picker} data-glass="thin" onClick={() => setSheet('method')}>
-                        <span className={styles.pickerLabel}>Method <ChevronDown size={12} /></span>
-                        <span className={styles.pickerValue}>
-                            <PaymentIcon method={method} size={15} />
-                            <span className={styles.pickerText}>{methodData.label}</span>
-                        </span>
-                    </button>
-                </div>
+            {/*
+              * ── More options: the method, percent and shares (the split card's own switch) and, for any
+              * expense, Repeat (rent, Wi-Fi, subscriptions). Most expenses happen once, so it waits here.
+              */}
+            {moreOptions ? (
+                <>
+                    {personal ? null : (
+                        <div className={cn(styles.pickers, styles.pickersOne)}>
+                            <button type="button" className={styles.picker} data-glass="thin" onClick={() => setSheet('method')}>
+                                <span className={styles.pickerLabel}>Method <ChevronDown size={12} /></span>
+                                <span className={styles.pickerValue}>
+                                    <PaymentIcon method={method} size={15} />
+                                    <span className={styles.pickerText}>{methodData.label}</span>
+                                </span>
+                            </button>
+                        </div>
+                    )}
+                    <div className={styles.repeatRow}>
+                        <span className={styles.repeatLabel}>Repeat</span>
+                        <Segmented<Repeat | 'never'>
+                            size="sm"
+                            ariaLabel="Repeat"
+                            value={repeat}
+                            onChange={(value) => { haptics.light(); setRepeat(value); }}
+                            options={[
+                                { value: 'never', label: 'Never' },
+                                { value: 'week', label: 'Weekly' },
+                                { value: 'month', label: 'Monthly' },
+                                { value: 'year', label: 'Yearly' },
+                            ]}
+                        />
+                    </div>
+                </>
             ) : (
                 <button type="button" className={styles.moreOptions} onClick={() => { haptics.light(); setMoreOptions(true); }}>
-                    More options: method, percent, shares <ChevronDown size={14} />
+                    {/* "More options: …" wraps on a phone once it names all four */}
+                    {personal ? 'More options: repeat' : 'More: method, percent, shares, repeat'} <ChevronDown size={14} />
                 </button>
             )}
 

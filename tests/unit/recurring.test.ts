@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { describe, expect, it } from 'vitest';
-import { daysBetween, findRepeating, isDateKey, occurrence, repeatPhrase, sameName, scaleParts, type PastExpense } from '@/lib/recurring';
+import { daysBetween, findRepeating, isDateKey, isRepeat, occurrence, repeatPhrase, sameName, scaleParts, type PastExpense } from '@/lib/recurring';
 
 describe('occurrence', () => {
     it('counts months from the first day, so a 31st comes back after a short month', () => {
@@ -45,6 +45,13 @@ describe('isDateKey', () => {
         expect(isDateKey('2026-02-29')).toBe(false);
         expect(isDateKey('2026-2-28')).toBe(false);
         expect(isDateKey('yesterday')).toBe(false);
+    });
+});
+
+describe('isRepeat', () => {
+    it('names the three repeats and nothing else', () => {
+        for (const value of ['week', 'month', 'year']) expect(isRepeat(value)).toBe(true);
+        for (const value of ['never', 'Month', 'day', '', null, undefined, 1, ['month']]) expect(isRepeat(value)).toBe(false);
     });
 });
 
