@@ -44,6 +44,7 @@ function row(status: string, amount = 300) {
         method: 'upi',
         note: null,
         utrNumber: null,
+        paidAt: null as Date | null,
         createdAt: new Date('2026-09-20T10:00:00Z'),
         updatedAt: new Date('2026-09-20T10:00:00Z'),
         deletedAt: null,
@@ -85,6 +86,39 @@ beforeEach(() => {
 
 afterEach(() => vi.resetAllMocks());
 
+/** What each move leaves as when the money moved (paidAt). */
+const PAID_AT: Partial<Record<Action, object>> = {
+    mark_paid: { paidAt: expect.any(Date) },
+    mark_received: { paidAt: expect.any(Date) },
+    approve: { paidAt: expect.any(Date) },
+    accept_cash: { paidAt: expect.any(Date) },
+    send_back: { paidAt: null },
+};
+
+describe('when the money moved', () => {
+    const paidAt = () => tx.settlement.updateMany.mock.calls.at(-1)![0].data.paidAt as Date;
+    const said = new Date('2026-09-18T10:00:00Z');
+
+    it.each(['approve', 'accept_cash'] as const)('%s keeps the moment it was said to be paid, however late it comes', async (action) => {
+        settlementIn('paid_pending');
+        tx.settlement.findFirst.mockResolvedValue({ ...row('paid_pending'), paidAt: said });
+        await move(action, ids.alice);
+        expect(paidAt()).toEqual(said);
+    });
+
+    it('a payment marked paid before that was recorded goes by its last change', async () => {
+        settlementIn('paid_pending');
+        await move('approve', ids.alice);
+        expect(paidAt()).toEqual(row('paid_pending').updatedAt);
+    });
+
+    it('cash taken straight away moved just now', async () => {
+        settlementIn('pending');
+        await move('accept_cash', ids.alice);
+        expect(Date.now() - paidAt().getTime()).toBeLessThan(5_000);
+    });
+});
+
 describe('the transition table', () => {
     const cases = (Object.keys(SETTLEMENT_TRANSITIONS) as Action[]).flatMap((action) =>
         STATUSES.map((status) => [action, status] as const)
@@ -101,7 +135,7 @@ describe('the transition table', () => {
             expect(after.status).toBe(rule.to);
             expect(tx.settlement.updateMany).toHaveBeenCalledWith({
                 where: { id: SETTLEMENT, status, deletedAt: null },
-                data: { status: rule.to },
+                data: { status: rule.to, ...PAID_AT[action] },
             });
         } else {
             expect((await refusal(move(action, actor))).status).toBe(409);

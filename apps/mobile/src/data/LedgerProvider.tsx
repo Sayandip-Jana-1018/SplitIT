@@ -77,8 +77,8 @@ interface LedgerContext {
     removeMember: (groupId: string, memberId: string) => Promise<void>;
     /** Online only: deletes a group you own, once everyone in it is square. */
     deleteGroup: (groupId: string) => Promise<void>;
-    /** Online only: joins by an invite code or link. The group's id. */
-    joinGroup: (codeOrLink: string) => Promise<string>;
+    /** Online only: joins by an invite's code and who sent it. The group's id. */
+    joinGroup: (code: string, by: string | null) => Promise<string>;
     /** Money that's only yours (Phase 6 step 3): saved on the phone first, then sent, like the rest. */
     addPersonal: (input: PersonalInput) => PersonalItem;
     editPersonal: (id: string, input: PersonalInput) => PersonalItem;
@@ -157,9 +157,6 @@ function reviveReceipts(text: string | null): Record<string, string> {
         return {};
     }
 }
-
-/** An invite link (…/join/<code>) or the code alone. */
-export const inviteCodeOf = (text: string) => text.trim().split('/join/').pop()?.split(/[?#\s]/)[0] ?? '';
 
 const Context = createContext<LedgerContext | null>(null);
 let sequence = 0;
@@ -596,8 +593,8 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
     );
 
     const joinGroup = useCallback(
-        async (codeOrLink: string) => {
-            const { groupId } = await api.joinGroup(inviteCodeOf(codeOrLink));
+        async (code: string, by: string | null) => {
+            const { groupId } = await api.joinGroup(code, by);
             await refresh();
             return groupId;
         },

@@ -24,6 +24,7 @@ import {
     ExpenseSaved,
     GroupJoined,
     GroupReceipts,
+    Habits,
     InvitationAnswered,
     InvitationList,
     GroupMade,
@@ -283,6 +284,9 @@ export function createApi(options: ApiOptions) {
         editRecurring: (id: string, edit: RecurringEdit) => authed(`/api/v1/recurring/${encodeURIComponent(id)}`, RecurringSaved.pick({ rule: true }), { method: 'PATCH', body: JSON.stringify(edit) }),
         /** Stops one for good; what it added stays. 204: no body. */
         deleteRecurring: (id: string) => authed(`/api/v1/recurring/${encodeURIComponent(id)}`, z.null(), { method: 'DELETE' }),
+        /** Your points and weekly streak (Phase 7 step 3). */
+        habits: () => authed('/api/v1/habits', Habits),
+        setHabits: (on: boolean) => authed('/api/v1/habits', Habits, { method: 'PATCH', body: JSON.stringify({ on }) }),
         askSettlement: (settlement: NewSettlement) => authed('/api/v1/settlements', SettlementSaved, { method: 'POST', body: JSON.stringify(settlement) }),
         moveSettlement: (id: string, move: SettlementMove) => authed(`/api/v1/settlements/${encodeURIComponent(id)}`, SettlementMoved, { method: 'POST', body: JSON.stringify(move) }),
         /** A group's chat, oldest first; `cursor` asks for the page before. */
@@ -290,7 +294,8 @@ export function createApi(options: ApiOptions) {
             authed(`/api/v1/groups/${encodeURIComponent(groupId)}/messages${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`, MessagePage),
         sendMessage: (groupId: string, message: NewMessage) => authed(`/api/v1/groups/${encodeURIComponent(groupId)}/messages`, MessageSent, { method: 'POST', body: JSON.stringify(message) }),
         createGroup: (group: NewGroup) => authed('/api/v1/groups', GroupMade, { method: 'POST', body: JSON.stringify(group) }),
-        joinGroup: (inviteCode: string) => authed('/api/v1/groups/join', GroupJoined, { method: 'POST', body: JSON.stringify({ inviteCode }) }),
+        /** `by` is who sent the link, as the link says it (src/lib/joinLink.ts). */
+        joinGroup: (inviteCode: string, by: string | null = null) => authed('/api/v1/groups/join', GroupJoined, { method: 'POST', body: JSON.stringify({ inviteCode, by }) }),
         /** What an invite code opens, before joining. */
         previewInvite: (inviteCode: string) => authed(`/api/v1/groups/join?code=${encodeURIComponent(inviteCode)}`, InvitePreview),
         removeMember: (groupId: string, userId: string) => authed(`/api/v1/groups/${encodeURIComponent(groupId)}/members/${encodeURIComponent(userId)}`, z.null(), { method: 'DELETE' }),

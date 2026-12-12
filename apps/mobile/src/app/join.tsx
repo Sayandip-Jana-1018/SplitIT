@@ -1,16 +1,17 @@
 /**
  * Joining a group with the invite link someone sent you, or just its code. A pasted link is kept as
- * its code, and what it opens shows before you join: the group's name and how many are in it.
+ * its code (and who sent it), and what it opens shows before you join: the group's name and how many are in it.
  */
 import { router } from 'expo-router';
 import { Check } from 'lucide-react-native';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import type { InvitePreview } from '@/lib/contract/v1';
+import { readJoinLink } from '@/lib/joinLink';
 import { api } from '~/api';
 import { authErrorMessage } from '~/auth/AuthProvider';
 import { useStep } from '~/auth/flow';
-import { inviteCodeOf, useLedger } from '~/data/LedgerProvider';
+import { useLedger } from '~/data/LedgerProvider';
 import { GlassSurface } from '~/glass/GlassSurface';
 import { useLook } from '~/theme/ThemeProvider';
 import { FONT } from '~/theme/type';
@@ -29,7 +30,7 @@ export default function Join() {
     const { joinGroup } = useLedger();
     const { tokens } = useLook();
     const toast = useToast();
-    const [code, setCode] = useState('');
+    const [{ code, by }, setLink] = useState(readJoinLink(''));
     const [preview, setPreview] = useState<{ code: string; group: InvitePreview | null; problem: string | null } | null>(null);
     const { busy, error, run } = useStep();
     const ready = code.length >= LONG_ENOUGH;
@@ -56,7 +57,7 @@ export default function Join() {
                 router.replace(`/group/${shown.group.groupId}`);
                 return;
             }
-            const groupId = await joinGroup(code);
+            const groupId = await joinGroup(code, by);
             toast(shown?.group ? `You’re in ${shown.group.name}` : 'You’re in');
             router.replace(`/group/${groupId}`);
         });
@@ -72,7 +73,7 @@ export default function Join() {
                     label="Invite link or code"
                     value={code}
                     // A whole link becomes its code: shorter to show, and the same thing to the server.
-                    onChangeText={(text) => setCode(inviteCodeOf(text))}
+                    onChangeText={(text) => setLink(readJoinLink(text))}
                     autoCapitalize="none"
                     autoCorrect={false}
                     keyboardType="url"

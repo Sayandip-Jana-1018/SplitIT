@@ -66,7 +66,7 @@ describe('your contacts, from the phone', () => {
         expect(signUp.url).toMatch(/\/register$/);
         expect(signUp.message).toContain('Kiran');
         const join = ContactInviteLink.parse(await (await inviteLinkRoute.POST(await request(asha, `/api/v1/contacts/${contact.id}/invite`, 'POST', { groupId: group.id }), id(contact.id))).json());
-        expect(join.url).toMatch(/\/join\/[\w-]+$/);
+        expect(join.url).toMatch(/\/join\/[\w-]+\?by=[\w-]+$/);
         expect((await inviteLinkRoute.POST(await request(asha, `/api/v1/contacts/${contact.id}/invite`, 'POST', { groupId: notMine.id }), id(contact.id))).status).toBe(404);
     });
 });

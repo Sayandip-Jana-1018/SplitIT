@@ -132,6 +132,7 @@ export async function createExpense(actor: { id: string; name: string | null }, 
             data: {
                 tripId: input.tripId,
                 payerId: actualPayerId,
+                createdById: actor.id,
                 title,
                 amount,
                 category,

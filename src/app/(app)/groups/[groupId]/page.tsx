@@ -56,6 +56,7 @@ import { useHaptics } from '@/hooks/useHaptics';
 import { useIsClient } from '@/hooks/useMediaQuery';
 import { isFeatureEnabled } from '@/lib/featureFlags';
 import { istDateKey } from '@/lib/indiaTime';
+import { joinPath } from '@/lib/joinLink';
 import { getNetworkErrorCopy, NetworkTaggedError, toNetworkTaggedError } from '@/lib/networkErrors';
 import { sessionEnded } from '@/lib/signOut';
 import { refreshMoneyData } from '@/lib/swr';
@@ -71,6 +72,8 @@ interface ContactForInvite {
 }
 
 interface MemberData {
+    /** The membership's own id: what an invite link says its sender by (lib/joinLink.ts). */
+    id: string;
     userId: string;
     role: string;
     nickname: string | null;
@@ -262,7 +265,7 @@ export default function GroupDetailPage() {
     const isAdmin = isOwner || group.members.some((member) => member.userId === me && member.role === 'admin');
     const myBalance = balances[me] ?? 0;
     const perPerson = group.members.length ? Math.round(group.totalSpent / group.members.length) : 0;
-    const inviteLink = isClient && group.inviteCode ? `${window.location.origin}/join/${group.inviteCode}` : '';
+    const inviteLink = isClient && group.inviteCode ? `${window.location.origin}${joinPath(group.inviteCode, group.members.find((member) => member.userId === me)?.id)}` : '';
     const inviteExpiry = new Date(group.inviteExpiresAt).toLocaleString('en-IN', {
         weekday: 'short',
         day: 'numeric',

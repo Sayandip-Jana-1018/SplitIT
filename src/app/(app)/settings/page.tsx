@@ -16,6 +16,7 @@ import {
     PencilLine,
     Smartphone,
     Sparkles,
+    Sprout,
     Trash2,
     User,
     Wallet,
@@ -389,6 +390,13 @@ export default function SettingsPage() {
                         <Section title="App">
                             <ListGroup>
                                 <WebNotificationRows />
+                                <ListRow
+                                    href="/habits"
+                                    leading={<IconTile tone="neutral"><Sprout size={18} /></IconTile>}
+                                    title="Good habits"
+                                    subtitle="Your points and weekly streak"
+                                    chevron
+                                />
                                 <ListRow
                                     onClick={isInstalled ? undefined : installApp}
                                     leading={<IconTile tone="neutral"><MonitorSmartphone size={18} /></IconTile>}

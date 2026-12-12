@@ -84,7 +84,9 @@ describe('a link to share', () => {
         const { group } = await groupOf(asha, []);
         const shared = InviteLink.parse(await (await inviteRoute.POST(await post(asha, `/api/v1/groups/${group.id}/invite`), params(group.id))).json());
         expect(shared.inviteCode).toBe(group.inviteCode);
-        expect(shared.url).toBe(`https://splitit.test/join/${group.inviteCode}`);
+        // The link says who sent it, by their membership.
+        const { id: mine } = await prisma.groupMember.findFirstOrThrow({ where: { groupId: group.id, userId: asha.id } });
+        expect(shared.url).toBe(`https://splitit.test/join/${group.inviteCode}?by=${mine}`);
 
         await prisma.group.update({ where: { id: group.id }, data: { inviteCodeIssuedAt: new Date(Date.now() - 8 * 24 * 60 * 60 * 1000) } });
         const renewed = InviteLink.parse(await (await inviteRoute.POST(await post(asha, `/api/v1/groups/${group.id}/invite`), params(group.id))).json());

@@ -8,6 +8,8 @@ import { inviteIsLive } from '@/lib/groupInvite';
 
 const JoinGroupSchema = z.object({
     inviteCode: z.string().trim().min(1).max(64),
+    /** Who sent the link, as the link says it (lib/joinLink.ts). */
+    by: z.string().trim().max(64).nullish(),
 });
 
 // A link works for 7 days (lib/groupInvite.ts). 410: this code was real, and is no more.
@@ -32,7 +34,7 @@ export async function POST(req: Request) {
         const user = await prisma.user.findUnique({ where: { email: session.user.email } });
         if (!user) return NextResponse.json({ error: 'User not found' }, { status: 404 });
 
-        const outcome = await joinGroup(user, parsed.data.inviteCode);
+        const outcome = await joinGroup(user, parsed.data.inviteCode, parsed.data.by);
         if (!outcome.ok) return NextResponse.json({ error: outcome.error }, { status: outcome.status });
         if (!outcome.value.joined) return NextResponse.json({ message: 'Already a member', groupId: outcome.value.groupId });
         return NextResponse.json({ message: 'Joined successfully', groupId: outcome.value.groupId }, { status: 201 });

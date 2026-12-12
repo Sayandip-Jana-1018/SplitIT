@@ -510,7 +510,8 @@ export type NewGroup = z.infer<typeof NewGroup>;
 export const GroupMade = z.object({ groupId: z.string() });
 export type GroupMade = z.infer<typeof GroupMade>;
 
-export const JoinGroup = z.object({ inviteCode: z.string().trim().min(1).max(64) });
+/** `by` is who sent the link, as the link says it (src/lib/joinLink.ts). */
+export const JoinGroup = z.object({ inviteCode: z.string().trim().min(1).max(64), by: z.string().trim().max(64).nullish() });
 export type JoinGroup = z.infer<typeof JoinGroup>;
 
 /** `joined` is false when you were already in it. */
@@ -524,6 +525,52 @@ export type InvitePreview = z.infer<typeof InvitePreview>;
 /** A link that works for 7 days; the one already out is kept while it still works. */
 export const InviteLink = z.object({ inviteCode: z.string(), url: z.string(), expiresAt: z.string() });
 export type InviteLink = z.infer<typeof InviteLink>;
+
+// ── Good habits (Phase 7 step 3) ────────────────────────────
+
+const HabitPlace = z.object({ id: z.string(), name: z.string(), emoji: z.string() });
+
+/**
+ * One thing that earned points. `kind` is one of src/lib/habits.ts's, as a plain string: an app from
+ * before a new kind shows its title and points all the same.
+ */
+export const HabitAward = z.object({
+    id: z.string(),
+    kind: z.string(),
+    points: z.number().int(),
+    at: z.string(),
+    title: z.string(),
+    /** Null for a friend who joined. `open` is false once the group is deleted. */
+    group: HabitPlace.extend({ open: z.boolean() }).nullable(),
+});
+export type HabitAward = z.infer<typeof HabitAward>;
+
+/** What you owe in a group, and the last day to pay it without it counting as overdue. */
+export const HabitOwing = z.object({ group: HabitPlace, amount: Paise, dueOn: z.string(), overdue: z.boolean() });
+export type HabitOwing = z.infer<typeof HabitOwing>;
+
+/** Your points and weekly streak, only ever yours. With `on` false nothing is counted and the rest is empty. */
+export const Habits = z.object({
+    on: z.boolean(),
+    points: z.number().int(),
+    monthPoints: z.number().int(),
+    streak: z.object({
+        /** Weeks in a row, this one included once something happens in it. */
+        weeks: z.number().int(),
+        best: z.number().int(),
+        thisWeek: z.enum(['counts', 'quiet', 'overdue']),
+    }),
+    /** How often each kind has earned points, and how many. */
+    kinds: z.array(z.object({ kind: z.string(), times: z.number().int(), points: z.number().int() })),
+    /** Soonest due first. */
+    owing: z.array(HabitOwing),
+    /** Newest first. */
+    recent: z.array(HabitAward),
+});
+export type Habits = z.infer<typeof Habits>;
+
+export const HabitsChange = z.object({ on: z.boolean() });
+export type HabitsChange = z.infer<typeof HabitsChange>;
 
 // ── Friends not on SplitIT yet (Phase 6 step 1) ─────────────
 

@@ -16,6 +16,7 @@ import {
     Search,
     Settings,
     Sparkles,
+    Sprout,
     User,
     Users,
     type LucideIcon,
@@ -52,6 +53,7 @@ const ACCOUNT_NAV: NavEntry[] = [
     { href: '/personal', icon: User, label: 'Personal spending' },
     { href: '/recurring', icon: Repeat, label: 'Recurring' },
     { href: '/history', icon: HistoryIcon, label: 'Balance history' },
+    { href: '/habits', icon: Sprout, label: 'Good habits' },
 ];
 
 type CurrentUser = ReturnType<typeof useCurrentUser>['user'];

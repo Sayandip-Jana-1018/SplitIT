@@ -23,6 +23,9 @@ export async function exportAccount(userId: string) {
             phone: true,
             upiId: true,
             createdAt: true,
+            // Whose invite brought you, and how you like your points shown (Phase 7 step 3).
+            invitedBy: { select: { name: true } },
+            progress: true,
         },
     });
     if (!user) return null;

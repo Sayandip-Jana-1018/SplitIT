@@ -23,7 +23,8 @@ export async function POST(
 
         const link = await inviteLink(user.id, groupId, { adminMakesNew: true });
         if (!link) return NextResponse.json({ error: 'Group not found' }, { status: 404 });
-        return NextResponse.json(link);
+        // The page knows its own membership, so its link says who sent it without asking (lib/joinLink.ts).
+        return NextResponse.json({ inviteCode: link.inviteCode, inviteExpiresAt: link.inviteExpiresAt });
     } catch (error) {
         logger.error('Invite link error', { err: error });
         return NextResponse.json({ error: 'Could not make a new link' }, { status: 500 });

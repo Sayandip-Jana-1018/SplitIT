@@ -1,4 +1,5 @@
 import { requireCaller, v1Error, v1Json } from '@/lib/apiV1';
+import { joinPath } from '@/lib/joinLink';
 import { logger } from '@/lib/logger';
 import { inviteLink } from '@/lib/services/groups';
 
@@ -14,7 +15,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ gro
     try {
         const link = await inviteLink(auth.caller.userId, groupId, { adminMakesNew: false });
         if (!link) return v1Error('That group isn’t one of yours.', 404, 'not_found');
-        return v1Json({ inviteCode: link.inviteCode, url: `${new URL(request.url).origin}/join/${link.inviteCode}`, expiresAt: link.inviteExpiresAt.toISOString() });
+        return v1Json({ inviteCode: link.inviteCode, url: `${new URL(request.url).origin}${joinPath(link.inviteCode, link.by)}`, expiresAt: link.inviteExpiresAt.toISOString() });
     } catch (error) {
         logger.error('Phone invite link failed', { err: error });
         return v1Error('Couldn’t get a link. Try again.', 500, 'server_error');

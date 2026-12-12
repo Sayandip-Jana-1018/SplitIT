@@ -3,6 +3,7 @@ import { createAuditLog } from '@/lib/auditLog';
 import { prisma } from '@/lib/db';
 import { pushToPhones } from '@/lib/notifications';
 import type { GroupOutcome } from './groups';
+import { isNewcomer, recordInviter } from './inviter';
 
 /**
  * Friends who aren't on SplitIT yet (docs/mobile/ROADMAP.md, Phase 6 step 1), for the website and
@@ -77,12 +78,16 @@ export async function previewClaim(token: string, userId?: string): Promise<Grou
  */
 export async function claimPlaceholder(user: { id: string; name: string | null }, token: string): Promise<GroupOutcome<{ groupIds: string[]; name: string }>> {
     const outcome = await prisma.$transaction(async (tx) => {
-        const placeholder = await tx.user.findFirst({ where: { claimToken: token, placeholder: true }, select: { id: true, name: true } });
+        const placeholder = await tx.user.findFirst({ where: { claimToken: token, placeholder: true }, select: { id: true, name: true, placeholderById: true } });
         if (!placeholder) return null;
         // Taking the token locks the row: a second, simultaneous claim waits, then finds it gone.
         const taken = await tx.user.updateMany({ where: { id: placeholder.id, claimToken: token }, data: { claimToken: null } });
         if (taken.count === 0) return null;
-        return mergeInto(tx, placeholder, user.id);
+        const newcomer = await isNewcomer(tx, user.id);
+        const merged = await mergeInto(tx, placeholder, user.id);
+        // Whoever added them by name brought them here, when this is how they arrived.
+        if (newcomer) await recordInviter(tx, user.id, placeholder.placeholderById);
+        return merged;
     });
     if (!outcome) return { ok: false, status: 404, error: 'This link has been used or replaced. Ask your friend for a new one.', code: 'invalid_claim' };
 

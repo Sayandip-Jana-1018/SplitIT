@@ -33,6 +33,7 @@ const PROTECTED_ROUTES = [
     '/history',
     '/personal',
     '/recurring',
+    '/habits',
     '/admin',
 ];
 

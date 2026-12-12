@@ -85,6 +85,16 @@ model User {
   /// Who added them.
   placeholderById String?
 
+  /// Whose invite brought them to SplitIT (docs/mobile/ROADMAP.md, Phase 7 step 3): set once, when a
+  /// new account joins its first group by someone's link or invitation, or by claiming a placeholder
+  /// they added (src/lib/services/inviter.ts). Never themselves.
+  invitedById String?
+  invitedBy   User?   @relation("InvitedBy", fields: [invitedById], references: [id], onDelete: SetNull)
+  invited     User[]  @relation("InvitedBy")
+  /// How they like their points and streak shown: { off: true } hides and stops the counting
+  /// (src/lib/services/habits.ts). Null until they choose.
+  progress    Json?
+
   accounts    Account[]
   sessions    Session[]
 
@@ -92,6 +102,7 @@ model User {
   ownedGroups    Group[]        @relation("GroupOwner")
   memberships    GroupMember[]
   paidTxns       Transaction[]  @relation("Payer")
+  loggedTxns     Transaction[]  @relation("LoggedBy")
   splitItems     SplitItem[]
   paidParts      TransactionPayer[]
   settleFrom     Settlement[]   @relation("SettleFrom")
@@ -123,6 +134,8 @@ model User {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([invitedById])
 }
 
 model Group {
@@ -194,9 +207,12 @@ model Transaction {
   /// created it: a retried or repeated save finds this expense instead of
   /// creating a second one (POST /api/transactions).
   idempotencyKey String? @unique
+  /// Who added it, which needn't be who paid (Phase 7 step 3).
+  createdById String?
 
   trip   Trip @relation(fields: [tripId], references: [id], onDelete: Cascade)
   payer  User @relation("Payer", fields: [payerId], references: [id])
+  createdBy User? @relation("LoggedBy", fields: [createdById], references: [id], onDelete: SetNull)
   splits SplitItem[]
   /// Several payers' parts (Phase 6 step 2); none when payerId paid it all. See src/lib/payers.ts.
   payers TransactionPayer[]
@@ -210,6 +226,7 @@ model Transaction {
   @@index([tripId])
   @@index([tripId, deletedAt])
   @@index([payerId])
+  @@index([createdById])
 }
 
 /// One person's part of an expense several people paid for (docs/mobile/ROADMAP.md, Phase 6 step 2).
@@ -252,6 +269,9 @@ model Settlement {
   method    String?
   note      String?
   utrNumber String? // UPI transaction reference for soft verification
+  /// When the money moved: the moment it was said to be paid, by either side. A receiver who takes
+  /// days to approve doesn't make the payer late (Phase 7 step 3). Cleared when it's sent back.
+  paidAt    DateTime?
 
   trip     Trip           @relation(fields: [tripId], references: [id], onDelete: Cascade)
   from     User           @relation("SettleFrom", fields: [fromId], references: [id])

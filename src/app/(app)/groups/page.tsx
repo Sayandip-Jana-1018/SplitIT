@@ -31,6 +31,7 @@ import { PageIntro, Stagger, StaggerItem } from '@/components/ui/kit';
 import { useToast } from '@/components/ui/Toast';
 import { useBalances } from '@/hooks/useBalances';
 import { useHaptics } from '@/hooks/useHaptics';
+import { joinPath, readJoinLink } from '@/lib/joinLink';
 import { fetcher, refreshMoneyData } from '@/lib/swr';
 import { getNetworkErrorCopy, NetworkTaggedError } from '@/lib/networkErrors';
 import { cn, formatCurrency, timeAgo } from '@/lib/utils';
@@ -108,7 +109,7 @@ function GroupsContent() {
             }
             const group = await res.json();
             haptics.success();
-            setCreatedGroup({ id: group.id, inviteLink: `${window.location.origin}/join/${group.inviteCode}` });
+            setCreatedGroup({ id: group.id, inviteLink: `${window.location.origin}${joinPath(group.inviteCode, group.members?.[0]?.id)}` });
             await Promise.all([mutate(), refreshMoneyData()]);
         } catch {
             toast('Network error — please check your connection', 'error');
@@ -147,17 +148,14 @@ function GroupsContent() {
     };
 
     const handleJoin = async () => {
-        if (!joinInput.trim() || joining) return;
+        const { code, by } = readJoinLink(joinInput);
+        if (!code || joining) return;
         setJoining(true);
         try {
-            let code = joinInput.trim();
-            const urlMatch = code.match(/\/join\/([^/?#]+)/);
-            if (urlMatch) code = urlMatch[1];
-
             const res = await fetch('/api/groups/join', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ inviteCode: code }),
+                body: JSON.stringify({ inviteCode: code, by }),
             });
             const result = await res.json();
             if (res.ok) {

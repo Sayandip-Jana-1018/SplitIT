@@ -36,6 +36,8 @@
     gap: 6px;
     min-width: 0;
     overflow: hidden;
+    /* The button's own line height of 1 would cut the tails off g, p and y here. */
+    line-height: 1.35;
     text-overflow: ellipsis;
 }
 

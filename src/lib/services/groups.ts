@@ -4,6 +4,7 @@ import { prisma } from '@/lib/db';
 import { inviteExpiresAt, inviteIsLive, newInviteCode, replaceInviteCode } from '@/lib/groupInvite';
 import { balanceOf, isLedgerSettled, loadGroupLedger, pendingSettlementsOf } from '@/lib/ledger';
 import { pushToPhones } from '@/lib/notifications';
+import { inviterOf, isNewcomer, recordInviter } from '@/lib/services/inviter';
 import { formatCurrency } from '@/lib/utils';
 
 /**
@@ -24,6 +25,8 @@ export async function createGroup(userId: string, input: { name: string; emoji: 
             members: { create: { userId, role: 'admin' } },
             trips: { create: { title: input.name, isActive: true, currency: 'INR' } },
         },
+        // Your own membership: the invite link says who sent it by this (src/lib/joinLink.ts).
+        include: { members: { select: { id: true, userId: true } } },
     });
     await createAuditLog({
         userId,
@@ -38,9 +41,10 @@ export async function createGroup(userId: string, input: { name: string; emoji: 
 /**
  * Joins the group an invite code belongs to. A link works for 7 days
  * (lib/groupInvite.ts); someone already in the group is let through an old
- * one, since it opens nothing new.
+ * one, since it opens nothing new. `by` is the link's own word for who sent it
+ * (src/lib/joinLink.ts): it counts only when this is the joiner's first group.
  */
-export async function joinGroup(user: { id: string; name: string | null; email: string | null }, inviteCode: string): Promise<GroupOutcome<{ groupId: string; joined: boolean }>> {
+export async function joinGroup(user: { id: string; name: string | null; email: string | null }, inviteCode: string, by?: string | null): Promise<GroupOutcome<{ groupId: string; joined: boolean }>> {
     const group = await prisma.group.findFirst({
         where: { inviteCode, deletedAt: null },
         include: { members: { select: { userId: true } } },
@@ -53,6 +57,9 @@ export async function joinGroup(user: { id: string; name: string | null; email: 
         return { ok: false, status: 410, error: 'This invite link has expired. Ask someone in the group for a new one.', code: 'invite_expired' };
     }
 
+    const inviterId = await inviterOf(prisma, group.id, by, user.id);
+    const newcomer = inviterId !== null && (await isNewcomer(prisma, user.id));
+
     // A second tap can pass the check above before the first one's insert
     // lands; the database's one-membership-per-person rule then refuses it,
     // and that tap is answered as what it is: already a member.
@@ -62,6 +69,7 @@ export async function joinGroup(user: { id: string; name: string | null; email: 
         if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') return already;
         throw error;
     }
+    if (newcomer) await recordInviter(prisma, user.id, inviterId);
 
     const others = group.members.map((member) => member.userId).filter((id) => id !== user.id);
     if (others.length > 0) {
@@ -103,6 +111,7 @@ export async function previewInvite(inviteCode: string, userId?: string): Promis
  * in it. A link still working may be in many people's messages, so it is kept,
  * unless `adminMakesNew` and you are the owner or an admin: the website's
  * "Make a new link", which ends the old one. An expired link is always renewed.
+ * `by` is your membership, for the link to say who sent it.
  */
 export async function inviteLink(userId: string, groupId: string, { adminMakesNew }: { adminMakesNew: boolean }) {
     const group = await prisma.group.findFirst({
@@ -112,14 +121,15 @@ export async function inviteLink(userId: string, groupId: string, { adminMakesNe
             ownerId: true,
             inviteCode: true,
             inviteCodeIssuedAt: true,
-            members: { where: { userId }, select: { role: true } },
+            members: { where: { userId }, select: { id: true, role: true } },
         },
     });
     if (!group) return null;
 
     const isAdmin = group.ownerId === userId || group.members.some((member) => member.role === 'admin');
+    const by = group.members[0]?.id ?? null;
     if (inviteIsLive(group.inviteCodeIssuedAt) && !(adminMakesNew && isAdmin)) {
-        return { inviteCode: group.inviteCode, inviteExpiresAt: inviteExpiresAt(group.inviteCodeIssuedAt) };
+        return { inviteCode: group.inviteCode, inviteExpiresAt: inviteExpiresAt(group.inviteCodeIssuedAt), by };
     }
 
     const current = await replaceInviteCode(group.id, group.inviteCode);
@@ -132,7 +142,7 @@ export async function inviteLink(userId: string, groupId: string, { adminMakesNe
             details: { change: 'invite_link', byUserId: userId },
         });
     }
-    return { inviteCode: current.inviteCode, inviteExpiresAt: inviteExpiresAt(current.inviteCodeIssuedAt) };
+    return { inviteCode: current.inviteCode, inviteExpiresAt: inviteExpiresAt(current.inviteCodeIssuedAt), by };
 }
 
 // ── Removing a member, deleting a group ─────────────────────

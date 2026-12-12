@@ -109,6 +109,9 @@ export async function deleteAccount(userId: string): Promise<DeletionOutcome> {
                 password: null,
                 phone: null,
                 upiId: null,
+                progress: Prisma.DbNull,
+                // Nobody's invite any more: what it earned them goes with the account.
+                invitedById: null,
                 tokenVersion: { increment: 1 },
             },
         });

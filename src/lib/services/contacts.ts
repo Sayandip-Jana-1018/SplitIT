@@ -1,6 +1,8 @@
 import { prisma } from '@/lib/db';
 import { inviteIsLive, replaceInviteCode } from '@/lib/groupInvite';
+import { joinPath } from '@/lib/joinLink';
 import { createNotification } from '@/lib/notifications';
+import { isNewcomer, recordInviter } from '@/lib/services/inviter';
 
 /**
  * Your contacts, and inviting people into groups, for the website (/api/contacts,
@@ -52,11 +54,11 @@ export async function contactInvite(userId: string, contactId: string, groupId: 
     if (groupId) {
         const group = await prisma.group.findFirst({
             where: { id: groupId, deletedAt: null, OR: [{ ownerId: userId }, { members: { some: { userId } } }] },
-            select: { id: true, inviteCode: true, inviteCodeIssuedAt: true },
+            select: { id: true, inviteCode: true, inviteCodeIssuedAt: true, members: { where: { userId }, select: { id: true } } },
         });
         if (!group) return { ok: false, status: 404, error: 'Group not found', code: 'not_found' };
         const { inviteCode } = inviteIsLive(group.inviteCodeIssuedAt) ? group : await replaceInviteCode(group.id, group.inviteCode);
-        url = `${site}/join/${inviteCode}`;
+        url = `${site}${joinPath(inviteCode, group.members[0]?.id)}`;
     }
     return { ok: true, value: { url, message: `Hey ${contact.name}! Join me on SplitIT to split expenses easily. Click here: ${url}`, name: contact.name, email: contact.email } };
 }
@@ -126,11 +128,13 @@ export async function answerInvitation(user: { id: string; name: string | null }
 
     await prisma.groupInvitation.update({ where: { id: invitationId }, data: { status: answer } });
     if (answer === 'accepted') {
+        const newcomer = await isNewcomer(prisma, user.id);
         await prisma.groupMember.upsert({
             where: { groupId_userId: { groupId: invitation.groupId, userId: user.id } },
             create: { groupId: invitation.groupId, userId: user.id, role: 'member' },
             update: {},
         });
+        if (newcomer) await recordInviter(prisma, user.id, invitation.inviterId);
         await createNotification({
             userId: invitation.inviterId,
             type: 'group_invite_accepted',

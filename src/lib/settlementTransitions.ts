@@ -54,6 +54,18 @@ export const SETTLEMENT_TRANSITIONS = {
 
 export type SettlementAction = keyof typeof SETTLEMENT_TRANSITIONS;
 
+/**
+ * When the money moved, as this move leaves it: the moment either side first said it was paid, kept
+ * through the approval, so a receiver who takes days to look doesn't make the payer late. Sent back,
+ * it hasn't moved.
+ */
+function paidAtAfter(action: SettlementAction, before: { status: string; paidAt: Date | null; updatedAt: Date }, now: Date): { paidAt?: Date | null } {
+    if (action === 'mark_paid' || action === 'mark_received') return { paidAt: now };
+    if (action === 'send_back') return { paidAt: null };
+    if (action !== 'approve' && action !== 'accept_cash') return {};
+    return { paidAt: before.paidAt ?? (before.status === 'paid_pending' ? before.updatedAt : now) };
+}
+
 export class TransitionRefused extends Error {
     constructor(message: string, readonly status: number, readonly code?: string) {
         super(message);
@@ -135,7 +147,7 @@ export async function transitionSettlement(params: {
 
         const written = await tx.settlement.updateMany({
             where: { id: before.id, status: before.status, deletedAt: null },
-            data: { status: rule.to, ...params.data },
+            data: { status: rule.to, ...paidAtAfter(params.action, before, new Date()), ...params.data },
         });
         if (written.count !== 1) {
             throw new TransitionRefused('This payment changed at the same moment. Refresh and try again.', 409);

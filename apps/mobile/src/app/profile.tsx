@@ -3,7 +3,7 @@
  * every device. Trying the demo: the made-up account, starting the demo over, and leaving it.
  */
 import { router } from 'expo-router';
-import { Bell, BellRing, ChevronRight, CircleHelp, Contact as ContactIcon, Download, LogOut, Palette, PenLine, RotateCcw, ShieldCheck, type LucideIcon } from 'lucide-react-native';
+import { Bell, BellRing, ChevronRight, CircleHelp, Contact as ContactIcon, Download, LogOut, Palette, PenLine, RotateCcw, ShieldCheck, Sprout, type LucideIcon } from 'lucide-react-native';
 import { captureAvailable, captureStatus } from '../../modules/payment-alerts';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -71,6 +71,7 @@ export default function Profile() {
     const rows: Row[] = [
         ...(signedIn ? [{ icon: PenLine, label: 'Name and UPI ID', onPress: () => router.push({ pathname: '/your-name', params: { edit: '1' } }) }] : []),
         { icon: ContactIcon, label: 'Contacts', onPress: () => router.push('/contacts') },
+        ...(signedIn ? [{ icon: Sprout, label: 'Good habits', onPress: () => router.push('/habits') }] : []),
         { icon: Palette, label: 'Appearance', onPress: () => router.push('/appearance') },
         signedIn
             ? { icon: Bell, label: 'Notifications', onPress: notifications, detail: push.state === 'on' ? 'On' : push.state === 'asked-no' ? 'Blocked' : push.state === 'unsupported' ? 'In the app' : 'Off' }

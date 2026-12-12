@@ -8,6 +8,7 @@ import { ArrowRightLeft, Bell, Check, Link2Off, ReceiptText, RotateCcw, Users, W
 import Button from '@/components/ui/Button';
 import { Notice, Spinner } from '@/components/ui/kit';
 import { AuthCard, PublicShell, apiErrorMessage } from '@/components/auth/AuthKit';
+import { joinPath, readJoinLink } from '@/lib/joinLink';
 import { sessionEnded } from '@/lib/signOut';
 import { cn } from '@/lib/utils';
 import styles from '@/components/auth/auth.module.css';
@@ -45,14 +46,16 @@ export default function JoinGroupPage() {
     const join = async () => {
         setJoining(true);
         setJoinError('');
+        // Who sent the link, kept through signing in too.
+        const { by } = readJoinLink(window.location.href);
         try {
             const res = await fetch('/api/groups/join', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ inviteCode: code }),
+                body: JSON.stringify({ inviteCode: code, by }),
             });
             if (res.status === 401) {
-                sessionEnded(`/join/${code}`);
+                sessionEnded(joinPath(code, by));
                 return;
             }
             const data = await res.json().catch(() => null);

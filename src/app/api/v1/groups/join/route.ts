@@ -17,7 +17,7 @@ export async function POST(request: Request) {
     try {
         const user = await prisma.user.findUnique({ where: { id: auth.caller.userId }, select: { id: true, name: true, email: true } });
         if (!user) return v1Error('Sign in to continue.', 401, 'signed_out');
-        const outcome = await joinGroup(user, body.data.inviteCode);
+        const outcome = await joinGroup(user, body.data.inviteCode, body.data.by);
         if (!outcome.ok) return v1Error(outcome.error, outcome.status, outcome.code);
         return v1Json(outcome.value, outcome.value.joined ? 201 : 200);
     } catch (error) {

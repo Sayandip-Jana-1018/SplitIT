@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation';
+import { joinPath } from '@/lib/joinLink';
 
 /**
  * /invite/[code] → redirect to /join/[code]
@@ -6,9 +7,12 @@ import { redirect } from 'next/navigation';
  */
 export default async function InviteRedirectPage({
     params,
+    searchParams,
 }: {
     params: Promise<{ code: string }>;
+    searchParams: Promise<{ by?: string | string[] }>;
 }) {
     const { code } = await params;
-    redirect(`/join/${code}`);
+    const { by } = await searchParams;
+    redirect(joinPath(code, typeof by === 'string' ? by : null));
 }
