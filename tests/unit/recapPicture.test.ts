@@ -81,6 +81,8 @@ describe('drawable', () => {
         expect(drawable('Zoë & Đặng’s trip — ₹500')).toBe('Zoë & Đặng’s trip — ₹500');
         expect(drawable('  Manali\n  2026 👨‍👩‍👧 🇮🇳 ')).toBe('Manali 2026');
         expect(drawable('Zoe\u0308')).toBe('Zoë');
+        // A skin tone and a keycap are more than one character each: none of their marks stays behind.
+        expect(drawable('Hi 👋🏽 gang 2️⃣')).toBe('Hi gang 2');
     });
 
     it('is null for another script, or for nothing left to draw', () => {

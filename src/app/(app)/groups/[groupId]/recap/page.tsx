@@ -232,7 +232,7 @@ function Story({ told, recap }: { told: RecapAnswer; recap: TripRecap }) {
     // Asked for two pages before its own, so it is there by then. What was told is part of its
     // address: a bill added meanwhile draws a new one.
     const address = new URLSearchParams({ trip: told.trip.id, amounts, palette, of: [recap.bills, recap.total, recap.left].join('-') });
-    const fileName = `${told.trip.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'trip'}-recap.png`;
+    const fileName = `${told.trip.title.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).join('-') || 'trip'}-recap.png`;
     const { picture, failed, retry } = usePicture(index >= last - 2 ? `/api/groups/${told.group.id}/recap/picture?${address}` : null, fileName);
     const shareable = picture !== undefined && typeof navigator.canShare === 'function' && navigator.canShare({ files: [picture.file] });
 

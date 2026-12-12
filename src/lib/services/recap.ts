@@ -30,8 +30,10 @@ export async function groupRecap(userId: string, groupId: string, tripId: string
     if (!ledger) return null;
 
     const told = new Set(ledger.transactions.map((transaction) => transaction.tripId));
+    const withBills = ledger.trips.filter((trip) => told.has(trip.id));
     const current = ledger.trips.find((trip) => trip.id === ledger.defaultTripId);
-    const chosen = tripId ? ledger.trips.find((trip) => trip.id === tripId) : current && told.has(current.id) ? current : (ledger.trips.find((trip) => told.has(trip.id)) ?? current);
+    const usual = withBills.find((trip) => trip.id === current?.id) ?? withBills[0] ?? current;
+    const chosen = tripId ? ledger.trips.find((trip) => trip.id === tripId) : usual;
     if (!chosen) return null;
 
     // Categories aren't in the ledger's snapshot.
@@ -52,7 +54,7 @@ export async function groupRecap(userId: string, groupId: string, tripId: string
     return {
         group: { id: ledger.groupId, name: ledger.groupName, emoji: ledger.groupEmoji },
         trip: { id: chosen.id, title: chosen.title },
-        trips: ledger.trips.filter((trip) => told.has(trip.id)).map((trip) => ({ id: trip.id, title: trip.title })),
+        trips: withBills.map((trip) => ({ id: trip.id, title: trip.title })),
         recap: tripRecap({
             me: userId,
             bills: groupBills.filter((_, index) => ledger.transactions[index].tripId === chosen.id),

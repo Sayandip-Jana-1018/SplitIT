@@ -36,7 +36,8 @@ function pictureFonts() {
     return fonts;
 }
 
-const NOT_LETTERS = /[\p{Extended_Pictographic}\p{Regional_Indicator}\u{1F3FB}-\u{1F3FF}\u{FE0F}\u{200D}\u{20E3}]/gu;
+/** Emoji, skin tones and flags, and the marks that join them into one. */
+const NOT_LETTERS = /\p{Extended_Pictographic}|\p{Emoji_Modifier}|\p{Regional_Indicator}|\u{FE0F}|\u{200D}|\u{20E3}/gu;
 /** What the two fonts can draw, as far as the picture needs: Latin letters of every kind, marks, ₹ and −. */
 const IN_THE_FONT = /^[ -~ -¬®-ňŊ-žƠơƯưẠ-ỹ‐‒-―‘-‚“-„•…₹−]+$/;
 
