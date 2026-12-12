@@ -567,6 +567,8 @@ const SyncPerson = Person.extend({
 
 const SyncExpense = z.object({
     id: z.string(),
+    /** Which of the group's trips it belongs to (sent since Phase 7; older copies on a phone lack it). */
+    tripId: z.string().optional(),
     title: z.string(),
     category: z.string(),
     amount: Paise,
@@ -591,7 +593,12 @@ const SyncSettlement = z.object({
     method: z.string().nullable(),
     note: z.string().nullable(),
     createdAt: z.string(),
+    /** When it last moved: for a completed one, when it was confirmed (sent since Phase 7). */
+    updatedAt: z.string().optional(),
 });
+
+/** One of a group's trips: most groups have only the one they were made with, under the group's own name. */
+const SyncTrip = z.object({ id: z.string(), title: z.string(), startDate: z.string().nullable(), endDate: z.string().nullable() });
 
 export const SyncGroup = z.object({
     id: z.string(),
@@ -601,6 +608,8 @@ export const SyncGroup = z.object({
     emoji: z.string(),
     ownerId: z.string(),
     people: z.array(SyncPerson),
+    /** Newest first (sent since Phase 7; older copies on a phone lack them). */
+    trips: z.array(SyncTrip).optional(),
     /** Oldest first. */
     expenses: z.array(SyncExpense),
     /** Newest first, in any status. */

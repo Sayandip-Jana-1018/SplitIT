@@ -455,6 +455,26 @@
     border-radius: inherit;
 }
 
+/* Static has no glass to show the choice with: a raised pill in a sunk track, as the phone's (ui/Segmented.tsx). */
+:global(html[data-engine='static']) .segmented.segmented {
+    background: var(--static-inset);
+    box-shadow: none;
+}
+
+:global(html[data-engine='static']) .segItem .segPill {
+    background: var(--static-raised);
+    box-shadow: var(--shadow-card);
+}
+
+:global(html[data-engine='static'][data-theme='dark']) .segmented.segmented {
+    background: var(--static-raised);
+}
+
+:global(html[data-engine='static'][data-theme='dark']) .segItem .segPill {
+    background: rgba(255, 255, 255, 0.13);
+    box-shadow: none;
+}
+
 .segLabel {
     position: relative;
     display: inline-flex;

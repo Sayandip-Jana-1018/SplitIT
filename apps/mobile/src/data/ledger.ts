@@ -43,11 +43,23 @@ export interface Group {
     memberIds: string[];
     /** Who made it (ME when you did): they may change or delete anyone's expense in it. The demo's have none. */
     ownerId?: string;
+    /** Its trips, newest first; most groups have one. Absent in the demo, and in a copy kept since before they were sent. */
+    trips?: Trip[];
+}
+
+/** A stretch of a group's expenses with a name, and dates of its own if it was given any. */
+export interface Trip {
+    id: string;
+    title: string;
+    start: Date | null;
+    end: Date | null;
 }
 
 export interface Expense {
     id: string;
     groupId: string;
+    /** Which of the group's trips it is in. Absent until the server has said. */
+    tripId?: string;
     title: string;
     category: string;
     amount: number;
@@ -87,6 +99,8 @@ export interface Settlement {
     status: string;
     note?: string | null;
     createdAt: Date;
+    /** When it last moved: for a completed one, when it was confirmed. Absent until the server has said. */
+    movedAt?: Date;
     pending?: boolean;
 }
 

@@ -21,6 +21,7 @@ import {
     RefreshCw,
     Send,
     Share2,
+    Sparkles,
     Trash2,
     UserMinus,
     UserPlus,
@@ -54,6 +55,7 @@ import UpiPaymentModal from '@/components/features/UpiPaymentModal';
 import { useHaptics } from '@/hooks/useHaptics';
 import { useIsClient } from '@/hooks/useMediaQuery';
 import { isFeatureEnabled } from '@/lib/featureFlags';
+import { istDateKey } from '@/lib/indiaTime';
 import { getNetworkErrorCopy, NetworkTaggedError, toNetworkTaggedError } from '@/lib/networkErrors';
 import { sessionEnded } from '@/lib/signOut';
 import { refreshMoneyData } from '@/lib/swr';
@@ -268,8 +270,11 @@ export default function GroupDetailPage() {
         hour: 'numeric',
         minute: '2-digit',
     });
-    const journey = journeyQuery.data;
+    const journey = isFeatureEnabled('balanceJourney') ? journeyQuery.data : null;
     const activeTrip = group.activeTrip;
+    const hasBills = group.trips.some((trip) => trip.transactions.length > 0);
+    // Over as the recap has it (src/lib/recap.ts): its last day has passed, or everyone is square.
+    const tripOver = (activeTrip?.endDate ? istDateKey(new Date()) > istDateKey(new Date(activeTrip.endDate)) : false) || Object.values(balances).every((balance) => Math.abs(balance) < 1);
 
     const copyInvite = async () => {
         try {
@@ -551,16 +556,28 @@ export default function GroupDetailPage() {
                         >
                             {tab === 'overview' && (
                                 <>
-                                    {journey && isFeatureEnabled('balanceJourney') && (
+                                    {(journey || hasBills) && (
                                         <ListGroup className={styles.spanAll}>
-                                            <ListRow
-                                                href={`/groups/${group.id}/journey`}
-                                                leading={<IconTile><GitBranch size={18} /></IconTile>}
-                                                title="Your balance journey"
-                                                subtitle={journey.currentRouteSummary || 'See how your balance changed'}
-                                                trailing={<Amount value={journey.currentBalance ?? 0} tone="auto" signed />}
-                                                trailingSub={`${journey.changeCountThisWeek ?? 0} this week`}
-                                            />
+                                            {journey && (
+                                                <ListRow
+                                                    href={`/groups/${group.id}/journey`}
+                                                    leading={<IconTile><GitBranch size={18} /></IconTile>}
+                                                    title="Your balance journey"
+                                                    subtitle={journey.currentRouteSummary || 'See how your balance changed'}
+                                                    trailing={<Amount value={journey.currentBalance ?? 0} tone="auto" signed />}
+                                                    trailingSub={`${journey.changeCountThisWeek ?? 0} this week`}
+                                                />
+                                            )}
+                                            {hasBills && (
+                                                <ListRow
+                                                    href={`/groups/${group.id}/recap`}
+                                                    leading={<IconTile><Sparkles size={18} /></IconTile>}
+                                                    title="Trip recap"
+                                                    subtitle={tripOver ? 'The whole trip, as a story' : 'The trip so far, as a story'}
+                                                    trailing={tripOver ? <Tag tone="accent">Ready</Tag> : undefined}
+                                                    chevron
+                                                />
+                                            )}
                                         </ListGroup>
                                     )}
 

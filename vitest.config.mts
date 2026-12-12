@@ -13,7 +13,7 @@ export default defineConfig({
         environment: 'node',
         coverage: {
             provider: 'v8',
-            include: ['src/lib/**/*.ts', 'src/app/api/**/*.ts', 'src/proxy.ts'],
+            include: ['src/lib/**/*.{ts,tsx}', 'src/app/api/**/*.ts', 'src/proxy.ts'],
             reporter: ['text-summary', 'lcov'],
             reportsDirectory: 'coverage',
         },

@@ -1,7 +1,7 @@
 /**
  * One group: where everyone stands, who pays whom, its expenses and its people, with the way to its
- * Balance Journey and its receipts. Its admin can remove someone who is square, and delete the
- * group once everyone is (the server checks both again).
+ * Balance Journey, its trip recap and its receipts. Its admin can remove someone who is square, and
+ * delete the group once everyone is (the server checks both again).
  */
 import { router, useLocalSearchParams } from "expo-router";
 import {
@@ -245,7 +245,9 @@ export default function GroupScreen() {
               flexDirection: "row",
               justifyContent: "center",
               alignItems: "center",
-              gap: 18,
+              flexWrap: "wrap",
+              columnGap: 18,
+              rowGap: 10,
               marginTop: 6,
             }}
           >
@@ -269,6 +271,29 @@ export default function GroupScreen() {
                 strokeWidth={2.6}
               />
             </Pressable>
+            {spent > 0 ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Trip recap"
+                onPress={() =>
+                  router.push({
+                    pathname: "/recap",
+                    params: { group: group.id },
+                  })
+                }
+                hitSlop={8}
+                style={{ flexDirection: "row", alignItems: "center", gap: 4 }}
+              >
+                <Text variant="caption" weight="bold" tone="accent">
+                  Recap
+                </Text>
+                <ChevronRight
+                  size={14}
+                  color={tokens.accentText}
+                  strokeWidth={2.6}
+                />
+              </Pressable>
+            ) : null}
             <Pressable
               accessibilityRole="button"
               onPress={() => router.push(`/receipts/${group.id}`)}

@@ -30,8 +30,10 @@ function contentsOf(ledger: GroupLedger, details: Map<string, { category: string
             isMember: person.isMember,
             placeholder: person.placeholder,
         })),
+        trips: ledger.trips.map((trip) => ({ id: trip.id, title: trip.title, startDate: trip.startDate?.toISOString() ?? null, endDate: trip.endDate?.toISOString() ?? null })),
         expenses: ledger.transactions.map((transaction) => ({
             id: transaction.id,
+            tripId: transaction.tripId,
             title: transaction.title,
             category: details.get(transaction.id)?.category ?? 'general',
             amount: transaction.amount,
@@ -53,6 +55,7 @@ function contentsOf(ledger: GroupLedger, details: Map<string, { category: string
             method: settlement.method,
             note: settlement.note,
             createdAt: settlement.createdAt.toISOString(),
+            updatedAt: settlement.updatedAt.toISOString(),
         })),
     };
 }

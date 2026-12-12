@@ -56,6 +56,21 @@ describe('the first sync', () => {
         expect(devs.changed.map((group) => group.id)).toEqual([flat.group.id]);
     });
 
+    it('says which trip each expense belongs to, the trips’ dates, and when a payment was confirmed', async () => {
+        const { alice, goa } = await twoGroups();
+        const weekend = await prisma.trip.create({ data: { groupId: goa.group.id, title: 'One weekend', startDate: new Date('2026-12-05'), endDate: new Date('2026-12-06') } });
+        await expense(weekend.id, alice, 200, [alice]);
+
+        const sent = (await sync(alice)).changed.find((group) => group.id === goa.group.id)!;
+        expect(sent.trips).toEqual([
+            { id: weekend.id, title: 'One weekend', startDate: '2026-12-05T00:00:00.000Z', endDate: '2026-12-06T00:00:00.000Z' },
+            { id: goa.trip.id, title: 'Goa 2026', startDate: null, endDate: null },
+        ]);
+        expect(sent.expenses.map((e) => e.tripId)).toEqual([goa.trip.id, goa.trip.id, weekend.id]);
+        const payment = await prisma.settlement.findFirstOrThrow({ where: { tripId: goa.trip.id } });
+        expect(sent.settlements[0].updatedAt).toBe(payment.updatedAt.toISOString());
+    });
+
     it('answers 401 without a token and 400 for a body it can’t read', async () => {
         const { alice } = await twoGroups();
         expect((await syncRoute.POST(new Request('https://splitit.test/api/v1/sync', { method: 'POST', body: '{}' }))).status).toBe(401);

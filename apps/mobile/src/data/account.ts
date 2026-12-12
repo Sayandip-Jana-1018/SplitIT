@@ -40,11 +40,14 @@ export function accountLedger(groups: SyncGroup[], meId: string): Ledger {
             if (!people.has(id) || person.isMember) people.set(id, { id, name: person.name, first: firstName(person.name), image: person.image, upiId: person.upiId, placeholder: person.placeholder ?? false });
         }
         const entry: Group = { id: group.id, name: group.name, emoji: group.emoji, ownerId: local(group.ownerId), memberIds: group.people.filter((person) => person.isMember).map((person) => local(person.id)) };
+        const day = (value: string | null) => (value ? new Date(value) : null);
+        if (group.trips) entry.trips = group.trips.map((trip) => ({ id: trip.id, title: trip.title, start: day(trip.startDate), end: day(trip.endDate) }));
         ledger.groups.push(entry);
         for (const expense of group.expenses) {
             const item: Expense = {
                 id: expense.id,
                 groupId: group.id,
+                ...(expense.tripId ? { tripId: expense.tripId } : {}),
                 title: expense.title,
                 category: expense.category,
                 amount: expense.amount,
@@ -69,6 +72,7 @@ export function accountLedger(groups: SyncGroup[], meId: string): Ledger {
                 status: settlement.status,
                 note: settlement.note,
                 createdAt: new Date(settlement.createdAt),
+                ...(settlement.updatedAt ? { movedAt: new Date(settlement.updatedAt) } : {}),
             };
             ledger.settlements.push(item);
         }

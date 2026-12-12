@@ -123,7 +123,7 @@ function getRouteMeta(pathname: string): RouteMeta {
         return { title: 'Activity', heading: { title: 'Activity', subtitle: 'Every expense across your groups, newest first' } };
     }
 
-    const groupMatch = pathname.match(/^\/groups\/([^/]+)(?:\/(journey|receipts))?/);
+    const groupMatch = pathname.match(/^\/groups\/([^/]+)(?:\/(journey|recap|receipts))?/);
     if (groupMatch) {
         const [, groupId, section] = groupMatch;
         if (section === 'journey') {
@@ -131,6 +131,13 @@ function getRouteMeta(pathname: string): RouteMeta {
                 title: 'Balance journey',
                 back: `/groups/${groupId}`,
                 heading: { title: 'Balance journey', subtitle: 'Every change to your balance in this group, and why', backLabel: 'Group' },
+            };
+        }
+        if (section === 'recap') {
+            return {
+                title: 'Trip recap',
+                back: `/groups/${groupId}`,
+                heading: { title: 'Trip recap', subtitle: 'The trip as a story, and a picture of it to share', backLabel: 'Group' },
             };
         }
         if (section === 'receipts') {

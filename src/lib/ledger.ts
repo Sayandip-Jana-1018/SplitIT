@@ -57,7 +57,7 @@ export interface GroupLedger {
     members: FinanceMember[];
     /** Everyone the ledger mentions: current members and anyone who has left. */
     people: Map<string, LedgerPerson>;
-    trips: { id: string; title: string; isActive: boolean; createdAt: Date }[];
+    trips: { id: string; title: string; isActive: boolean; startDate: Date | null; endDate: Date | null; createdAt: Date }[];
     /** Where new expenses and settlements go: the newest active trip, else the newest trip. */
     defaultTripId: string | null;
     transactions: FinanceTransactionSnapshot[];
@@ -78,7 +78,7 @@ export async function loadGroupLedgers(groupIds: readonly string[], db: Db = pri
         include: {
             owner: { select: userFields },
             members: { include: { user: { select: userFields } }, orderBy: { joinedAt: 'asc' } },
-            trips: { select: { id: true, title: true, isActive: true, createdAt: true }, orderBy: { createdAt: 'desc' } },
+            trips: { select: { id: true, title: true, isActive: true, startDate: true, endDate: true, createdAt: true }, orderBy: { createdAt: 'desc' } },
         },
     });
 

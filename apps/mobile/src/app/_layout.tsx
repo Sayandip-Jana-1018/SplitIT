@@ -110,6 +110,7 @@ function Frame() {
                             <Stack.Screen name="chat/[id]" />
                             <Stack.Screen name="expense/[id]" />
                             <Stack.Screen name="journey" />
+                            <Stack.Screen name="recap" />
                             <Stack.Screen name="receipts/[id]" />
                             <Stack.Screen name="contacts" />
                             <Stack.Screen name="privacy" />
