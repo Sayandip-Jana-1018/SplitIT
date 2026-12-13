@@ -24,9 +24,12 @@
  * Repeat (Phase 6 step 4), on a new one only: weekly, monthly or yearly, it is added again on its
  * day from then on (rent, Wi-Fi, a subscription), as you paid it and split it this time. The
  * server sets it up with the expense; Recurring (recurring.tsx) shows, pauses and stops them.
+ *
+ * The home-screen widget and the quick tile open it directly (splitit://add), the app closed or not:
+ * it waits until the app knows who you are, and signed out it goes to Welcome.
  */
 import * as Clipboard from 'expo-clipboard';
-import { router, useLocalSearchParams } from 'expo-router';
+import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { Check, ChevronDown, ClipboardPaste, Minus, Plus, X } from 'lucide-react-native';
 import { useCallback, useMemo, useState } from 'react';
 import type { ParsedVoice } from '@/lib/contract/v1';
@@ -115,7 +118,14 @@ function splitFrom(expense: Expense, group: Group): { mode: SplitMode; among: st
     return { mode: 'percentage', among: group.memberIds, typed: Object.fromEntries(percents.map((entry, index) => [entry.id, String(index === percents.length - 1 ? rest : entry.value)])), locked: {} };
 }
 
-export default function AddExpense() {
+export default function Add() {
+    const { status } = useAuth();
+    if (status === 'loading') return null;
+    if (status === 'signed_out') return <Redirect href="/" />;
+    return <AddExpense />;
+}
+
+function AddExpense() {
     const params = useLocalSearchParams<{ group?: string; edit?: string; personal?: string; amount?: string; title?: string; category?: string; receipt?: string; repeat?: string }>();
     const { ledger } = useLedger();
     // The expense as it was when the screen opened: what the edit is measured against.

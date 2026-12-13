@@ -1,0 +1,15 @@
+<!-- As in xml/, and never offered for the lock screen, which Android 16 otherwise allows: a balance is not for whoever picks up the phone. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+  android:minWidth="250dp"
+  android:minHeight="110dp"
+  android:targetCellWidth="4"
+  android:targetCellHeight="2"
+  android:minResizeWidth="110dp"
+  android:minResizeHeight="40dp"
+  android:resizeMode="horizontal|vertical"
+  android:updatePeriodMillis="0"
+  android:initialLayout="@layout/splitit_widget"
+  android:previewImage="@drawable/splitit_widget_picture"
+  android:previewLayout="@layout/splitit_widget_preview"
+  android:description="@string/splitit_widget_about"
+  android:widgetCategory="home_screen|not_keyguard" />

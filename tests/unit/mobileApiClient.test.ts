@@ -181,4 +181,39 @@ describe('the phone’s sign-in calls', () => {
         expect(store.peek()).toBeNull();
         expect(onSignedOut).not.toHaveBeenCalled();
     });
+
+    it('brings a trip’s picture as it was drawn, refreshing first like any call, and says why when there is none', async () => {
+        const png = () => new Response(new Uint8Array([137, 80, 78, 71]), { headers: { 'content-type': 'image/png' } });
+        const stored = { refreshToken: tokens(1).refreshToken, deviceId: 'device-1' };
+        let answer: () => Response = png;
+        let turnedAway = true;
+        const { api, calls } = setup((path, init) => {
+            if (path === '/api/v1/auth/refresh') return json(200, { tokens: tokens(2) });
+            expect((init.headers as Record<string, string>).Accept).toBe('image/png');
+            if (!turnedAway) return answer();
+            turnedAway = false;
+            return json(401, { error: 'Sign in again.', code: 'unauthenticated' });
+        }, stored);
+
+        const picture = await api.recapPicture('g/1', { trip: 't1', hideAmounts: true, palette: 'sky-blue' });
+        expect([...new Uint8Array(picture)]).toEqual([137, 80, 78, 71]);
+        expect(calls).toEqual([
+            'POST /api/v1/auth/refresh',
+            'GET /api/v1/groups/g%2F1/recap/picture?palette=sky-blue&trip=t1&amounts=hidden',
+            'POST /api/v1/auth/refresh',
+            'GET /api/v1/groups/g%2F1/recap/picture?palette=sky-blue&trip=t1&amounts=hidden',
+        ]);
+
+        const of = { trip: null, hideAmounts: false, palette: 'sky-blue' };
+        await api.recapPicture('g1', of);
+        expect(calls.at(-1)).toBe('GET /api/v1/groups/g1/recap/picture?palette=sky-blue');
+        answer = () => json(404, { error: 'That trip isn’t here.', code: 'not_found' });
+        await expect(api.recapPicture('g1', of)).rejects.toMatchObject({ kind: 'refused', code: 'not_found' });
+        // A page that isn't a picture (a Wi-Fi's own sign-in, say) is never shared as one.
+        answer = () => new Response('<html>Welcome to the café</html>', { headers: { 'content-type': 'text/html' } });
+        await expect(api.recapPicture('g1', of)).rejects.toMatchObject({ kind: 'bad_answer' });
+        // The connection lost halfway.
+        answer = () => Object.assign(png(), { arrayBuffer: () => Promise.reject(new TypeError('lost')) });
+        await expect(api.recapPicture('g1', of)).rejects.toMatchObject({ kind: 'offline' });
+    });
 });

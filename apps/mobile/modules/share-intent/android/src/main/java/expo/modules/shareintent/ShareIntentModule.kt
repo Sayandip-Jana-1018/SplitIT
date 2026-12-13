@@ -1,5 +1,6 @@
 package expo.modules.shareintent
 
+import android.content.ClipData
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -11,6 +12,8 @@ import expo.modules.kotlin.modules.ModuleDefinition
  * The app reads the share that opened it once, at start (takeInitial), and hears shares that arrive
  * while it is open (onShare). Text is capped; an image is handed over as the content:// address the
  * sharing app granted, never copied here.
+ *
+ * And the other way: a picture SplitIT made (a trip's recap), sent to the app you pick (sendPicture).
  */
 class ShareIntentModule : Module() {
   override fun definition() = ModuleDefinition {
@@ -25,6 +28,23 @@ class ShareIntentModule : Module() {
       val shared = read(activity.intent) ?: return@Function null
       activity.intent = Intent(Intent.ACTION_MAIN)
       shared
+    }
+
+    // Opens Android's share sheet with one PNG. The app picked may read that one file and nothing else.
+    Function("sendPicture") { uri: String ->
+      val activity = appContext.currentActivity ?: return@Function false
+      val picture = Uri.parse(uri)
+      val send =
+        Intent(Intent.ACTION_SEND)
+          .setType("image/png")
+          .putExtra(Intent.EXTRA_STREAM, picture)
+          .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+      // The sheet shows the picture itself, and passes the permission on, only from here.
+      send.clipData = ClipData.newRawUri(null, picture)
+      // Not to SplitIT itself, which takes shared pictures as bills to scan.
+      val sheet = Intent.createChooser(send, null).putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(activity.componentName))
+      activity.startActivity(sheet)
+      true
     }
 
     OnNewIntent { intent ->

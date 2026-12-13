@@ -1,0 +1,7 @@
+<!-- The logo's coin (src/lib/brand.ts) as one line, for Quick Settings to colour. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="24dp" android:height="24dp" android:viewportWidth="428" android:viewportHeight="428">
+  <group android:translateX="-42" android:translateY="-42">
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="34" android:pathData="M76,256 a180,180 0 1 0 360,0 a180,180 0 1 0 -360,0" />
+    <path android:strokeColor="#FFFFFF" android:strokeWidth="34" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M190 158 H322 M190 208 H322 M232 158 C276 158 298 180 298 208 C298 240 270 260 232 260 H194 L294 368" />
+  </group>
+</vector>

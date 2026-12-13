@@ -3,12 +3,12 @@
  * the top, or Next), and a card at its end to share. The same pages and words as the website's
  * (src/lib/recap.ts), worked out from the phone's own copy, so it opens at once and offline.
  *
- * It shares the recap as a message; the picture comes with the next APK, since Android needs a
- * native library to share a file.
+ * It shares the picture the website shares, drawn by the server (src/ui/recapPicture.ts). The demo,
+ * whose trips the server never saw, and a phone that's offline share the same words as a message.
  */
 import { router, useLocalSearchParams } from 'expo-router';
 import { ChartPie, ChevronLeft, ChevronRight, HandCoins, Scale, Share2, Wallet, type LucideIcon } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, Share, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';
 import Animated, { Easing, useAnimatedStyle, useSharedValue, withDelay, withTiming } from 'react-native-reanimated';
@@ -31,6 +31,8 @@ import { Segmented } from '~/ui/Segmented';
 import { Text } from '~/ui/Text';
 import { CategoryTile } from '~/ui/Tile';
 import { TripCoin } from '~/ui/TripCoin';
+import { useToast } from '~/ui/Toast';
+import { canShareRecapPicture, shareRecapPicture } from '~/ui/recapPicture';
 
 export default function Recap() {
     const params = useLocalSearchParams<{ group?: string }>();
@@ -46,7 +48,7 @@ export default function Recap() {
                 <Chips rail label="Trip" options={told.trips.map((trip) => ({ id: trip.id, label: trip.title }))} value={told.trip.id} onChange={setTripId} />
             ) : null}
             {group && told?.recap ? (
-                <Story key={told.trip.id} title={told.trip.title} emoji={group.emoji} recap={told.recap} />
+                <Story key={told.trip.id} groupId={group.id} tripId={group.trips?.length ? told.trip.id : null} title={told.trip.title} emoji={group.emoji} recap={told.recap} />
             ) : (
                 <EmptyState
                     emoji="🧳"
@@ -67,12 +69,23 @@ export default function Recap() {
     );
 }
 
-function Story({ title, emoji, recap }: { title: string; emoji: string; recap: TripRecap }) {
-    const { tokens } = useLook();
-    const { personOf } = useLedger();
+/** `tripId`: the trip as the server knows it; null for a copy from before trips were sent. */
+function Story({ groupId, tripId, title, emoji, recap }: { groupId: string; tripId: string | null; title: string; emoji: string; recap: TripRecap }) {
+    const { tokens, paletteId } = useLook();
+    const { personOf, real, waiting, refresh } = useLedger();
+    const toast = useToast();
     const { height } = useWindowDimensions();
     const [index, setIndex] = useState(0);
     const [hidden, setHidden] = useState(false);
+    const [drawing, setDrawing] = useState(false);
+    // Leaving while it's drawn means not sharing it after all.
+    const here = useRef(true);
+    useEffect(() => {
+        here.current = true;
+        return () => {
+            here.current = false;
+        };
+    }, []);
 
     const story = recapStory(recap, { title, nameOf: (id) => (id === ME ? 'You' : personOf(id).first), money: formatCurrency });
     const last = story.length;
@@ -94,7 +107,22 @@ function Story({ title, emoji, recap }: { title: string; emoji: string; recap: T
             else if (event.translationX > 50) scheduleOnRN(turn, -1);
         });
     // Closing the Share sheet, or a phone with nothing to share to, changes nothing here.
-    const share = () => void Share.share({ message: recapMessage(recap, { title, ...shared }) }).catch(() => undefined);
+    const shareWords = () => void Share.share({ message: recapMessage(recap, { title, ...shared }) }).catch(() => undefined);
+    const share = async () => {
+        if (!real || !canShareRecapPicture) return shareWords();
+        setDrawing(true);
+        try {
+            // The server draws what it has: anything still on this phone goes to it first.
+            if (waiting > 0) await refresh();
+            await shareRecapPicture(groupId, { trip: tripId, hideAmounts: hidden, palette: paletteId }, () => here.current);
+        } catch {
+            if (!here.current) return;
+            toast('Couldn’t draw the picture, so here it is in words', 'info');
+            shareWords();
+        } finally {
+            if (here.current) setDrawing(false);
+        }
+    };
 
     return (
         <View style={{ gap: 14 }}>
@@ -137,10 +165,10 @@ function Story({ title, emoji, recap }: { title: string; emoji: string; recap: T
                         <ChevronLeft size={22} color={tokens.fg} strokeWidth={2.2} />
                     </GlassButton>
                 ) : null}
-                <GlassButton kind="accent" style={{ flex: 1 }} contentStyle={{ height: 56, flexDirection: 'row', gap: 8 }} onPress={page ? () => turn(1) : share}>
+                <GlassButton kind="accent" style={{ flex: 1 }} contentStyle={{ height: 56, flexDirection: 'row', gap: 8 }} disabled={drawing} onPress={page ? () => turn(1) : () => void share()}>
                     {page ? null : <Share2 size={18} color={tokens.onAccent} strokeWidth={2.3} />}
                     <Text variant="heading" tone="onAccent">
-                        {page ? (index === last - 1 ? 'See the card' : 'Next') : 'Share'}
+                        {page ? (index === last - 1 ? 'See the card' : 'Next') : drawing ? 'Drawing…' : 'Share'}
                     </Text>
                     {page ? <ChevronRight size={18} color={tokens.onAccent} strokeWidth={2.4} /> : null}
                 </GlassButton>

@@ -3,7 +3,8 @@
  * every device. Trying the demo: the made-up account, starting the demo over, and leaving it.
  */
 import { router } from 'expo-router';
-import { Bell, BellRing, ChevronRight, CircleHelp, Contact as ContactIcon, Download, LogOut, Palette, PenLine, RotateCcw, ShieldCheck, Sprout, type LucideIcon } from 'lucide-react-native';
+import { Bell, BellRing, ChevronRight, CircleHelp, Contact as ContactIcon, Download, LayoutGrid, LogOut, Palette, PenLine, RotateCcw, ShieldCheck, Sprout, type LucideIcon } from 'lucide-react-native';
+import { widgetAvailable, widgetStatus } from '../../modules/home-widget';
 import { captureAvailable, captureStatus } from '../../modules/payment-alerts';
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
@@ -78,6 +79,7 @@ export default function Profile() {
             : { icon: Bell, label: 'Notifications', onPress: soon('Notifications come with your own account: sign in to turn them on'), detail: 'Off' },
         // Payment capture: Android only, and off until you turn it on.
         { icon: BellRing, label: 'Payment capture', onPress: () => router.push('/capture'), detail: captureAvailable ? (captureStatus()?.capturing ? 'On' : 'Off') : 'Android' },
+        { icon: LayoutGrid, label: 'Widget and tile', onPress: () => router.push('/widget'), detail: widgetAvailable ? ((widgetStatus()?.placed ?? 0) > 0 ? 'On' : undefined) : 'Android' },
         { icon: ShieldCheck, label: 'Privacy and data', onPress: () => router.push('/privacy') },
         { icon: Download, label: 'App updates', onPress: () => void updates.checkNow(), detail: updates.checking ? 'Checking…' : 'Check' },
         { icon: CircleHelp, label: 'Help', onPress: soon('Help arrives before the store release'), soon: true },

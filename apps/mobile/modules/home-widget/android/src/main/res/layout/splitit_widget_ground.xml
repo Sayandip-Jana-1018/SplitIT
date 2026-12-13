@@ -1,0 +1,41 @@
+<!-- The card itself, under the words: Home's accent card, in your palette (BalanceWidget.kt paints it). -->
+<merge xmlns:android="http://schemas.android.com/apk/res/android">
+  <ImageView
+    android:id="@+id/splitit_widget_fill"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:importantForAccessibility="no"
+    android:scaleType="fitXY"
+    android:src="@drawable/splitit_widget_fill"
+    android:tint="@color/splitit_widget_accent" />
+  <ImageView
+    android:id="@+id/splitit_widget_sheen"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:importantForAccessibility="no"
+    android:scaleType="fitXY"
+    android:src="@drawable/splitit_widget_sheen"
+    android:tint="@color/splitit_widget_accent2" />
+  <ImageView
+    android:id="@+id/splitit_widget_pool"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:importantForAccessibility="no"
+    android:scaleType="fitXY"
+    android:src="@drawable/splitit_widget_pool"
+    android:tint="@color/splitit_widget_pool" />
+  <ImageView
+    android:id="@+id/splitit_widget_light"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:importantForAccessibility="no"
+    android:scaleType="fitXY"
+    android:src="@drawable/splitit_widget_light" />
+  <ImageView
+    android:id="@+id/splitit_widget_rings"
+    android:layout_width="130dp"
+    android:layout_height="130dp"
+    android:layout_gravity="top|right"
+    android:importantForAccessibility="no"
+    android:src="@drawable/splitit_widget_rings" />
+</merge>

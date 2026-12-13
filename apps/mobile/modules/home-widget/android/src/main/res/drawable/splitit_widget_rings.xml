@@ -1,0 +1,12 @@
+<!--
+  The fine rings of Home's card, echoing the coin. They are cut to the card's corner here (28dp, the
+  roundest Android gives a widget), as a widget isn't cut to its card before Android 12.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="130dp" android:height="130dp" android:viewportWidth="130" android:viewportHeight="130">
+  <group>
+    <clip-path android:pathData="M0,0 H102 A28,28 0 0 1 130,28 V130 H0 Z" />
+    <path android:strokeColor="#FFFFFF" android:strokeAlpha="0.16" android:strokeWidth="1.2" android:pathData="M62,14 a46,46 0 1 0 92,0 a46,46 0 1 0 -92,0" />
+    <path android:strokeColor="#FFFFFF" android:strokeAlpha="0.12" android:strokeWidth="1.2" android:pathData="M34,14 a74,74 0 1 0 148,0 a74,74 0 1 0 -148,0" />
+    <path android:strokeColor="#FFFFFF" android:strokeAlpha="0.08" android:strokeWidth="1.2" android:pathData="M6,14 a102,102 0 1 0 204,0 a102,102 0 1 0 -204,0" />
+  </group>
+</vector>

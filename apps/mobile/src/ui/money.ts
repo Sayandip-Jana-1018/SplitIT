@@ -13,5 +13,8 @@ export function moneyParts(text: string): { lead: string; whole: string; paise: 
     return match ? { lead: match[1], whole: match[2], paise: match[3] } : null;
 }
 
+/** What a balance is, in words: Home's and the widget's. */
+export const balanceLabel = (net: number) => (net === 0 ? 'All settled up' : net > 0 ? 'You are owed' : 'You owe');
+
 /** "1 member", "3 members". */
 export const members = (count: number) => (count === 1 ? '1 member' : `${count} members`);

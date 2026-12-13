@@ -1,0 +1,4 @@
+<resources>
+  <!-- The phone's own roundness for widgets, so this one sits with the rest. -->
+  <dimen name="splitit_widget_radius">@android:dimen/system_app_widget_background_radius</dimen>
+</resources>

@@ -1,0 +1,35 @@
+<resources>
+  <string name="splitit_widget_name">SplitIT balance</string>
+  <string name="splitit_widget_about">What you owe or are owed across your groups, and Add expense one tap away.</string>
+  <string name="splitit_widget_first">Open SplitIT to see your balance here</string>
+  <string name="splitit_widget_hidden">Balance hidden</string>
+  <string name="splitit_widget_covered" translatable="false">₹ ••••</string>
+  <string name="splitit_widget_updated">Updated %1$s</string>
+  <string name="splitit_widget_hide">Hide your balance</string>
+  <string name="splitit_widget_show">Show your balance</string>
+  <string name="splitit_widget_add">Add expense</string>
+  <string name="splitit_widget_add_short">Add</string>
+  <!-- The widget list's picture: nobody's real balance. -->
+  <string name="splitit_widget_sample_label">You are owed</string>
+  <string name="splitit_widget_sample_amount" translatable="false">₹1,240.00</string>
+  <string name="splitit_tile_name">Add expense</string>
+
+  <!-- The look before the app has said yours: its first palette, Amethyst haze. -->
+  <color name="splitit_widget_accent">#774CD5</color>
+  <color name="splitit_widget_accent2">#774CD5</color>
+  <color name="splitit_widget_pool">#E085D6</color>
+  <color name="splitit_widget_ink">#FFFFFF</color>
+
+  <dimen name="splitit_widget_radius">24dp</dimen>
+
+  <style name="SplititWidgetText">
+    <item name="android:layout_width">wrap_content</item>
+    <item name="android:layout_height">wrap_content</item>
+    <item name="android:gravity">center</item>
+    <item name="android:maxLines">1</item>
+    <item name="android:ellipsize">end</item>
+    <item name="android:includeFontPadding">false</item>
+    <item name="android:textColor">@color/splitit_widget_ink</item>
+    <item name="android:importantForAccessibility">no</item>
+  </style>
+</resources>

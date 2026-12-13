@@ -1,8 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ids } from '../../helpers/http';
 
-const { auth, prisma, loadGroupLedger } = vi.hoisted(() => ({
+const { auth, prisma, loadGroupLedger, requireCaller } = vi.hoisted(() => ({
     auth: vi.fn(),
+    requireCaller: vi.fn(),
     prisma: {
         user: { findUnique: vi.fn() },
         group: { findFirst: vi.fn() },
@@ -13,13 +14,16 @@ const { auth, prisma, loadGroupLedger } = vi.hoisted(() => ({
 vi.mock('@/lib/auth', () => ({ auth }));
 vi.mock('@/lib/db', () => ({ prisma }));
 vi.mock('@/lib/ledger', () => ({ loadGroupLedger }));
+vi.mock('@/lib/apiV1', async (original) => ({ ...(await original<typeof import('@/lib/apiV1')>()), requireCaller }));
 
 const recapRoute = await import('@/app/api/groups/[groupId]/recap/route');
 const pictureRoute = await import('@/app/api/groups/[groupId]/recap/picture/route');
+const phonePictureRoute = await import('@/app/api/v1/groups/[groupId]/recap/picture/route');
 
 const params = { params: Promise.resolve({ groupId: ids.group }) };
 const recap = (query = '') => recapRoute.GET(new Request(`http://localhost/api/groups/${ids.group}/recap${query}`), params);
 const picture = (query = '') => pictureRoute.GET(new Request(`http://localhost/api/groups/${ids.group}/recap/picture${query}`), params);
+const phonePicture = (query = '') => phonePictureRoute.GET(new Request(`http://localhost/api/v1/groups/${ids.group}/recap/picture${query}`), params);
 
 const day = (date: number) => new Date(`2026-12-${String(date).padStart(2, '0')}T13:00:00+05:30`);
 const trip = (id: string, title: string, dates: { startDate?: Date; endDate?: Date } = {}) => ({ id, title, isActive: true, startDate: null, endDate: null, createdAt: day(1), ...dates });
@@ -43,6 +47,7 @@ const ledger = (over: object = {}) => ({
 beforeEach(() => {
     vi.spyOn(process.stderr, 'write').mockImplementation(() => true);
     auth.mockResolvedValue({ user: { email: 'alice@example.com' } });
+    requireCaller.mockResolvedValue({ ok: true, caller: { userId: ids.alice } });
     prisma.user.findUnique.mockResolvedValue({ id: ids.alice });
     prisma.group.findFirst.mockResolvedValue({ id: ids.group });
     prisma.transaction.findMany.mockResolvedValue([{ id: '1', category: 'stay' }, { id: '2', category: 'food' }]);
@@ -131,5 +136,29 @@ describe('GET /api/groups/:groupId/recap/picture', () => {
         expect((await picture()).status).toBe(404);
         loadGroupLedger.mockRejectedValueOnce(new Error('database away'));
         expect((await picture()).status).toBe(500);
+    });
+});
+
+describe('GET /api/v1/groups/:groupId/recap/picture', () => {
+    it('is the website’s picture, for the phone to share', async () => {
+        const answer = await phonePicture('?trip=old&palette=sky-blue&amounts=hidden');
+        expect(answer.status).toBe(200);
+        expect(answer.headers.get('content-type')).toBe('image/png');
+        expect(answer.headers.get('cache-control')).toBe('private, no-store');
+        const website = await picture('?trip=old&palette=sky-blue&amounts=hidden');
+        expect(Buffer.from(await answer.arrayBuffer()).equals(Buffer.from(await website.arrayBuffer()))).toBe(true);
+    });
+
+    it('is only for someone in the group with a session, and needs a bill to draw', async () => {
+        requireCaller.mockResolvedValueOnce({ ok: false, response: new Response(null, { status: 401 }) });
+        expect((await phonePicture()).status).toBe(401);
+        expect(loadGroupLedger).not.toHaveBeenCalled();
+        prisma.group.findFirst.mockResolvedValueOnce(null);
+        const refused = await phonePicture();
+        expect([refused.status, (await refused.json()).code]).toEqual([404, 'not_found']);
+        loadGroupLedger.mockResolvedValueOnce(ledger({ transactions: [], settlements: [] }));
+        expect((await phonePicture()).status).toBe(404);
+        loadGroupLedger.mockRejectedValueOnce(new Error('database away'));
+        expect((await phonePicture()).status).toBe(500);
     });
 });

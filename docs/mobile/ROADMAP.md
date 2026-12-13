@@ -511,7 +511,7 @@ The phone already keeps every group whole (people, expenses, settlements), so li
     - Where: "Trip recap" on a group's page, under Your balance journey (website), and "Recap" beside How you got here (phone). With several trips, chips choose one. It turns "Ready" when the trip's last day has passed or everyone is square: there is no End trip button.
     - The story: seven pages at your own pace (swipe, arrow keys, Back and Next; it never moves on by itself), one fact a page. The rules and the words are one file for both (`src/lib/recap.ts`); the phone works it out from its own copy, so it opens at once and offline, and a database test checks the two agree to the paisa.
     - The picture: 1080 × 1440, drawn by the server in your palette, with the gold coin and the trip's own symbol. Your share is left off it, since others see it, and people go by first names. "Hide amounts" leaves every sum out, not just out of sight: the server never draws them. A name in a script our font lacks becomes "Our trip", the category or "A friend", so no text is ever sent to Google for a font.
-    - On the iPhone, Share picture opens the Share sheet; where a browser can't share a file it saves the picture instead. The phone shares the same recap as a message until step 5's APK.
+    - On the iPhone, Share picture opens the Share sheet; where a browser can't share a file it saves the picture instead. The Android app shares the same picture since step 5's APK, and the words as a message in the demo or with no connection.
     - The sync now says which trip an expense is in, the trips' dates and when a payment was confirmed (additions only: older apps ignore them, and an app holding an older copy tells the whole group as one trip).
     - In passing: in Static, the website's switches (the group's tabs, the journey's periods) show the chosen one as a raised pill, as the phone's do; it was only slightly darker text.
     - Still to try by you: sharing the picture from your iPhone, which no browser here can do.
@@ -534,7 +534,15 @@ The phone already keeps every group whole (people, expenses, settlements), so li
     - Off means off: nothing is counted, the coin is the classic one, and nobody sees your badges. Turning it on brings everything back.
     - In passing: the website's glass panels no longer show square corners for a moment as they scroll into view.
     - Still to try by you: the coin on your iPhone, and on a friend's Android.
-5. **Android widget and quick tile** (one APK, for friends on Android): a home-screen widget with your balance (it can be hidden) and Add expense, and a Quick Settings tile that opens Add expense, written in Kotlin inside the app with no new library; this APK also carries step 2's picture share. The iPhone can't have it: home-screen web apps get no widgets.
+5. **Android widget and quick tile** (one APK, for friends on Android): a home-screen widget with your balance (it can be hidden) and Add expense, and a Quick Settings tile that opens Add expense, written in Kotlin inside the app with no new library; this APK also carries step 2's picture share. The iPhone can't have it: home-screen web apps get no widgets. **Built 13 December** (no database change; a new APK, which the app offers to friends by itself):
+    - The widget is Home's card: "You are owed" or "You owe", the amount, when it was last checked, and Add expense, in the colours you chose. Tapping the card opens SplitIT. It can be resized, from one row up. The code is `apps/mobile/modules/home-widget`; its words are written by the app (`src/widget/snapshot.ts`), so they change over the air.
+    - The eye on the widget hides the amount without opening the app; Profile, Widget and tile does the same. Hidden, the amount isn't given to the home screen at all. Signing out clears it at once, and the demo never shows its made-up money there.
+    - It's brought up to date whenever SplitIT is open, not behind your back: a friend's new bill shows on it the next time you open the app. Checking in the background would cost battery and data, and can come later if friends ask for it.
+    - The tile opens a new expense from the top of any app. It shows no balance, and a locked phone asks to be unlocked first.
+    - Profile, Widget and tile shows the widget as it will look, and adds both: with one tap where the phone allows it (the widget from Android 8, the tile from Android 13), and in words where it doesn't.
+    - A trip's recap is now shared as the picture, drawn by the server from the same code as the website's (`src/lib/services/recapPicture.ts`), in your colours, with or without amounts.
+    - In passing: the masked copy Payment capture shares now hides your own name word by word; before, a first name on its own ("Dear Asha") could get through.
+    - Still to try on a friend's Android: adding both, the eye, resizing, and sharing a recap to WhatsApp.
 6. **Proof:** the exit test, with server tests that points can't be farmed, a check that every effect has its Static and still versions, frame time on a real Android phone over USB, and Sonar at 80% or more on new code.
 
 ### Phase 8: hardening

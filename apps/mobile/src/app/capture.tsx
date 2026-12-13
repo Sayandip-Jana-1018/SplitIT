@@ -83,7 +83,7 @@ export default function Capture() {
     const payments = useMemo(() => mergeAlerts(shown), [shown]);
     const skipped = useMemo(() => shown.filter((alert) => readCaptured(alert) === null).length, [shown]);
     // Your own name is hidden in the copy too ("Sayandip, ₹15L is ready…").
-    const ownNames = (auth.me?.name ?? '').split(/s+/);
+    const ownNames = (auth.me?.name ?? '').split(/\s+/);
 
     const turnOn = () => {
         if (preview) return toast('Payment capture works in the Android app', 'info');

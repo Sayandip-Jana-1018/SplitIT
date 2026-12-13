@@ -1,0 +1,5 @@
+<!-- The palette's second colour, pooled in the far corner as on Home's card. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+  <corners android:radius="@dimen/splitit_widget_radius" />
+  <gradient android:type="radial" android:centerX="1" android:centerY="0" android:gradientRadius="70%p" android:startColor="#8CFFFFFF" android:endColor="#00FFFFFF" />
+</shape>

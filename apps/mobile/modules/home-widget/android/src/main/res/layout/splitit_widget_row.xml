@@ -1,0 +1,80 @@
+<!-- The widget one row tall: the eye, what you owe or are owed, and a round Add expense. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:tools="http://schemas.android.com/tools"
+  android:id="@android:id/background"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent"
+  android:background="@drawable/splitit_widget_edge"
+  android:clipToOutline="true"
+  tools:targetApi="31">
+
+  <FrameLayout
+    android:id="@+id/splitit_widget_card"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <include layout="@layout/splitit_widget_ground" />
+  </FrameLayout>
+
+  <LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingLeft="6dp"
+    android:paddingRight="6dp">
+
+    <ImageView
+      android:id="@+id/splitit_widget_eye"
+      android:layout_width="44dp"
+      android:layout_height="44dp"
+      android:alpha="0.9"
+      android:padding="13dp"
+      android:src="@drawable/splitit_eye" />
+
+    <LinearLayout
+      android:layout_width="0dp"
+      android:layout_height="wrap_content"
+      android:layout_weight="1"
+      android:gravity="center"
+      android:orientation="vertical">
+
+      <TextView
+        android:id="@+id/splitit_widget_label"
+        style="@style/SplititWidgetText"
+        android:alpha="0.85"
+        android:fontFamily="sans-serif-medium"
+        android:maxLines="2"
+        android:textSize="12sp" />
+
+      <TextView
+        android:id="@+id/splitit_widget_amount"
+        style="@style/SplititWidgetText"
+        android:layout_width="match_parent"
+        android:layout_height="24dp"
+        android:autoSizeMaxTextSize="18sp"
+        android:autoSizeMinTextSize="11sp"
+        android:autoSizeTextType="uniform"
+        android:textSize="16sp"
+        android:textStyle="bold" />
+    </LinearLayout>
+
+    <FrameLayout
+      android:id="@+id/splitit_widget_add"
+      android:layout_width="40dp"
+      android:layout_height="40dp"
+      android:layout_marginLeft="2dp"
+      android:layout_marginRight="2dp"
+      android:background="@drawable/splitit_widget_button_light"
+      android:contentDescription="@string/splitit_widget_add">
+
+      <ImageView
+        android:id="@+id/splitit_widget_plus"
+        android:layout_width="18dp"
+        android:layout_height="18dp"
+        android:layout_gravity="center"
+        android:importantForAccessibility="no"
+        android:src="@drawable/splitit_plus" />
+    </FrameLayout>
+  </LinearLayout>
+</FrameLayout>

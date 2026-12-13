@@ -188,7 +188,8 @@ export function createApi(options: ApiOptions) {
         return refreshing;
     }
 
-    async function authed<T>(path: string, schema: z.ZodType<T>, init: RequestOptions = {}): Promise<T> {
+    /** The answer as it came, with the access token on the request: refreshed first, or once after a 401. */
+    async function answered(path: string, init: RequestOptions = {}): Promise<Response> {
         if (!access || access.expiresAt - EARLY_MS <= now()) await refresh();
         const go = () => request(path, { ...init, headers: { ...init.headers, Authorization: `Bearer ${access?.token ?? ''}` } });
         let response = await go();
@@ -196,7 +197,11 @@ export function createApi(options: ApiOptions) {
             await refresh();
             response = await go();
         }
-        return read(response, schema);
+        return response;
+    }
+
+    async function authed<T>(path: string, schema: z.ZodType<T>, init: RequestOptions = {}): Promise<T> {
+        return read(await answered(path, init), schema);
     }
 
     /** A request made before signing in, carrying what this phone is (and its device id from before). */
@@ -291,6 +296,16 @@ export function createApi(options: ApiOptions) {
         changeHabits: (change: HabitsChange) => authed('/api/v1/habits', Habits, { method: 'PATCH', body: JSON.stringify(change) }),
         /** The badges of those in a group who chose to show theirs. */
         groupBadges: (groupId: string) => authed(`/api/v1/groups/${encodeURIComponent(groupId)}/badges`, GroupBadges),
+        /** A trip's recap drawn by the server in your palette, as a PNG to share. No `trip`: the group's current one. */
+        async recapPicture(groupId: string, { trip, hideAmounts, palette }: { trip: string | null; hideAmounts: boolean; palette: string }): Promise<ArrayBuffer> {
+            const query = new URLSearchParams({ palette, ...(trip ? { trip } : {}), ...(hideAmounts ? { amounts: 'hidden' } : {}) });
+            const response = await answered(`/api/v1/groups/${encodeURIComponent(groupId)}/recap/picture?${query.toString()}`, { headers: { Accept: 'image/png' }, timeoutMs: 30_000 });
+            // Refused, or something that isn't a picture (a sign-in page of the Wi-Fi's, say): an ApiError that says which.
+            if (!response.ok || !response.headers.get('content-type')?.startsWith('image/png')) return read(response, z.never());
+            return response.arrayBuffer().catch(() => {
+                throw new ApiError('offline', OFFLINE);
+            });
+        },
         askSettlement: (settlement: NewSettlement) => authed('/api/v1/settlements', SettlementSaved, { method: 'POST', body: JSON.stringify(settlement) }),
         moveSettlement: (id: string, move: SettlementMove) => authed(`/api/v1/settlements/${encodeURIComponent(id)}`, SettlementMoved, { method: 'POST', body: JSON.stringify(move) }),
         /** A group's chat, oldest first; `cursor` asks for the page before. */

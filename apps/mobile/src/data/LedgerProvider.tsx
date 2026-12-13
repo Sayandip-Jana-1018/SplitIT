@@ -39,7 +39,11 @@ interface LedgerContext {
     personOf: (id: string) => Person;
     /** True for your real groups; false in the demo. */
     real: boolean;
+    /** False while your groups are still being read from this phone: the ledger is empty then, not settled. */
+    loaded: boolean;
     sync: SyncState;
+    /** When your groups last came from the server (kept across launches); null before the first time, and in the demo. */
+    syncedAt: number | null;
     /** Changes saved on the phone, not yet sent. */
     waiting: number;
     /** Changes the server refused, each with why: yours to try again or let go. */
@@ -94,6 +98,7 @@ const RECEIPTS = (userId: string) => `splitit.receipts.v1.${userId}`;
 const STUCK = (userId: string) => `splitit.stuck.v1.${userId}`;
 const CHAT = (userId: string) => `splitit.chat.v1.${userId}`;
 const PERSONAL = (userId: string) => `splitit.personal.v1.${userId}`;
+const SYNCED = (userId: string) => `splitit.synced.v1.${userId}`;
 /** Personal expenses change only from your own phones and browser: fetched at most this often, and after you change one. */
 const PERSONAL_EVERY_MS = 5 * 60_000;
 
@@ -170,6 +175,7 @@ interface Account {
     receipts: Record<string, string>;
     /** Your personal expenses as the server last sent them. */
     personal: PersonalExpense[];
+    syncedAt: number | null;
 }
 
 function reviveStuck(text: string | null): Stuck[] {
@@ -244,6 +250,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
         if (next.receipts !== current.receipts) AsyncStorage.setItem(RECEIPTS(forUser), JSON.stringify(next.receipts)).catch(() => undefined);
         if (next.stuck !== current.stuck) AsyncStorage.setItem(STUCK(forUser), JSON.stringify(next.stuck)).catch(() => undefined);
         if (next.personal !== current.personal) AsyncStorage.setItem(PERSONAL(forUser), JSON.stringify(next.personal)).catch(() => undefined);
+        if (next.syncedAt !== current.syncedAt) AsyncStorage.setItem(SYNCED(forUser), String(next.syncedAt)).catch(() => undefined);
     }, []);
 
     /** Your personal expenses from the server. A server without them yet, or a moment's trouble: what's kept stays. */
@@ -261,7 +268,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
             try {
                 const before = kept.current?.userId === userId ? kept.current.groups : [];
                 const answer = await api.sync(versionsOf(before));
-                update(userId, (current) => ({ ...current, groups: mergeSync(current.groups, answer) }));
+                update(userId, (current) => ({ ...current, groups: mergeSync(current.groups, answer), syncedAt: Date.now() }));
                 setSync('idle');
                 if (Date.now() - personalAt.current > PERSONAL_EVERY_MS) await loadPersonal();
             } catch {
@@ -329,10 +336,10 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
         if (!userId) return;
         let live = true;
         personalAt.current = 0;
-        Promise.all([ACCOUNT(userId), OUTBOX(userId), RECEIPTS(userId), STUCK(userId), CHAT(userId), PERSONAL(userId)].map((key) => AsyncStorage.getItem(key).catch(() => null))).then(([groups, changes, receipts, stuck, chat, personal]) => {
+        Promise.all([ACCOUNT(userId), OUTBOX(userId), RECEIPTS(userId), STUCK(userId), CHAT(userId), PERSONAL(userId), SYNCED(userId)].map((key) => AsyncStorage.getItem(key).catch(() => null))).then(([groups, changes, receipts, stuck, chat, personal, synced]) => {
             if (!live) return;
             setChats({ userId, byGroup: reviveChat(chat) });
-            const next = { userId, groups: reviveAccount(groups), changes: reviveChanges(changes), receipts: reviveReceipts(receipts), stuck: reviveStuck(stuck), personal: revivePersonal(personal) };
+            const next = { userId, groups: reviveAccount(groups), changes: reviveChanges(changes), receipts: reviveReceipts(receipts), stuck: reviveStuck(stuck), personal: revivePersonal(personal), syncedAt: Number(synced) || null };
             kept.current = next;
             setAccount(next);
             void latestCatchUp.current();
@@ -376,7 +383,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
         kept.current = null;
         clearInbox();
         AsyncStorage.getAllKeys()
-            .then((keys) => AsyncStorage.multiRemove(keys.filter((key) => key.startsWith('splitit.account.') || key.startsWith('splitit.outbox.') || key.startsWith('splitit.receipts.') || key.startsWith('splitit.stuck.') || key.startsWith('splitit.chat.') || key.startsWith('splitit.personal.'))))
+            .then((keys) => AsyncStorage.multiRemove(keys.filter((key) => key.startsWith('splitit.account.') || key.startsWith('splitit.outbox.') || key.startsWith('splitit.receipts.') || key.startsWith('splitit.stuck.') || key.startsWith('splitit.chat.') || key.startsWith('splitit.personal.') || key.startsWith('splitit.synced.'))))
             .catch(() => undefined);
     }, [auth.status]);
 
@@ -685,6 +692,8 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
 
     const personOf = useCallback((id: string) => personIn(ledger, id), [ledger]);
     const waiting = real ? (mine?.changes.length ?? 0) : 0;
+    const loaded = !real || mine !== null;
+    const syncedAt = real ? (mine?.syncedAt ?? null) : null;
     const stuck = useMemo(() => (real && mine ? mine.stuck.map((entry) => ({ ...entry, label: entry.groupName ? `${describe(entry.change)} in ${entry.groupName}` : describe(entry.change) })) : []), [real, mine]);
 
     const value = useMemo(
@@ -692,6 +701,8 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
             ledger,
             personOf,
             real,
+            loaded,
+            syncedAt,
             sync: real ? sync : ('idle' as const),
             waiting,
             stuck,
@@ -717,7 +728,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
             deletePersonal,
             resetLedger,
         }),
-        [ledger, personOf, real, sync, waiting, stuck, retryStuck, discardStuck, catchUp, addExpense, recordPayment, deleteExpense, setReceipt, sendMessage, loadMessages, answerPayment, receivedCash, createGroup, editExpense, removeMember, deleteGroup, joinGroup, addPersonal, editPersonal, deletePersonal, resetLedger],
+        [ledger, personOf, real, loaded, syncedAt, sync, waiting, stuck, retryStuck, discardStuck, catchUp, addExpense, recordPayment, deleteExpense, setReceipt, sendMessage, loadMessages, answerPayment, receivedCash, createGroup, editExpense, removeMember, deleteGroup, joinGroup, addPersonal, editPersonal, deletePersonal, resetLedger],
     );
     return <Context.Provider value={value}>{children}</Context.Provider>;
 }

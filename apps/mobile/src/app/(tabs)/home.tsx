@@ -20,7 +20,7 @@ import { BalanceHero } from '~/ui/BalanceHero';
 import { EmptyState } from '~/ui/EmptyState';
 import { GroupActions } from '~/ui/GroupActions';
 import { GlassButton } from '~/ui/GlassButton';
-import { members, rupees } from '~/ui/money';
+import { balanceLabel, members, rupees } from '~/ui/money';
 import { RollingAmount } from '~/ui/RollingAmount';
 import { Screen, SectionTitle } from '~/ui/Screen';
 import { Text } from '~/ui/Text';
@@ -104,12 +104,12 @@ export default function Home() {
 
             <Appear delay={enter(1)} style={solid ? undefined : { alignItems: 'center' }}>
                 {solid ? (
-                    <BalanceHero net={sum.net} label={sum.net === 0 ? 'All settled up' : owed ? 'You are owed' : 'You owe'} arrow={Arrow} />
+                    <BalanceHero net={sum.net} label={balanceLabel(sum.net)} arrow={Arrow} />
                 ) : (
                 <Coin kind="rim" size={coin}>
                     <View style={{ alignItems: 'center', gap: 6, paddingHorizontal: 24 }}>
                         <Text variant="eyebrow" tone="secondary" onLiquid>
-                            {sum.net === 0 ? 'All settled up' : owed ? 'You are owed' : 'You owe'}
+                            {balanceLabel(sum.net)}
                         </Text>
                         <RollingAmount paise={sum.net} sign variant="hero" weight="medium" onLiquid numberOfLines={1} adjustsFontSizeToFit />
                         <Pressable

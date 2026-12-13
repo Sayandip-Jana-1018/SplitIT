@@ -1,0 +1,106 @@
+<!-- The widget with room to breathe: what you owe or are owed, the sum, when that was, and Add expense. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  xmlns:tools="http://schemas.android.com/tools"
+  android:id="@android:id/background"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent"
+  android:background="@drawable/splitit_widget_edge"
+  android:clipToOutline="true"
+  tools:targetApi="31">
+
+  <FrameLayout
+    android:id="@+id/splitit_widget_card"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <include layout="@layout/splitit_widget_ground" />
+
+    <LinearLayout
+      android:id="@+id/splitit_widget_words"
+      android:layout_width="match_parent"
+      android:layout_height="match_parent"
+      android:gravity="center"
+      android:orientation="vertical"
+      android:paddingLeft="12dp"
+      android:paddingTop="10dp"
+      android:paddingRight="12dp"
+      android:paddingBottom="10dp">
+
+      <ImageView
+        android:id="@+id/splitit_widget_coin"
+        android:layout_width="30dp"
+        android:layout_height="30dp"
+        android:layout_marginBottom="8dp"
+        android:alpha="0.9"
+        android:importantForAccessibility="no"
+        android:src="@drawable/splitit_tile" />
+
+      <TextView
+        android:id="@+id/splitit_widget_label"
+        style="@style/SplititWidgetText"
+        android:alpha="0.85"
+        android:fontFamily="sans-serif-medium"
+        android:maxLines="2"
+        android:text="@string/splitit_widget_first"
+        android:textSize="13sp" />
+
+      <TextView
+        android:id="@+id/splitit_widget_amount"
+        style="@style/SplititWidgetText"
+        android:layout_width="match_parent"
+        android:layout_height="36dp"
+        android:autoSizeMaxTextSize="28sp"
+        android:autoSizeMinTextSize="12sp"
+        android:autoSizeTextType="uniform"
+        android:text=""
+        android:textSize="20sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
+      <TextView
+        android:id="@+id/splitit_widget_note"
+        style="@style/SplititWidgetText"
+        android:alpha="0.8"
+        android:textSize="11sp"
+        android:visibility="gone" />
+
+      <LinearLayout
+        android:id="@+id/splitit_widget_add"
+        android:layout_width="wrap_content"
+        android:layout_height="40dp"
+        android:layout_marginTop="8dp"
+        android:background="@drawable/splitit_widget_button_light"
+        android:contentDescription="@string/splitit_widget_add"
+        android:gravity="center"
+        android:orientation="horizontal"
+        android:paddingLeft="16dp"
+        android:paddingRight="18dp">
+
+        <ImageView
+          android:id="@+id/splitit_widget_plus"
+          android:layout_width="16dp"
+          android:layout_height="16dp"
+          android:layout_marginRight="6dp"
+          android:importantForAccessibility="no"
+          android:src="@drawable/splitit_plus" />
+
+        <TextView
+          android:id="@+id/splitit_widget_add_label"
+          style="@style/SplititWidgetText"
+          android:text="@string/splitit_widget_add"
+          android:textSize="14sp"
+          android:textStyle="bold" />
+      </LinearLayout>
+    </LinearLayout>
+  </FrameLayout>
+
+  <ImageView
+    android:id="@+id/splitit_widget_eye"
+    android:layout_width="44dp"
+    android:layout_height="44dp"
+    android:layout_gravity="top|right"
+    android:alpha="0.9"
+    android:padding="13dp"
+    android:src="@drawable/splitit_eye"
+    android:visibility="gone" />
+</FrameLayout>

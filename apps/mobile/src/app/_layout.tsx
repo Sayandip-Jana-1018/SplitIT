@@ -22,6 +22,7 @@ import { ToastProvider } from '~/ui/Toast';
 import { AuthProvider } from '~/auth/AuthProvider';
 import { PushProvider } from '~/notifications/PushProvider';
 import { AppUpdatesProvider } from '~/updates/AppUpdates';
+import { WidgetFeed } from '~/widget/WidgetFeed';
 import { reportError, startMonitoring, wrapRoot } from '~/monitoring';
 
 startMonitoring();
@@ -117,6 +118,7 @@ function Frame() {
                             <Stack.Screen name="devices" />
                             <Stack.Screen name="notifications" />
                             <Stack.Screen name="capture" />
+                            <Stack.Screen name="widget" />
                             <Stack.Screen name="search" />
                             <Stack.Screen name="insights" />
                             <Stack.Screen name="personal" />
@@ -132,6 +134,7 @@ function Frame() {
                             <Stack.Screen name="join" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
                         </Stack>
                         <ShareReceiver />
+                        <WidgetFeed />
                     </NavigationTheme>
                     </AppUpdatesProvider>
                     </PushProvider>
