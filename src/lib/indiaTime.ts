@@ -8,6 +8,7 @@
  */
 
 const IST_OFFSET_MS = (5 * 60 + 30) * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** The same instant, moved so that its UTC fields read as India's wall clock. */
 const wallClock = (date: Date) => new Date(date.getTime() + IST_OFFSET_MS);
@@ -34,3 +35,12 @@ export function istMonthStart(now: Date, monthsFromNow = 0): Date {
     const wall = wallClock(now);
     return new Date(Date.UTC(wall.getUTCFullYear(), wall.getUTCMonth() + monthsFromNow, 1) - IST_OFFSET_MS);
 }
+
+/** India's day as a whole number since 1 January 1970, for counting and comparing days. */
+export const istDay = (date: Date): number => Math.floor(wallClock(date).getTime() / DAY_MS);
+
+/** The week one of those days falls in. Weeks begin on Monday; day 0 was a Thursday. */
+export const istWeek = (day: number): number => Math.floor((day + 3) / 7);
+
+/** The last instant of such a week: Sunday, just before midnight in India. */
+export const istWeekEnd = (week: number): Date => new Date((week * 7 + 4) * DAY_MS - IST_OFFSET_MS - 1);

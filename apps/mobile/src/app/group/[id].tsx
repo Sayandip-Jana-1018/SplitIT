@@ -13,11 +13,12 @@ import {
   UserPlus,
   UserRoundPlus,
 } from "lucide-react-native";
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Alert, Pressable, Share, View } from "react-native";
+import type { GroupBadges } from "@/lib/contract/v1";
 import { isPendingSettlementStatus } from "@/lib/settlementStatus";
 import { api } from "~/api";
-import { authErrorMessage } from "~/auth/AuthProvider";
+import { authErrorMessage, useAuth } from "~/auth/AuthProvider";
 import { activity, groupBalances, groupTransfers, ME } from "~/data/ledger";
 import { useLedger } from "~/data/LedgerProvider";
 import { GlassSurface } from "~/glass/GlassSurface";
@@ -25,6 +26,7 @@ import { useLook } from "~/theme/ThemeProvider";
 import { ActivityList } from "~/ui/ActivityList";
 import { AddByName, claimMessage } from "~/ui/AddByName";
 import { Avatar, AvatarStack } from "~/ui/Avatar";
+import { MemberBadges } from "~/ui/BadgeMedal";
 import { EmptyState } from "~/ui/EmptyState";
 import { GlassButton } from "~/ui/GlassButton";
 import { Header } from "~/ui/Header";
@@ -50,10 +52,24 @@ export default function GroupScreen() {
     refresh,
   } = useLedger();
   const toast = useToast();
+  const { me } = useAuth();
   const [inviting, setInviting] = useState(false);
   // Adding a friend not on SplitIT yet, by name (Phase 6 step 1).
   const [addingByName, setAddingByName] = useState(false);
   const [tab, setTab] = useState<Tab>("overview");
+  // Only those who chose to show theirs; asked for with the members, and nothing to say if it fails.
+  const [shown, setShown] = useState<GroupBadges["people"]>([]);
+  useEffect(() => {
+    if (!real || tab !== "members") return;
+    let live = true;
+    api
+      .groupBadges(id)
+      .then((answer) => live && setShown(answer.people))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [real, tab, id]);
   const group = ledger.groups.find((candidate) => candidate.id === id);
   const balances = useMemo(
     () => (group ? groupBalances(ledger, group.id) : {}),
@@ -119,6 +135,11 @@ export default function GroupScreen() {
       </Text>
     </GlassButton>
   ) : null;
+  const badgesOf = (memberId: string) => {
+    const userId = memberId === ME ? me?.id : memberId;
+    const badges = shown.find((person) => person.userId === userId)?.badges;
+    return badges ? <MemberBadges badges={badges} /> : null;
+  };
   /** A friend's own link, to send again: whoever opens it and signs in becomes them. */
   const sendLink = async (personId: string, name: string) => {
     try {
@@ -447,6 +468,7 @@ export default function GroupScreen() {
                           ? "Gets back"
                           : "Owes"}
                     </Text>
+                    {badgesOf(memberId)}
                   </View>
                   {real && person.placeholder ? (
                     <GlassButton

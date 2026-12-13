@@ -91,8 +91,10 @@ model User {
   invitedById String?
   invitedBy   User?   @relation("InvitedBy", fields: [invitedById], references: [id], onDelete: SetNull)
   invited     User[]  @relation("InvitedBy")
-  /// How they like their points and streak shown: { off: true } hides and stops the counting
-  /// (src/lib/services/habits.ts). Null until they choose.
+  /// What they chose about their progress (src/lib/progressChoices.ts): { off: true } hides it and
+  /// stops the counting, `finish` is the coin they wear, `showBadges` lets their groups see their
+  /// badges, and `seen` is the last level they were shown. Null until they choose; points, levels,
+  /// quests and badges are never stored, only counted.
   progress    Json?
 
   accounts    Account[]

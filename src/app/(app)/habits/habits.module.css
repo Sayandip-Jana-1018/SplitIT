@@ -1,6 +1,6 @@
 /* ═══════════════════════════════════════════════════════════════
-   Good habits (Phase 7 step 3): points, the weekly streak, what's due
-   One calm hero, then centred lists from the kit.
+   Your progress (Phase 7 steps 3 and 4): your coin and level, the streak,
+   quests, badges, finishes and points. One calm hero, then centred lists.
    ═══════════════════════════════════════════════════════════════ */
 
 .page {
@@ -39,13 +39,59 @@
     font-weight: 700;
 }
 
-.points {
-    margin-top: 12px;
-    font-size: clamp(2.75rem, 14vw, 3.5rem);
+.coin {
+    margin: 18px 0 12px;
+}
+
+.level {
+    /* Headings wear the page's own colour; on the hero it is the hero's. */
+    color: inherit;
+    font-size: 28px;
     font-weight: 800;
     font-variant-numeric: tabular-nums;
-    letter-spacing: -0.045em;
-    line-height: 1.05;
+    letter-spacing: -0.03em;
+    line-height: 1.15;
+}
+
+.track {
+    width: min(100%, 260px);
+    height: 8px;
+    margin: 12px 0 8px;
+    overflow: hidden;
+    border-radius: 4px;
+    background: var(--hero-subtle);
+}
+
+.track > span {
+    display: block;
+    height: 100%;
+    min-width: 8px;
+    border-radius: inherit;
+    background: var(--hero-text);
+}
+
+.opened {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    margin-top: 14px;
+    padding: 7px 7px 7px 18px;
+    border-radius: 999px;
+    background: var(--hero-subtle);
+    font-size: 14.5px;
+    font-weight: 700;
+}
+
+.use {
+    min-height: 36px;
+    padding: 0 18px;
+    border-radius: 999px;
+    background: var(--hero-text);
+    color: var(--accent-fill);
+    font-size: 14px;
+    font-weight: 750;
 }
 
 .muted {
@@ -103,4 +149,140 @@
 
 .center {
     align-self: center;
+}
+
+.note {
+    max-width: 440px;
+    margin: 2px auto 0;
+    padding: 0 8px;
+    color: var(--fg-secondary);
+    font-size: 13px;
+    line-height: 1.5;
+    text-align: center;
+}
+
+/* ── Quests ── */
+.questBar {
+    width: min(200px, 42vw);
+    height: 6px;
+    margin-top: 3px;
+}
+
+.count {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 14px;
+    font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.count svg {
+    flex: none;
+}
+
+.done {
+    color: var(--accent-strong);
+}
+
+/* ── Badges and finishes ── */
+.card {
+    padding: 18px 10px 16px;
+    border-radius: 24px;
+}
+
+.badges {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px 4px;
+}
+
+.badge,
+.finish {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    padding: 10px 4px;
+    border-radius: 18px;
+    color: var(--fg-primary);
+    text-align: center;
+    transition: background var(--duration-fast) var(--ease-out);
+}
+
+.badge[aria-expanded='true'] {
+    background: var(--surface-secondary);
+}
+
+@media (hover: hover) {
+    .badge:hover,
+    .finish:not(:disabled):hover {
+        background: var(--surface-secondary);
+    }
+}
+
+.badgeName {
+    margin-top: 8px;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.25;
+}
+
+.badgeLine {
+    color: var(--fg-secondary);
+    font-size: 12px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+
+.badgeHow {
+    min-height: 40px;
+    margin: 12px auto 0;
+    padding: 0 10px;
+    color: var(--fg-secondary);
+    font-size: 13px;
+    line-height: 1.5;
+    text-align: center;
+}
+
+.badgeHow strong {
+    color: var(--fg-primary);
+    font-weight: 700;
+}
+
+.finishes {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px 4px;
+}
+
+.finish {
+    width: 96px;
+}
+
+.wearing .badgeLine {
+    color: var(--accent-strong);
+}
+
+.wearing > :first-child {
+    outline: 2px solid var(--accent-strong);
+    outline-offset: 4px;
+}
+
+.shut > :first-child {
+    opacity: 0.5;
+}
+
+.rupee {
+    font-size: 24px;
+    font-weight: 800;
+    line-height: 1;
+}
+
+@media (min-width: 720px) {
+    .finish {
+        width: 112px;
+    }
 }

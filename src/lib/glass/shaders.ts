@@ -129,6 +129,7 @@ void main(){
  * the face and the milled edge all come from flat arithmetic. The rim and edge are polished metal
  * in the palette's own colour, reflecting a simple studio, so they catch the light as they
  * turn. The face stays glass, bending the liquid behind it.
+ * uMLo, uMHi and uMK are the metal of the finish you wear (src/lib/finishes.ts).
  * uKind: 0 a small coin, 1 a big coin for words to sit on, 2 one that also splits, 3 a note, 4 a bill.
  */
 export const COIN_FS = `precision highp float;
@@ -136,6 +137,7 @@ uniform sampler2D uSharp;
 uniform vec2 uCanvas,uL;
 uniform float uLight,uFade,uKind,uCut,uCutAt,uT,uDetail;
 uniform vec3 uRimC,uC1,uC2,uGlow;
+uniform vec3 uMLo;uniform vec3 uMHi;uniform float uMK;
 uniform vec4 uC,uTilt;
 varying vec2 vP;
 vec3 seg(vec2 p,vec2 a,vec2 b){vec2 ba=b-a,v=p-a-ba*clamp(dot(p-a,ba)/dot(ba,ba),0.,1.);float l=length(v)+1e-5;return vec3(l,v/l);}
@@ -184,6 +186,7 @@ vec3 lit(vec3 n,vec2 at,float metal){
   float up=dot(r.xy,normalize(uL));
   float band=mix(.5+.5*sin(up*5.2+r.z*3.+1.),smoothstep(-.6,.7,up),.55);
   vec3 shine=mix(uC2*(.42+.2*uLight),mix(uC1,vec3(1.),.48+.2*uLight),band);
+  shine=mix(shine,mix(uMLo*(.8+.3*uLight),uMHi,pow(max(band,0.),max(uMK,1.))),min(uMK,1.));
   vec3 col=mix(glass,shine,metal);
   float sp=pow(max(dot(n,normalize(vec3(uL,.62))),0.),80.);
   float sp2=pow(max(dot(n,normalize(vec3(-uL,.5))),0.),18.);

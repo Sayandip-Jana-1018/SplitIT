@@ -1,6 +1,7 @@
 'use client';
 
 import { signOut } from 'next-auth/react';
+import { wearFinish } from '@/lib/coinFinish';
 import { forgetWebPush } from '@/lib/webPushClient';
 
 /**
@@ -14,6 +15,8 @@ import { forgetWebPush } from '@/lib/webPushClient';
 export async function signOutAndForget(callbackUrl = '/login') {
     // This browser stops getting the account's notifications (the next person may use it).
     await forgetWebPush();
+    // Their coin's finish isn't the next person's.
+    wearFinish('classic');
     try {
         if (typeof caches !== 'undefined') {
             const names = await caches.keys();

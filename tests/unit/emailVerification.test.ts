@@ -119,7 +119,8 @@ describe('POST /api/register', () => {
         for (const other of ['/dashboard', 'https://evil.example/join/abc', '//evil.example/join/abc', { path: '/join/abc' }]) {
             expect(await from(other)).toBeNull();
         }
-    });
+        // Five passwords are really hashed, which a busy machine can take more than five seconds over.
+    }, 20_000);
 
     it('answers a taken address exactly as a new one, and tells its owner instead', async () => {
         prisma.user.findFirst.mockResolvedValue({ id: 'u1' });

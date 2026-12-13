@@ -1,13 +1,16 @@
 import type { Prisma } from '@prisma/client';
-import type { Habits } from '@/lib/contract/v1';
+import type { GroupBadges, Habits, HabitsChange } from '@/lib/contract/v1';
 import { prisma } from '@/lib/db';
-import { countHabits, HABITS_OFF, type HabitFacts, type HabitGroup } from '@/lib/habitCount';
+import { countHabits, HABITS_OFF, type Counted, type HabitFacts, type HabitGroup } from '@/lib/habitCount';
 import { paidByPerson } from '@/lib/payers';
+import { finishOpen } from '@/lib/progress';
+import { choicesOf, type ProgressChoices } from '@/lib/progressChoices';
 import { isCompletedSettlementStatus } from '@/lib/settlementStatus';
 
 /**
- * Your good habits, for the website (/api/habits) and the phone (/api/v1/habits) alike: gathers the
- * records, and src/lib/habitCount.ts counts them. Only ever your own, for you.
+ * Your progress, for the website (/api/habits) and the phone (/api/v1/habits) alike: gathers the
+ * records, and src/lib/habitCount.ts counts them. Only ever your own, for you; the one thing anyone
+ * else can see is which badges you have, in your groups, and only if you said so (`groupBadges`).
  */
 
 const GROUP = { select: { id: true, name: true, emoji: true, createdAt: true, deletedAt: true } } as const;
@@ -110,25 +113,64 @@ async function habitFacts(userId: string, since: Date): Promise<HabitFacts> {
     };
 }
 
-type Progress = Record<string, Prisma.JsonValue | undefined> & { off?: boolean };
+const withChoices = (counted: Counted, { finish, showBadges, seen }: ProgressChoices): Habits => ({ ...counted, progress: { ...counted.progress, finish, showBadges, seen } });
 
-/** What's kept in User.progress, whatever shape an older version left it in. */
-function readProgress(value: Prisma.JsonValue): Progress {
-    return value && typeof value === 'object' && !Array.isArray(value) ? (value as Progress) : {};
-}
-
-/** Your points, streak and what earned them. Null when the account isn't there. */
+/** Your points, streak, level, quests and badges. Null when the account isn't there. */
 export async function habitsOf(userId: string, now = new Date()): Promise<Habits | null> {
     const user = await prisma.user.findUnique({ where: { id: userId }, select: { createdAt: true, progress: true } });
     if (!user) return null;
-    if (readProgress(user.progress).off) return HABITS_OFF;
-    return countHabits(await habitFacts(userId, user.createdAt), now);
+    const choices = choicesOf(user.progress);
+    return choices.off ? HABITS_OFF : withChoices(countHabits(await habitFacts(userId, user.createdAt), now), choices);
 }
 
-/** Turns the counting on or off for yourself, and answers how that leaves it. */
-export async function setHabits(userId: string, on: boolean, now = new Date()): Promise<Habits | null> {
-    const user = await prisma.user.findUnique({ where: { id: userId }, select: { progress: true } });
+/**
+ * Changes what you chose, and answers how that leaves it: on or off, the finish your coins wear,
+ * whether your groups see your badges, and the last level whose turn you've seen. `locked` for a
+ * finish your level hasn't opened; one you already wear stays, even if your points go down.
+ */
+export async function changeHabits(userId: string, change: HabitsChange, now = new Date()): Promise<Habits | 'locked' | null> {
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { createdAt: true, progress: true } });
     if (!user) return null;
-    await prisma.user.update({ where: { id: userId }, data: { progress: { ...readProgress(user.progress), off: !on } as Prisma.InputJsonObject } });
-    return habitsOf(userId, now);
+    const before = choicesOf(user.progress);
+    const next: ProgressChoices = {
+        off: change.on === undefined ? before.off : !change.on,
+        finish: change.finish ?? before.finish,
+        showBadges: change.showBadges ?? before.showBadges,
+        seen: before.seen,
+    };
+    const counted = next.off ? null : countHabits(await habitFacts(userId, user.createdAt), now);
+    const level = counted?.progress.level ?? 1;
+    if (next.finish !== before.finish && !finishOpen(next.finish, level)) return 'locked';
+    if (change.seen !== undefined) next.seen = Math.max(before.seen, Math.min(change.seen, level));
+
+    // Only what changed is written, into whatever is there by now, so two changes at once both stay.
+    const patch = JSON.stringify(Object.fromEntries(Object.entries(next).filter(([key, value]) => before[key as keyof ProgressChoices] !== value)));
+    await prisma.$executeRaw`
+        UPDATE "User"
+        SET "progress" = CASE WHEN jsonb_typeof("progress") = 'object' THEN "progress" ELSE '{}'::jsonb END || ${patch}::jsonb
+        WHERE "id" = ${userId}`;
+    return counted ? withChoices(counted, next) : HABITS_OFF;
+}
+
+/**
+ * The badges shown in one of your groups: for each member who chose to show theirs, the names of
+ * those they've earned, and nothing else about them. Null when the group isn't one of yours.
+ */
+export async function groupBadges(userId: string, groupId: string, now = new Date()): Promise<GroupBadges | null> {
+    const mine = await prisma.groupMember.findFirst({ where: { groupId, userId, group: { deletedAt: null } }, select: { id: true } });
+    if (!mine) return null;
+    const members = await prisma.groupMember.findMany({
+        where: { groupId, user: { placeholder: false, progress: { path: ['showBadges'], equals: true } } },
+        select: { user: { select: { id: true, createdAt: true, progress: true } } },
+        orderBy: { joinedAt: 'asc' },
+    });
+    const people: GroupBadges['people'] = [];
+    // One at a time: each is a few small reads, and a big group shouldn't take every connection.
+    for (const { user } of members) {
+        if (choicesOf(user.progress).off) continue;
+        const { badges } = countHabits(await habitFacts(user.id, user.createdAt), now, 0).progress;
+        const earned = badges.filter((badge) => badge.earnedAt).map(({ id, name }) => ({ id, name }));
+        if (earned.length > 0) people.push({ userId: user.id, badges: earned });
+    }
+    return { people };
 }

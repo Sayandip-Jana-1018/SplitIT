@@ -52,8 +52,25 @@ test('a friend new to SplitIT opens the link, makes an account, joins, and whoev
     await expect(balaPhone).toHaveURL(new RegExp(`/groups/${group.id}$`));
 
     await ashaPhone.goto('/habits');
+    await expect(ashaPhone.getByRole('heading', { name: 'Level 1' })).toBeVisible();
+    await ashaPhone.getByRole('tab', { name: 'Points' }).click();
     await expect(ashaPhone.getByText('Bala joined from your invite')).toBeVisible();
+
+    // Asha earned a badge for it. Bala sees it beside Asha's name only once Asha shows them.
+    await balaPhone.getByRole('tab', { name: 'Members' }).click();
+    await expect(balaPhone.getByText(asha.email)).toBeVisible();
+    await expect(balaPhone.getByRole('button', { name: /^Badges:/ })).toHaveCount(0);
+    await ashaPhone.getByRole('tab', { name: 'Progress' }).click();
+    const show = ashaPhone.getByRole('switch', { name: 'Show my badges in my groups' });
+    await show.click();
+    await expect(show).toBeEnabled();
+    await expect(show).toBeChecked();
+    await balaPhone.reload();
+    await balaPhone.getByRole('tab', { name: 'Members' }).click();
+    await expect(balaPhone.getByRole('button', { name: 'Badges: Good company' })).toBeVisible();
+
     await balaPhone.goto('/habits');
+    await balaPhone.getByRole('tab', { name: 'Points' }).click();
     await expect(balaPhone.getByText('How points work')).toBeVisible();
     await expect(balaPhone.getByText('What earned them')).toHaveCount(0);
 });

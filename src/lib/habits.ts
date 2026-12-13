@@ -8,7 +8,7 @@
 import type { HabitAward, HabitOwing, Habits } from '@/lib/contract/v1';
 import { istDateKey } from '@/lib/indiaTime';
 
-export const HABIT_KINDS = ['quick', 'settled', 'friend', 'receipt', 'expense'] as const;
+export const HABIT_KINDS = ['quick', 'settled', 'friend', 'quest', 'receipt', 'expense'] as const;
 export type HabitKind = (typeof HABIT_KINDS)[number];
 
 interface HabitRule {
@@ -23,6 +23,7 @@ export const HABIT_RULES: Record<HabitKind, HabitRule> = {
     quick: { points: 15, perDay: 3, label: 'Paying back within a week' },
     settled: { points: 10, perDay: 3, label: 'Paying back later' },
     friend: { points: 20, perDay: 5, label: 'A friend joining by your invite' },
+    quest: { points: 10, perDay: 3, label: 'Finishing a monthly quest' },
     receipt: { points: 3, perDay: 3, label: 'Adding a receipt' },
     expense: { points: 2, perDay: 3, label: 'Adding an expense on its day' },
 };

@@ -1,3 +1,4 @@
+import { finishMetal } from '@/lib/finishes';
 import { coinCode, coinKind, coinPose, coinReach, type CoinKind } from '@/lib/glass/coins';
 import { frameIsDue, Governor, isSoftwareRenderer, LOWEST_LEVEL, nextFrameDue, QUALITY } from '@/lib/glass/governor';
 import { floatBlobs, lightBase } from '@/lib/glass/liquid';
@@ -115,6 +116,8 @@ const VISIBLE_MARGIN_PX = OVERSCAN_MAX + 80;
 /** After the page changes, opacities and radii are read every frame for this long. */
 const STYLE_HOT_MS = 1400;
 const STYLE_EVERY_FRAMES = 20;
+/** The radius of a surface whose style hasn't been read yet. */
+const UNREAD = -1;
 const CANVAS_FADE_MS = 240;
 const RIPPLE_MS = 1100;
 const TOUCH_MS = 850;
@@ -127,7 +130,7 @@ const uniformNames = {
     down: ['uTex', 'uTexel'],
     glass: ['uQuad', 'uCanvas', 'uSharp', 'uSoft', 'uL', 'uT', 'uShadow', 'uLight', 'uTintK', 'uDisperseOn', 'uUnder', 'uTint', 'uAcc', 'uRimC', 'uR', 'uS', 'uG'],
     drops: ['uQuad', 'uCanvas', 'uSharp', 'uL', 'uLight', 'uRimC', 'uD', 'uDN'],
-    coins: ['uQuad', 'uCanvas', 'uSharp', 'uL', 'uLight', 'uFade', 'uKind', 'uCut', 'uCutAt', 'uT', 'uDetail', 'uRimC', 'uC1', 'uC2', 'uGlow', 'uC', 'uTilt'],
+    coins: ['uQuad', 'uCanvas', 'uSharp', 'uL', 'uLight', 'uFade', 'uKind', 'uCut', 'uCutAt', 'uT', 'uDetail', 'uRimC', 'uC1', 'uC2', 'uGlow', 'uMLo', 'uMHi', 'uMK', 'uC', 'uTilt'],
 };
 
 function readLevel(): number | null {
@@ -196,6 +199,8 @@ class Engine implements GlassEngine {
     private themeMode: GlassMode = 'dark';
     private paletteId: string | null = null;
     private styleId: string | null = null;
+    /** The metal your coins are struck in (src/lib/finishes.ts). */
+    private metal = finishMetal(null);
     private light: [number, number] = [-0.52, -0.85];
     private lean: [number, number] = [0, 0];
     private lastPointer: [number, number] | null = null;
@@ -258,7 +263,7 @@ class Engine implements GlassEngine {
         this.pageObserver = new MutationObserver(this.onPageChange);
         this.pageObserver.observe(document.body, { childList: true, subtree: true, attributes: true, attributeFilter: ['data-glass', 'data-glass-mode', 'data-drop', 'data-petals'] });
         this.themeObserver = new MutationObserver(this.onThemeChange);
-        this.themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-palette', 'data-glass-style', 'data-motion'] });
+        this.themeObserver.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme', 'data-palette', 'data-glass-style', 'data-motion', 'data-finish'] });
         this.reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
         this.reducedMotion.addEventListener('change', this.onMotionPreference);
         window.addEventListener('pointerdown', this.onPointerDown, { passive: true });
@@ -451,6 +456,7 @@ class Engine implements GlassEngine {
         this.themeMode = html.getAttribute('data-theme') === 'light' ? 'light' : 'dark';
         this.paletteId = html.getAttribute('data-palette');
         this.styleId = html.getAttribute('data-glass-style');
+        this.metal = finishMetal(html.getAttribute('data-finish'));
     }
 
     private canAnimate(): boolean {
@@ -649,7 +655,7 @@ class Engine implements GlassEngine {
                 el,
                 parent: null,
                 look: this.lookOf(el),
-                radius: 0,
+                radius: UNREAD,
                 fade: 1,
                 visible: !this.visibleObserver,
                 x: 0,
@@ -724,7 +730,8 @@ class Engine implements GlassEngine {
             surface.y = box.top + this.over;
             surface.w = box.width;
             surface.h = box.height;
-            if (readStyles) this.readStyle(surface, box.width, box.height);
+            // One just scrolled into view is read at once, so it never shows square corners first.
+            if (readStyles || surface.radius === UNREAD) this.readStyle(surface, box.width, box.height);
             signature += box.left * 3 + box.top * 5 + box.width * 7 + box.height * 11 + surface.fade * 13;
             drawn++;
         }
@@ -891,6 +898,9 @@ class Engine implements GlassEngine {
         gl.uniform3fv(u.uC1, pal.c1);
         gl.uniform3fv(u.uC2, pal.c2);
         gl.uniform3fv(u.uGlow, pal.glow);
+        gl.uniform3fv(u.uMLo, this.metal.low);
+        gl.uniform3fv(u.uMHi, this.metal.high);
+        gl.uniform1f(u.uMK, this.metal.amount);
         gl.uniform1f(u.uT, now);
         // The finest engraving is the first thing to go on a phone that is struggling.
         gl.uniform1f(u.uDetail, this.governor.level <= COIN_DETAIL_FROM_LEVEL ? 1 : 0);

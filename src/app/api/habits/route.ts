@@ -3,7 +3,7 @@ import { auth } from '@/lib/auth';
 import { HabitsChange } from '@/lib/contract/v1';
 import { prisma } from '@/lib/db';
 import { logger } from '@/lib/logger';
-import { habitsOf, setHabits } from '@/lib/services/habits';
+import { changeHabits, habitsOf } from '@/lib/services/habits';
 
 async function me() {
     const session = await auth();
@@ -13,7 +13,7 @@ async function me() {
 
 const signedOut = () => NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
 
-// GET /api/habits — your points, weekly streak and what earned them (Phase 7 step 3). Only yours.
+// GET /api/habits — your points, streak, level, quests and badges (Phase 7 steps 3 and 4). Only yours.
 export async function GET() {
     try {
         const user = await me();
@@ -25,14 +25,16 @@ export async function GET() {
     }
 }
 
-// PATCH /api/habits — { on }: turns the counting on or off for yourself.
+// PATCH /api/habits — { on, finish, showBadges, seen }, any of them: turns it all on or off, chooses
+// your coin's finish, shows your badges in your groups, or notes the last level you saw.
 export async function PATCH(request: Request) {
     try {
         const user = await me();
         if (!user) return signedOut();
         const parsed = HabitsChange.safeParse(await request.json().catch(() => null));
-        if (!parsed.success) return NextResponse.json({ error: 'Say whether to turn it on or off' }, { status: 400 });
-        const habits = await setHabits(user.id, parsed.data.on);
+        if (!parsed.success) return NextResponse.json({ error: 'Say what to change' }, { status: 400 });
+        const habits = await changeHabits(user.id, parsed.data);
+        if (habits === 'locked') return NextResponse.json({ error: 'That finish opens at a higher level' }, { status: 409 });
         return habits ? NextResponse.json(habits) : signedOut();
     } catch (error) {
         logger.error('Habits change failed', { err: error });

@@ -5,9 +5,10 @@ import { z } from 'zod';
 import { logger } from '@/lib/logger';
 import { invalidInput } from '@/lib/invalidInput';
 import { DeletionRefused } from '@/lib/accountDeletion';
+import { wornFinish } from '@/lib/progressChoices';
 import { closeAccount } from '@/lib/services/account';
 
-// GET /api/me — returns current authenticated user
+// GET /api/me — the signed-in account, with the finish its coins wear (src/lib/finishes.ts)
 export async function GET() {
     try {
         const session = await auth();
@@ -25,6 +26,7 @@ export async function GET() {
                 phone: true,
                 upiId: true,
                 createdAt: true,
+                progress: true,
             },
         });
 
@@ -51,6 +53,7 @@ export async function GET() {
                         phone: true,
                         upiId: true,
                         createdAt: true,
+                        progress: true,
                     },
                 });
             } catch {
@@ -58,7 +61,8 @@ export async function GET() {
             }
         }
 
-        return NextResponse.json(user);
+        const { progress, ...profile } = user;
+        return NextResponse.json({ ...profile, finish: wornFinish(progress) });
     } catch (error) {
         logger.error('Failed to fetch user', { err: error });
         return NextResponse.json({ error: 'Failed to fetch user' }, { status: 500 });

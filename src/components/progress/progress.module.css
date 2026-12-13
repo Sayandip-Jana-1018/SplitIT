@@ -1,0 +1,202 @@
+/*
+ * Coins and badges drawn face on (src/lib/medal.ts): a beaded rim of metal round a lit face, in the
+ * finish of the nearest `data-finish` (themes/finishes.css). Static draws the same shape flat, in the
+ * finish's one colour with its fine line.
+ */
+.coin,
+.locked {
+    position: relative;
+    display: inline-grid;
+    place-items: center;
+    flex-shrink: 0;
+    border-radius: 50%;
+}
+
+.coin > svg,
+.locked > svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+}
+
+.coin {
+    color: var(--finish-ink);
+    filter: drop-shadow(0 3px 7px rgba(0, 0, 0, 0.28));
+}
+
+.beads {
+    fill: var(--finish-1);
+    opacity: 0.75;
+}
+
+.line {
+    stroke: var(--finish-ink);
+    stroke-width: 3;
+    opacity: 0.32;
+}
+
+.mark {
+    position: relative;
+    display: grid;
+    place-items: center;
+}
+
+.level {
+    font-size: 52px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.05em;
+    line-height: 1;
+}
+
+/* ── The turn ── */
+.stage {
+    position: relative;
+    display: grid;
+    place-items: center;
+    width: 132px;
+    height: 132px;
+    perspective: 760px;
+}
+
+.turner {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    transform-style: preserve-3d;
+}
+
+.stage[data-turning] .turner {
+    animation: coinTurn var(--turn) cubic-bezier(0.45, 0, 0.2, 1) var(--delay-turn) both;
+}
+
+.front,
+.back {
+    position: absolute;
+    inset: 0;
+    -webkit-backface-visibility: hidden;
+    backface-visibility: hidden;
+}
+
+.back {
+    transform: rotateY(180deg);
+}
+
+.glow {
+    position: absolute;
+    inset: -34px;
+    border-radius: 50%;
+    background: radial-gradient(circle, color-mix(in oklab, var(--coin-2) 55%, transparent), transparent 68%);
+    opacity: 0;
+    pointer-events: none;
+    animation: coinGlow var(--burst) ease-out calc(var(--delay-turn) + var(--turn) * 0.55) both;
+}
+
+.spark {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: var(--size);
+    height: var(--size);
+    margin: calc(var(--size) / -2) 0 0 calc(var(--size) / -2);
+    border-radius: 50%;
+    background: var(--hero-text);
+    opacity: 0;
+    pointer-events: none;
+    animation: coinSpark var(--burst) cubic-bezier(0.2, 0.7, 0.3, 1) calc(var(--delay-turn) + var(--turn) * 0.55 + var(--delay)) both;
+}
+
+.spark[data-bright] {
+    background: var(--coin-2);
+}
+
+@keyframes coinTurn {
+    0% { transform: rotateY(0deg); }
+    74% { transform: rotateY(192deg); }
+    100% { transform: rotateY(180deg); }
+}
+
+@keyframes coinGlow {
+    0% { opacity: 0; transform: scale(0.7); }
+    35% { opacity: 1; }
+    100% { opacity: 0; transform: scale(1.25); }
+}
+
+@keyframes coinSpark {
+    0% { transform: translate(0, 0) scale(0.3); opacity: 0; }
+    14% { opacity: 1; }
+    60% { opacity: 1; }
+    100% { transform: translate(var(--x), var(--y)) scale(0.2); opacity: 0; }
+}
+
+/* ── A badge still on the way ── */
+.locked {
+    color: var(--fg-tertiary);
+}
+
+.lockedFace {
+    fill: var(--surface-secondary);
+}
+
+.track {
+    stroke: var(--surface-secondary);
+}
+
+.ring {
+    stroke: var(--accent-strong);
+}
+
+/* ── Static: the same coin, flat ── */
+:global(html[data-engine='static']) .coin {
+    color: var(--finish-flat-ink);
+    filter: none;
+}
+
+:global(html[data-engine='static']) .rim,
+:global(html[data-engine='static']) .faceDisc {
+    fill: var(--finish-flat);
+}
+
+:global(html[data-engine='static']) .beads {
+    display: none;
+}
+
+:global(html[data-engine='static']) .line {
+    stroke: var(--finish-line);
+    stroke-width: 5;
+    opacity: 0.55;
+}
+
+:global(html[data-engine='static']) .glow {
+    display: none;
+}
+
+/* ── Beside a member's name in a group ── */
+.member {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    width: 100%;
+    padding: 4px 0 2px;
+    text-align: center;
+}
+
+.memberMedals {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 4px;
+}
+
+.member .coin {
+    filter: none;
+}
+
+.memberNames {
+    color: var(--fg-secondary);
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.4;
+}

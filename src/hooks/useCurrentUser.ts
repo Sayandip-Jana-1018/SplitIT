@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { wearFinish } from '@/lib/coinFinish';
 
 interface CurrentUser {
     id: string;
@@ -10,6 +11,8 @@ interface CurrentUser {
     phone: string | null;
     upiId: string | null;
     createdAt: string;
+    /** The finish your coins wear (src/lib/finishes.ts). */
+    finish?: string;
 }
 
 // Module-level cache so the user is fetched only once per session
@@ -23,7 +26,9 @@ async function fetchUser(): Promise<CurrentUser | null> {
             fetchPromise = null; // Allow retry on next mount
             return null;
         }
-        return await res.json();
+        const user: CurrentUser = await res.json();
+        wearFinish(user.finish);
+        return user;
     } catch {
         fetchPromise = null; // Allow retry on next mount
         return null;

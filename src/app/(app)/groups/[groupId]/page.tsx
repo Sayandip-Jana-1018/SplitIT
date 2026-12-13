@@ -50,11 +50,13 @@ import {
     Tag,
 } from '@/components/ui/kit';
 import { useToast } from '@/components/ui/Toast';
+import { MemberBadges } from '@/components/progress/MemberBadges';
 import GroupChat from '@/components/features/GroupChat';
 import UpiPaymentModal from '@/components/features/UpiPaymentModal';
 import { useHaptics } from '@/hooks/useHaptics';
 import { useIsClient } from '@/hooks/useMediaQuery';
 import { isFeatureEnabled } from '@/lib/featureFlags';
+import type { GroupBadges } from '@/lib/contract/v1';
 import { istDateKey } from '@/lib/indiaTime';
 import { joinPath } from '@/lib/joinLink';
 import { getNetworkErrorCopy, NetworkTaggedError, toNetworkTaggedError } from '@/lib/networkErrors';
@@ -201,6 +203,11 @@ export default function GroupDetailPage() {
     const journeyQuery = useSWR<JourneyMeta | null>(
         groupId && isFeatureEnabled('balanceJourney') ? `/api/groups/${groupId}/balance-history?limit=1` : null,
         (url: string) => groupFetcher<JourneyMeta>(url)
+    );
+    // Only those who chose to show theirs; asked for once the members are, and nothing to say if it fails.
+    const badgesQuery = useSWR<GroupBadges | null>(
+        groupId && tab === 'members' ? `/api/groups/${groupId}/badges` : null,
+        (url: string) => groupFetcher<GroupBadges>(url)
     );
 
     const group = groupQuery.data;
@@ -702,6 +709,7 @@ export default function GroupDetailPage() {
                                         {orderedMembers.map((member) => {
                                             const balance = balances[member.userId] ?? 0;
                                             const canRemove = isAdmin && member.userId !== me && member.userId !== group.ownerId;
+                                            const badges = badgesQuery.data?.people?.find((person) => person.userId === member.userId)?.badges;
                                             return (
                                                 <ListRow
                                                     key={member.userId}
@@ -713,6 +721,7 @@ export default function GroupDetailPage() {
                                                             {member.role === 'admin' && member.userId !== group.ownerId && <Tag tone="accent">Admin</Tag>}
                                                             {member.user.placeholder && <Tag>Not on SplitIT yet</Tag>}
                                                             {member.user.email && <Tag>{member.user.email}</Tag>}
+                                                            {badges && <MemberBadges badges={badges} />}
                                                         </>
                                                     )}
                                                     trailing={(

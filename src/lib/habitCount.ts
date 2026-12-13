@@ -10,16 +10,13 @@
  *
  * Days are India's, as whole numbers since 1 January 1970, which keeps every comparison simple.
  */
-import type { Habits } from '@/lib/contract/v1';
+import type { Habits, Standing } from '@/lib/contract/v1';
 import { HABIT_KINDS, HABIT_RULES, OVERDUE_DAYS, QUICK_DAYS, type HabitKind } from '@/lib/habits';
-import { istMonthKey } from '@/lib/indiaTime';
+import { istDay as dayOf, istMonthKey, istWeek as weekOf } from '@/lib/indiaTime';
+import { levelOf } from '@/lib/progress';
+import { countBadges, countQuests } from '@/lib/progressCount';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
-
-const dayOf = (at: Date) => Math.floor((at.getTime() + IST_OFFSET_MS) / DAY_MS);
-/** Weeks begin on Monday; day 0 was a Thursday. */
-const weekOf = (day: number) => Math.floor((day + 3) / 7);
 const dateKeyOf = (day: number) => new Date(day * DAY_MS).toISOString().slice(0, 10);
 
 export interface HabitGroup {
@@ -171,15 +168,17 @@ function firstOfEach<T extends { at: Date; id: string }>(items: readonly T[], ke
     });
 }
 
-function streakOf(activeWeeks: ReadonlySet<number>, overdueWeeks: ReadonlySet<number>, thisWeek: number): Habits['streak'] {
+/** The streak as it stands, and when it first reached one week, two weeks and so on. */
+function streakOf(activeWeeks: ReadonlyMap<number, Date>, overdueWeeks: ReadonlySet<number>, thisWeek: number): { streak: Habits['streak']; reached: Date[] } {
     let weeks = 0;
-    let best = 0;
-    for (const week of [...new Set([...activeWeeks, ...overdueWeeks])].filter((week) => week <= thisWeek).sort((a, b) => a - b)) {
-        weeks = overdueWeeks.has(week) ? 0 : weeks + 1;
-        best = Math.max(best, weeks);
+    const reached: Date[] = [];
+    for (const week of [...new Set([...activeWeeks.keys(), ...overdueWeeks])].filter((week) => week <= thisWeek).sort((a, b) => a - b)) {
+        const began = activeWeeks.get(week);
+        weeks = overdueWeeks.has(week) || !began ? 0 : weeks + 1;
+        if (began && weeks > reached.length) reached.push(began);
     }
     const now = overdueWeeks.has(thisWeek) ? 'overdue' : activeWeeks.has(thisWeek) ? 'counts' : 'quiet';
-    return { weeks, best, thisWeek: now };
+    return { streak: { weeks, best: reached.length, thisWeek: now }, reached };
 }
 
 /** Nothing counted, for someone who turned it off. */
@@ -193,8 +192,14 @@ export const HABITS_OFF: Habits = {
     recent: [],
 };
 
-/** Points, the streak and what's owed, from the records. `recent` is how many awards to list. */
-export function countHabits(facts: HabitFacts, now = new Date(), recent = 30): Habits {
+/** What the records alone say: everything but what you chose (src/lib/progressChoices.ts). */
+export type Counted = Omit<Habits, 'progress'> & { progress: Standing };
+
+/**
+ * Points, the streak, what's owed, and where that leaves your level, quests and badges, from the
+ * records. `recent` is how many awards to list.
+ */
+export function countHabits(facts: HabitFacts, now = new Date(), recent = 30): Counted {
     const today = dayOf(now);
     const sinceDay = dayOf(facts.since);
 
@@ -215,31 +220,46 @@ export function countHabits(facts: HabitFacts, now = new Date(), recent = 30): H
         if (story.owing) owing.push({ group: { id, name, emoji }, amount: story.owing.amount, dueOn: dateKeyOf(story.owing.due), overdue: today > story.owing.due });
     }
 
+    // ── The streak: weeks you shared money in, with nothing overdue ──
+    const took = [
+        ...facts.logged.map((expense) => expense.at),
+        ...facts.moves.filter((move) => move.kind !== 'paid' || move.confirmed).map((move) => move.at),
+    ].sort((a, b) => a.getTime() - b.getTime());
+    /** Each such week, by the first thing that happened in it. */
+    const activeWeeks = new Map<number, Date>();
+    for (const at of took) {
+        const week = weekOf(dayOf(at));
+        if (dayOf(at) >= sinceDay && !activeWeeks.has(week)) activeWeeks.set(week, at);
+    }
+    const thisWeek = weekOf(today);
+    const { streak, reached } = streakOf(activeWeeks, overdueWeeks, thisWeek);
+
     // ── Points ──
     const onItsDay = facts.logged.filter((expense) => dayOf(expense.at) === dayOf(expense.date));
     const receipts = firstOfEach(facts.logged.filter((expense) => expense.receiptUrl), (expense) => expense.receiptUrl ?? '');
-    const awards = withinLimits([
+    const earned = withinLimits([
         // The same person twice in a day is one payment made in parts.
         ...firstOfEach(paidBack, (paid) => `${paid.toId}:${dayOf(paid.at)}`),
         ...onItsDay.map((expense): Candidate => ({ id: `expense:${expense.id}`, kind: 'expense', at: expense.at, title: `Added ${expense.title}`, group: expense.group })),
         ...receipts.map((expense): Candidate => ({ id: `receipt:${expense.id}`, kind: 'receipt', at: expense.at, title: `Receipt for ${expense.title}`, group: expense.group })),
         ...facts.friends.map((friend): Candidate => ({ id: `friend:${friend.id}`, kind: 'friend', at: friend.at, title: `${firstName(friend.name)} joined from your invite`, group: null })),
-    ]).map((award) => ({ ...award, points: HABIT_RULES[award.kind].points }));
+    ]);
+    // A quest is finished by what earned, so it comes after, and its own points never finish another.
+    const goodWeeks = [...activeWeeks.keys()].filter((week) => week < thisWeek && !overdueWeeks.has(week));
+    const quests = countQuests(earned, goodWeeks, facts.since, now);
+    const awards = [...earned, ...quests.done.map((quest): Candidate => ({ id: `quest:${quest.id}`, kind: 'quest', at: quest.at, title: `Quest done: ${quest.title}`, group: null }))]
+        .sort(byTime)
+        .map((award) => ({ ...award, points: HABIT_RULES[award.kind].points }));
     const total = (list: typeof awards) => list.reduce((sum, award) => sum + award.points, 0);
     const month = istMonthKey(now);
 
-    // ── The streak: weeks you shared money in, with nothing overdue ──
-    const took = [
-        ...facts.logged.map((expense) => expense.at),
-        ...facts.moves.filter((move) => move.kind !== 'paid' || move.confirmed).map((move) => move.at),
-    ];
-    const activeWeeks = new Set(took.map(dayOf).filter((day) => day >= sinceDay).map(weekOf));
+    const points = total(awards);
 
     return {
         on: true,
-        points: total(awards),
+        points,
         monthPoints: total(awards.filter((award) => istMonthKey(award.at) === month)),
-        streak: streakOf(activeWeeks, overdueWeeks, weekOf(today)),
+        streak,
         kinds: HABIT_KINDS.map((kind) => {
             const ofKind = awards.filter((award) => award.kind === kind);
             return { kind, times: ofKind.length, points: total(ofKind) };
@@ -249,5 +269,6 @@ export function countHabits(facts: HabitFacts, now = new Date(), recent = 30): H
             .reverse()
             .slice(0, recent)
             .map(({ id, kind, points, at, title, group }) => ({ id, kind, points, at: at.toISOString(), title, group })),
+        progress: { ...levelOf(points), quests: quests.current, badges: countBadges(earned, reached, quests.done) },
     };
 }

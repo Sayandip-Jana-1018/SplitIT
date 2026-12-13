@@ -42,14 +42,14 @@ const jetBrainsMono = localFont({
 
 /**
  * Runs before first paint: resolves the saved theme (light / dark / system),
- * palette, kind of glass and motion, so the UI never flashes the wrong ones.
+ * palette, kind of glass, motion and coin finish, so the UI never flashes the wrong ones.
  */
 /**
  * Liquid or Static is set before the first paint as the rest is (useTheme.ts keeps it after): no
  * flash of glass before solid. Calm users with no look saved yet open in Static. Both looks use the
  * one palette.
  */
-const THEME_BOOTSTRAP = `(function(){try{var d=document.documentElement,s=window.localStorage,t=s.getItem('SplitX-theme')||'system',p=s.getItem('SplitX-palette')||'amethyst-haze',g=s.getItem('SplitX-glass')||'liquid',m=s.getItem('SplitX-motion')==='calm'?'calm':'full',e=s.getItem('SplitX-engine');if(e!=='liquid'&&e!=='static'){if(m==='calm'){e='static';m='full'}else{e='liquid'}}if(t!=='light'&&t!=='dark'){t=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}d.setAttribute('data-theme',t);d.setAttribute('data-palette',p);d.setAttribute('data-glass-style',g);d.setAttribute('data-motion',m);d.setAttribute('data-engine',e);d.style.colorScheme=t}catch(e){}})();`;
+const THEME_BOOTSTRAP = `(function(){try{var d=document.documentElement,s=window.localStorage,t=s.getItem('SplitX-theme')||'system',p=s.getItem('SplitX-palette')||'amethyst-haze',g=s.getItem('SplitX-glass')||'liquid',m=s.getItem('SplitX-motion')==='calm'?'calm':'full',e=s.getItem('SplitX-engine'),f=s.getItem('SplitX-finish');if(e!=='liquid'&&e!=='static'){if(m==='calm'){e='static';m='full'}else{e='liquid'}}if(t!=='light'&&t!=='dark'){t=window.matchMedia('(prefers-color-scheme: dark)').matches?'dark':'light'}d.setAttribute('data-theme',t);d.setAttribute('data-palette',p);d.setAttribute('data-glass-style',g);d.setAttribute('data-motion',m);d.setAttribute('data-engine',e);if(f)d.setAttribute('data-finish',f);d.style.colorScheme=t}catch(e){}})();`;
 
 export const metadata: Metadata = {
   title: {

@@ -1,6 +1,7 @@
 /*
- * The coin a money moment shows in its pill (src/lib/moments.ts): the logo's coin, gold rim and
- * rupee on the palette's dark face, turns over to a tick on the accent. A square moment adds a
+ * The coin a money moment shows in its pill (src/lib/moments.ts): yours, in the finish you wear
+ * (themes/finishes.css), turns over to a tick on the accent. The classic one is the logo's, gold rim
+ * and rupee on the palette's dark face. A square moment adds a
  * ring of sparks. The timings are MOMENT_TIMING's, which MomentCoin sets on the coin; Reduce Motion
  * ends every animation at once, so the tick shows straight away and the sparks never leave.
  */
@@ -36,16 +37,16 @@
 
 .front {
     background:
-        radial-gradient(circle at 35% 30%, oklch(0.36 calc(0.14 * var(--c)) var(--h)), oklch(0.24 calc(0.13 * var(--c)) var(--h))) padding-box,
-        linear-gradient(135deg, var(--coin-1), var(--coin-2) 40%, var(--coin-3) 72%, var(--coin-4)) border-box;
-    color: var(--coin-2);
+        radial-gradient(circle at 35% 30%, var(--finish-face-1), var(--finish-face-2)) padding-box,
+        linear-gradient(135deg, var(--finish-1), var(--finish-2) 40%, var(--finish-3) 72%, var(--finish-4)) border-box;
+    color: var(--finish-ink);
 }
 
 .back {
     transform: rotateY(180deg);
     background:
         linear-gradient(150deg, var(--accent-400), var(--accent-600)) padding-box,
-        linear-gradient(135deg, var(--coin-1), var(--coin-2) 40%, var(--coin-3) 72%, var(--coin-4)) border-box;
+        linear-gradient(135deg, var(--finish-1), var(--finish-2) 40%, var(--finish-3) 72%, var(--finish-4)) border-box;
     color: var(--on-accent);
 }
 
@@ -96,8 +97,8 @@
 }
 
 :global(html[data-engine='static']) .front {
-    background: var(--accent-soft);
-    color: var(--accent-strong);
+    background: var(--finish-flat);
+    color: var(--finish-flat-ink);
 }
 
 :global(html[data-engine='static']) .back {

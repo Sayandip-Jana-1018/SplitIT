@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import type { z } from 'zod';
 import { prisma } from '@/lib/db';
 import { mobileCaller, type MobileCaller } from '@/lib/mobileAuth';
+import { wornFinish } from '@/lib/progressChoices';
 import { BodyTooLargeError, readJsonBody } from '@/lib/readJsonBody';
 import type { Me } from '@/lib/contract/v1';
 
@@ -49,5 +50,8 @@ export async function requireCaller(request: Request): Promise<{ ok: true; calle
 
 /** The account as the app shows it. */
 export async function meOf(userId: string): Promise<Me | null> {
-    return prisma.user.findUnique({ where: { id: userId }, select: { id: true, name: true, email: true, image: true, upiId: true } });
+    const user = await prisma.user.findUnique({ where: { id: userId }, select: { id: true, name: true, email: true, image: true, upiId: true, progress: true } });
+    if (!user) return null;
+    const { progress, ...me } = user;
+    return { ...me, finish: wornFinish(progress) };
 }

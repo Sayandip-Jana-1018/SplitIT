@@ -17,6 +17,7 @@ import type { Me, ProfileUpdate } from '@/lib/contract/v1';
 import { api, API_URL, ApiError, onSignedOut } from '~/api';
 import { ME, personById } from '~/data/ledger';
 import { identify } from '~/monitoring';
+import { wearFinish } from '~/theme/finish';
 import { useToast } from '~/ui/Toast';
 
 export type AuthStatus = 'loading' | 'signed_out' | 'demo' | 'signed_in';
@@ -40,6 +41,8 @@ interface Auth {
     startDemo: () => Promise<void>;
     leaveDemo: () => Promise<void>;
     saveProfile: (update: ProfileUpdate) => Promise<void>;
+    /** Remembers the coin finish the server just saved (app/habits.tsx), so every coin wears it at once. */
+    wear: (finish: string) => Promise<void>;
 }
 
 const MODE_KEY = 'splitit.mode';
@@ -116,6 +119,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // Crash reports name the account by its id alone, and nothing when signed out or in the demo.
     useEffect(() => identify(status === 'signed_in' ? (me?.id ?? null) : null), [status, me?.id]);
 
+    // Your coins wear the finish you chose; the demo's and a signed-out phone's are the classic ones.
+    useEffect(() => wearFinish(status === 'signed_in' ? me?.finish : null), [status, me?.finish]);
+
     // The server ended the session.
     useEffect(
         () =>
@@ -190,6 +196,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             },
             async saveProfile(update) {
                 await remember(await api.updateMe(update));
+            },
+            async wear(finish) {
+                if (me && me.finish !== finish) await remember({ ...me, finish });
             },
         }),
         [status, me, signedIn, remember],

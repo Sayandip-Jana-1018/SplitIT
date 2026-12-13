@@ -53,7 +53,7 @@ const ACCOUNT_NAV: NavEntry[] = [
     { href: '/personal', icon: User, label: 'Personal spending' },
     { href: '/recurring', icon: Repeat, label: 'Recurring' },
     { href: '/history', icon: HistoryIcon, label: 'Balance history' },
-    { href: '/habits', icon: Sprout, label: 'Good habits' },
+    { href: '/habits', icon: Sprout, label: 'Your progress' },
 ];
 
 type CurrentUser = ReturnType<typeof useCurrentUser>['user'];

@@ -71,7 +71,7 @@ export default function Profile() {
     const rows: Row[] = [
         ...(signedIn ? [{ icon: PenLine, label: 'Name and UPI ID', onPress: () => router.push({ pathname: '/your-name', params: { edit: '1' } }) }] : []),
         { icon: ContactIcon, label: 'Contacts', onPress: () => router.push('/contacts') },
-        ...(signedIn ? [{ icon: Sprout, label: 'Good habits', onPress: () => router.push('/habits') }] : []),
+        ...(signedIn ? [{ icon: Sprout, label: 'Your progress', onPress: () => router.push('/habits') }] : []),
         { icon: Palette, label: 'Appearance', onPress: () => router.push('/appearance') },
         signedIn
             ? { icon: Bell, label: 'Notifications', onPress: notifications, detail: push.state === 'on' ? 'On' : push.state === 'asked-no' ? 'Blocked' : push.state === 'unsupported' ? 'In the app' : 'Off' }

@@ -1,0 +1,71 @@
+/*
+ * Coin finishes (Phase 7 step 4): the metal and face of your own coin. `data-finish` on <html> is
+ * the one you wear (src/lib/coinFinish.ts); on an element, what that one coin is struck in. The
+ * colours are src/lib/finishes.ts's, which the phone draws with: tests/unit/finishes.test.ts keeps
+ * the two alike. The classic coin is the logo's gold on the palette's own dark face.
+ */
+:root,
+[data-finish='classic'] {
+    --finish-1: var(--coin-1);
+    --finish-2: var(--coin-2);
+    --finish-3: var(--coin-3);
+    --finish-4: var(--coin-4);
+    --finish-face-1: oklch(0.36 calc(0.14 * var(--c)) var(--h));
+    --finish-face-2: oklch(0.24 calc(0.13 * var(--c)) var(--h));
+    --finish-ink: var(--coin-2);
+    --finish-flat: var(--accent-soft);
+    --finish-flat-ink: var(--accent-strong);
+    --finish-line: var(--accent-strong);
+}
+
+[data-finish='gold'] {
+    --finish-1: #fff6d6;
+    --finish-2: #ffd978;
+    --finish-3: #e0a02c;
+    --finish-4: #ffe6a3;
+    --finish-face-1: #f9dd92;
+    --finish-face-2: #cf9526;
+    --finish-ink: #4a3208;
+    --finish-flat: #e7b64c;
+    --finish-flat-ink: #3a2705;
+    --finish-line: #fff1c4;
+}
+
+[data-finish='rose'] {
+    --finish-1: #ffeae2;
+    --finish-2: #f3b8a2;
+    --finish-3: #b76e5a;
+    --finish-4: #f8cdbd;
+    --finish-face-1: #f6c4b2;
+    --finish-face-2: #b9705b;
+    --finish-ink: #3f1a12;
+    --finish-flat: #e3a792;
+    --finish-flat-ink: #3f1a12;
+    --finish-line: #ffe3da;
+}
+
+[data-finish='black'] {
+    --finish-1: #fff6d6;
+    --finish-2: #ffd978;
+    --finish-3: #e0a02c;
+    --finish-4: #ffe6a3;
+    --finish-face-1: #34323a;
+    --finish-face-2: #0c0b0e;
+    --finish-ink: #ffd978;
+    --finish-flat: #1c1b1f;
+    --finish-flat-ink: #ffd978;
+    --finish-line: #ffd978;
+}
+
+[data-finish='pearl'] {
+    --finish-1: #ffffff;
+    --finish-2: #e9e4f2;
+    --finish-3: #b9b3c9;
+    --finish-4: #fdf8ff;
+    --finish-face-1: #ffffff;
+    --finish-face-2: #d5cde4;
+    --finish-ink: #4b4560;
+    --finish-flat: #ebe6f4;
+    --finish-flat-ink: #453f5a;
+    --finish-line: #ffffff;
+}

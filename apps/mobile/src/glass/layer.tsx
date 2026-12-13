@@ -84,6 +84,8 @@ export interface CoinPane extends PaneBase {
     reach: number;
     light: number;
     rim: number[];
+    /** The finish its metal is struck in (theme/finish.ts). */
+    metal: { uMLo: number[]; uMHi: number[]; uMK: number };
 }
 
 export type Pane = SurfacePane | CoinPane;
@@ -185,7 +187,7 @@ function usePanes(also?: () => void) {
                 const layout = pane.kind === 'surface' ? kit.surfaceLayout : kit.coinLayout;
                 const base = new Array<number>(layout.size).fill(0);
                 if (pane.kind === 'surface') pack(layout, { ...pane.look }, base);
-                else pack(layout, { uKind: pane.code, uDetail: 1, uLight: pane.light, uRimC: pane.rim }, base);
+                else pack(layout, { uKind: pane.code, uDetail: 1, uLight: pane.light, uRimC: pane.rim, ...pane.metal }, base);
                 const entry: Entry = { pane, base };
                 setEntries((list) => [...list.filter((other) => other.pane.order !== pane.order), entry].sort((a, b) => a.pane.order - b.pane.order));
                 return () => setEntries((list) => list.filter((other) => other !== entry));

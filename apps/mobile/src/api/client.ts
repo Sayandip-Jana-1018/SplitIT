@@ -24,6 +24,7 @@ import {
     ExpenseSaved,
     GroupJoined,
     GroupReceipts,
+    GroupBadges,
     Habits,
     InvitationAnswered,
     InvitationList,
@@ -54,6 +55,7 @@ import {
     type TokenPair,
     type ActivityQuery,
     type DeviceDetails,
+    type HabitsChange,
     type MarkRead,
     type NewContact,
     type ExpenseEdit,
@@ -284,9 +286,11 @@ export function createApi(options: ApiOptions) {
         editRecurring: (id: string, edit: RecurringEdit) => authed(`/api/v1/recurring/${encodeURIComponent(id)}`, RecurringSaved.pick({ rule: true }), { method: 'PATCH', body: JSON.stringify(edit) }),
         /** Stops one for good; what it added stays. 204: no body. */
         deleteRecurring: (id: string) => authed(`/api/v1/recurring/${encodeURIComponent(id)}`, z.null(), { method: 'DELETE' }),
-        /** Your points and weekly streak (Phase 7 step 3). */
+        /** Your points, weekly streak, level, quests and badges (Phase 7 steps 3 and 4). */
         habits: () => authed('/api/v1/habits', Habits),
-        setHabits: (on: boolean) => authed('/api/v1/habits', Habits, { method: 'PATCH', body: JSON.stringify({ on }) }),
+        changeHabits: (change: HabitsChange) => authed('/api/v1/habits', Habits, { method: 'PATCH', body: JSON.stringify(change) }),
+        /** The badges of those in a group who chose to show theirs. */
+        groupBadges: (groupId: string) => authed(`/api/v1/groups/${encodeURIComponent(groupId)}/badges`, GroupBadges),
         askSettlement: (settlement: NewSettlement) => authed('/api/v1/settlements', SettlementSaved, { method: 'POST', body: JSON.stringify(settlement) }),
         moveSettlement: (id: string, move: SettlementMove) => authed(`/api/v1/settlements/${encodeURIComponent(id)}`, SettlementMoved, { method: 'POST', body: JSON.stringify(move) }),
         /** A group's chat, oldest first; `cursor` asks for the page before. */

@@ -100,7 +100,8 @@ describe('points for adding', () => {
 
     it('stops at three a day of each, and a photo counts once however often it’s used', () => {
         const many = count({ logged: Array.from({ length: 12 }, (_, index) => log(`Snack ${index}`, on(16, 8 + index), { receiptUrl: `/r/${index}` })) });
-        expect(many.points).toBe(3 * 2 + 3 * 3);
+        // And December's quest for three receipts with them.
+        expect(many.points).toBe(3 * 2 + 3 * 3 + HABIT_RULES.quest.points);
         const reused = count({ logged: [log('A', on(14), { receiptUrl: '/r/1' }), log('B', on(15), { receiptUrl: '/r/1' })] });
         expect(times(reused, 'receipt')).toBe(1);
     });
@@ -172,7 +173,9 @@ describe('what’s owed', () => {
 
 describe('the whole answer', () => {
     it('is empty for someone who has done nothing yet', () => {
-        expect(count({})).toEqual({ on: true, points: 0, monthPoints: 0, streak: { weeks: 0, best: 0, thisWeek: 'quiet' }, kinds: [], owing: [], recent: [] });
+        const { progress, ...rest } = count({});
+        expect(rest).toEqual({ on: true, points: 0, monthPoints: 0, streak: { weeks: 0, best: 0, thisWeek: 'quiet' }, kinds: [], owing: [], recent: [] });
+        expect(progress.badges.every((badge) => badge.have === 0 && badge.earnedAt === null)).toBe(true);
     });
 
     it('says this month’s points apart, lists the newest first, and the soonest due first', () => {

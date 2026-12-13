@@ -266,6 +266,11 @@ html[data-moment] :is(#workspace, header, nav) {
     border-radius: 12px;
 }
 
+/* The rim of your own coin, in the finish you wear (themes/finishes.css). */
+:where(html[data-finish]) [data-coin='rim'] {
+    border: 5px solid var(--finish-2);
+}
+
 [data-coin='coin']::before,
 [data-coin='split']::before,
 [data-coin='note']::before,

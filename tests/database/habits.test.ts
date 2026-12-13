@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { ExpenseSaved, Habits, InviteLink, SettlementSaved } from '@/lib/contract/v1';
+import { ExpenseSaved, GroupBadges, Habits, InviteLink, MeAnswer, SettlementSaved } from '@/lib/contract/v1';
 import { prisma } from '@/lib/db';
 import { startSession } from '@/lib/mobileAuth';
 import { closeAccount } from '@/lib/services/account';
 import { createExpense, deleteExpense } from '@/lib/services/expenses';
 import { deleteGroup } from '@/lib/services/groups';
-import { habitsOf, setHabits } from '@/lib/services/habits';
+import { changeHabits, habitsOf } from '@/lib/services/habits';
 import { addPlaceholder, claimPlaceholder } from '@/lib/services/placeholders';
 import { transitionSettlement } from '@/lib/settlementTransitions';
 import { emptyDatabase, groupOf, person } from './fixtures';
@@ -21,6 +21,8 @@ const inviteRoute = await import('@/app/api/v1/groups/[groupId]/invite/route');
 const joinRoute = await import('@/app/api/v1/groups/join/route');
 const invitationsRoute = await import('@/app/api/v1/invitations/route');
 const invitationRoute = await import('@/app/api/v1/invitations/[id]/route');
+const badgesRoute = await import('@/app/api/v1/groups/[groupId]/badges/route');
+const meRoute = await import('@/app/api/v1/me/route');
 
 beforeAll(() => {
     process.env.MOBILE_TOKEN_SECRET = 'a-database-test-secret-of-32-characters-or-more';
@@ -216,6 +218,64 @@ describe('a friend from your invite', () => {
     });
 });
 
+describe('your progress', () => {
+    const change = async (user: Who, body: object) => habitsRoute.PATCH(await request(user, '/api/v1/habits', body, 'PATCH'));
+    const finish = async (user: Who) => MeAnswer.parse(await (await meRoute.GET(await request(user, '/api/v1/me'))).json()).me.finish;
+    const badgesIn = async (user: Who, groupId: string) => badgesRoute.GET(await request(user, `/api/v1/groups/${groupId}/badges`), { params: Promise.resolve({ groupId }) });
+    const shown = async (user: Who, groupId: string) => GroupBadges.parse(await (await badgesIn(user, groupId)).json()).people;
+    /** Asha adds and pays back enough for level 2: 25 points. */
+    const levelTwo = async () => {
+        const made = await goa();
+        await add(made.asha, made.group.id, 60_000, { payerId: made.ravi.id });
+        await settle(made.asha, made.ravi, made.group.id, 30_000);
+        await prisma.user.create({ data: { name: 'Meera', email: 'meera@splitit.test', invitedById: made.asha.id } });
+        return made;
+    };
+
+    it('a level opens a finish, which your coins then wear everywhere, until it’s turned off', async () => {
+        const { asha, ravi } = await levelTwo();
+        expect((await habits(asha)).progress).toMatchObject({ level: 2, finish: 'classic', seen: 1, showBadges: false });
+        expect(await finish(asha)).toBe('classic');
+        expect((await change(ravi, { finish: 'gold' })).status).toBe(409);
+        expect((await change(asha, { finish: 'gold' })).status).toBe(200);
+        expect(await finish(asha)).toBe('gold');
+        await change(asha, { on: false });
+        expect(await finish(asha)).toBe('classic');
+        await change(asha, { on: true });
+        expect(await finish(asha)).toBe('gold');
+    });
+
+    it('two changes at once both stay', async () => {
+        const { asha } = await levelTwo();
+        await Promise.all([change(asha, { seen: 2 }), change(asha, { finish: 'gold' }), change(asha, { showBadges: true })]);
+        expect((await habits(asha)).progress).toMatchObject({ seen: 2, finish: 'gold', showBadges: true });
+        expect((await prisma.user.findUniqueOrThrow({ where: { id: asha.id } })).progress).toEqual({ seen: 2, finish: 'gold', showBadges: true });
+    });
+
+    it('a quest can’t be finished by adding and deleting, or all in one day', async () => {
+        const { asha, group } = await goa();
+        const expenses = async () => (await habits(asha)).progress?.quests.reduce((most, quest) => Math.max(most, quest.kind === 'expenses' || quest.kind === 'days' ? quest.have : 0), 0);
+        for (let i = 0; i < 6; i += 1) await deleteExpense(asha, await add(asha, group.id));
+        expect(await expenses()).toBe(0);
+        for (let i = 0; i < 6; i += 1) await add(asha, group.id);
+        expect(await expenses()).toBeLessThanOrEqual(3);
+        expect((await habits(asha)).kinds.map((row) => row.kind)).toEqual(['expense']);
+    });
+
+    it('your badges show in your groups only once you say so, and only to people in them', async () => {
+        const { asha, ravi, group } = await levelTwo();
+        const stranger = await person('Stranger');
+        expect(await shown(ravi, group.id)).toEqual([]);
+        await change(asha, { showBadges: true });
+        expect(await shown(ravi, group.id)).toEqual([{ userId: asha.id, badges: [{ id: 'first', name: 'First expense' }, { id: 'paid', name: 'First payback' }, { id: 'friend', name: 'Good company' }] }]);
+        expect((await badgesIn(stranger, group.id)).status).toBe(404);
+        await change(asha, { on: false });
+        expect(await shown(ravi, group.id)).toEqual([]);
+        await change(asha, { on: true, showBadges: false });
+        expect(await shown(ravi, group.id)).toEqual([]);
+    });
+});
+
 describe('turning it off', () => {
     it('counts and keeps nothing; on again, it’s all still there', async () => {
         const { asha, group } = await goa();
@@ -223,11 +283,11 @@ describe('turning it off', () => {
         const off = await habitsRoute.PATCH(await request(asha, '/api/v1/habits', { on: false }, 'PATCH'));
         expect(Habits.parse(await off.json())).toMatchObject({ on: false, points: 0, streak: { weeks: 0 }, owing: [] });
         expect(await habits(asha)).toMatchObject({ on: false });
-        expect(await setHabits(asha.id, true)).toMatchObject({ on: true, points: 2 });
+        expect(await changeHabits(asha.id, { on: true })).toMatchObject({ on: true, points: 2 });
     });
 
     it('someone who isn’t there has none', async () => {
         expect(await habitsOf('nobody')).toBeNull();
-        expect(await setHabits('nobody', false)).toBeNull();
+        expect(await changeHabits('nobody', { on: false })).toBeNull();
     });
 });

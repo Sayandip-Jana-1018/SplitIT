@@ -165,7 +165,7 @@ function getRouteMeta(pathname: string): RouteMeta {
         return { title: 'Recurring', heading: { title: 'Recurring', subtitle: 'Rent, Wi-Fi and subscriptions, added on their day' } };
     }
     if (pathname.startsWith('/habits')) {
-        return { title: 'Good habits', heading: { title: 'Good habits', subtitle: 'Points for what helps everyone, and weeks with nothing overdue' } };
+        return { title: 'Your progress', heading: { title: 'Your progress', subtitle: 'Levels, quests and badges for what helps everyone' } };
     }
     if (pathname.startsWith('/contacts')) {
         return { title: 'Contacts', heading: { title: 'Contacts', subtitle: 'The people you split with, and who is already on SplitIT' } };

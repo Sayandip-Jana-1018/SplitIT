@@ -60,7 +60,7 @@ const QUICK_ACTIONS: ResultItem[] = [
     { key: 'qa-groups', section: 'Quick actions', title: 'Groups', subtitle: 'Create or join a group', href: '/groups', icon: <Users size={18} /> },
     { key: 'qa-personal', section: 'Quick actions', title: 'Personal spending', subtitle: 'What you spent just on you', href: '/personal', icon: <User size={18} /> },
     { key: 'qa-recurring', section: 'Quick actions', title: 'Recurring', subtitle: 'Rent, Wi-Fi and subscriptions, added on their day', href: '/recurring', icon: <Repeat size={18} /> },
-    { key: 'qa-habits', section: 'Quick actions', title: 'Good habits', subtitle: 'Your points, weekly streak and what’s due', href: '/habits', icon: <Sprout size={18} /> },
+    { key: 'qa-habits', section: 'Quick actions', title: 'Your progress', subtitle: 'Your level, streak, quests and badges', href: '/habits', icon: <Sprout size={18} /> },
     { key: 'qa-scan', section: 'Quick actions', title: 'Scan a receipt', subtitle: 'Extract the amount automatically', href: '/transactions/scan', icon: <ScanLine size={18} /> },
 ];
 

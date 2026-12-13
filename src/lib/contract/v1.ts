@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { MAX_EXPENSE_PAISE, SPLIT_TYPES } from '@/lib/expenseSplits';
+import { FINISH_IDS } from '@/lib/finishes';
 import { IDEMPOTENCY_KEY_PATTERN } from '@/lib/idempotency';
 import { isDateKey, REPEATS } from '@/lib/recurring';
 
@@ -51,6 +52,8 @@ export const Me = z.object({
     email: z.string().nullable(),
     image: z.string().nullable(),
     upiId: z.string().nullable(),
+    /** The finish your coins wear (src/lib/finishes.ts), as a plain string: an app from before a new one shows the classic coin. */
+    finish: z.string().optional(),
 });
 export type Me = z.infer<typeof Me>;
 
@@ -549,6 +552,36 @@ export type HabitAward = z.infer<typeof HabitAward>;
 export const HabitOwing = z.object({ group: HabitPlace, amount: Paise, dueOn: z.string(), overdue: z.boolean() });
 export type HabitOwing = z.infer<typeof HabitOwing>;
 
+/** One of the month's three quests. `kind` only picks its picture; the title says what to do. */
+export const HabitQuest = z.object({ id: z.string(), kind: z.string(), title: z.string(), have: z.number().int(), need: z.number().int(), points: z.number().int() });
+export type HabitQuest = z.infer<typeof HabitQuest>;
+
+/** A badge, earned or on the way. */
+export const HabitBadge = z.object({ id: z.string(), name: z.string(), how: z.string(), have: z.number().int(), need: z.number().int(), earnedAt: z.string().nullable() });
+export type HabitBadge = z.infer<typeof HabitBadge>;
+
+/** What your points add up to (Phase 7 step 4). */
+export const Standing = z.object({
+    level: z.number().int(),
+    /** The points this level began at, and what the next one needs: null at the top. */
+    from: z.number().int(),
+    next: z.number().int().nullable(),
+    quests: z.array(HabitQuest),
+    badges: z.array(HabitBadge),
+});
+export type Standing = z.infer<typeof Standing>;
+
+/** That, with what you chose about it. */
+export const Progress = Standing.extend({
+    /** The finish your coins wear. */
+    finish: z.string(),
+    /** Whether your groups may see your badges: never your points, level or streak. */
+    showBadges: z.boolean(),
+    /** The highest level whose turn of the coin you've seen. */
+    seen: z.number().int(),
+});
+export type Progress = z.infer<typeof Progress>;
+
 /** Your points and weekly streak, only ever yours. With `on` false nothing is counted and the rest is empty. */
 export const Habits = z.object({
     on: z.boolean(),
@@ -566,11 +599,21 @@ export const Habits = z.object({
     owing: z.array(HabitOwing),
     /** Newest first. */
     recent: z.array(HabitAward),
+    /** Absent while it's off. */
+    progress: Progress.optional(),
 });
 export type Habits = z.infer<typeof Habits>;
 
-export const HabitsChange = z.object({ on: z.boolean() });
+/** What you can change about it: any of these, at least one. */
+export const HabitsChange = z
+    .object({ on: z.boolean(), finish: z.enum(FINISH_IDS), showBadges: z.boolean(), seen: z.number().int().min(1).max(100) })
+    .partial()
+    .refine((change) => Object.values(change).some((value) => value !== undefined), 'Say what to change');
 export type HabitsChange = z.infer<typeof HabitsChange>;
+
+/** The badges people in a group chose to show there: their names, and nothing else about them. */
+export const GroupBadges = z.object({ people: z.array(z.object({ userId: z.string(), badges: z.array(z.object({ id: z.string(), name: z.string() })) })) });
+export type GroupBadges = z.infer<typeof GroupBadges>;
 
 // ── Friends not on SplitIT yet (Phase 6 step 1) ─────────────
 

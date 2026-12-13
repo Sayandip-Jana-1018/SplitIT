@@ -393,8 +393,8 @@ export default function SettingsPage() {
                                 <ListRow
                                     href="/habits"
                                     leading={<IconTile tone="neutral"><Sprout size={18} /></IconTile>}
-                                    title="Good habits"
-                                    subtitle="Your points and weekly streak"
+                                    title="Your progress"
+                                    subtitle="Your level, streak, quests and badges"
                                     chevron
                                 />
                                 <ListRow
