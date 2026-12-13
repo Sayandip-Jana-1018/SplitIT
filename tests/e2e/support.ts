@@ -69,13 +69,18 @@ export async function newPhone(browser: Browser): Promise<Page> {
     return context.newPage();
 }
 
-/** Signs up through /register and waits for the dashboard, signed in. */
-export async function signUp(page: Page, person: Person) {
-    await page.goto('/register');
+/** Fills in the sign-up form the page is on, and sends it. */
+export async function fillSignUp(page: Page, person: Person) {
     await page.getByLabel('Full name').fill(person.name);
     await page.getByLabel('Email').fill(person.email);
     await page.getByLabel('Password', { exact: true }).fill(person.password);
     await page.getByRole('button', { name: 'Create account' }).click();
+}
+
+/** Signs up through /register and waits for the dashboard, signed in. */
+export async function signUp(page: Page, person: Person) {
+    await page.goto('/register');
+    await fillSignUp(page, person);
     await expect(page).toHaveURL(/\/dashboard$/);
 }
 
@@ -96,6 +101,22 @@ export interface Group {
     inviteLink: string;
 }
 
+/** An invite link as it's shown: its code, and who sent it (src/lib/joinLink.ts). */
+const INVITE_LINK = /\/join\/[\w-]+\?by=[\w-]+$/;
+
+/** The invite link on the page, as someone would copy it. */
+export async function shownInviteLink(page: Page): Promise<string> {
+    const link = (await page.getByText(INVITE_LINK).first().textContent({ timeout: 15_000 }))?.trim() ?? '';
+    expect(link).toMatch(INVITE_LINK);
+    return link;
+}
+
+/** A link's own path, with who sent it: the part after the site's address. */
+export function pathOf(link: string): string {
+    const { pathname, search } = new URL(link);
+    return pathname + search;
+}
+
 /** Makes a group from /groups, keeps its invite link, and opens it. */
 export async function createGroup(page: Page, name: string): Promise<Group> {
     await page.goto('/groups');
@@ -103,8 +124,7 @@ export async function createGroup(page: Page, name: string): Promise<Group> {
     await page.getByLabel('Group name').fill(name);
     await page.getByRole('button', { name: 'Create group' }).click();
     await expect(page.getByText(`${name} is ready`)).toBeVisible();
-    const inviteLink = (await page.getByText(/\/join\/[\w-]+$/).first().textContent())?.trim() ?? '';
-    expect(inviteLink).toMatch(/\/join\/[\w-]+$/);
+    const inviteLink = await shownInviteLink(page);
     await page.getByRole('button', { name: 'Open group' }).click();
     await expect(page).toHaveURL(/\/groups\/[\w-]+$/);
     return { id: new URL(page.url()).pathname.split('/').pop() ?? '', inviteLink };
@@ -112,7 +132,7 @@ export async function createGroup(page: Page, name: string): Promise<Group> {
 
 /** Opens someone's invite link and joins the group, then waits for its page. */
 export async function joinGroup(page: Page, group: Group) {
-    await page.goto(new URL(group.inviteLink).pathname);
+    await page.goto(pathOf(group.inviteLink));
     await page.getByRole('button', { name: 'Join group' }).click();
     await expect(page).toHaveURL(new RegExp(`/groups/${group.id}$`));
 }
