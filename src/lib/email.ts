@@ -229,7 +229,7 @@ function frame(f: Frame): string {
 function layout(params: { icon: string; title: string; body: string; note?: string; button: string; url: string; footnote: string }) {
     const hero = `<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr>
         <td bgcolor="#6d5ef6" style="background-color:#6d5ef6;background-image:${ACCENT};border-radius:14px;box-shadow:0 12px 32px rgba(99,102,241,0.45);">
-            <a href="${params.url}" style="display:inline-block;padding:15px 38px;font-family:${FONT};font-size:15px;line-height:18px;font-weight:700;letter-spacing:0.2px;color:#ffffff;text-decoration:none;border-radius:14px;">${params.button}</a>
+            <a href="${params.url.replaceAll('&', '&amp;')}" style="display:inline-block;padding:15px 38px;font-family:${FONT};font-size:15px;line-height:18px;font-weight:700;letter-spacing:0.2px;color:#ffffff;text-decoration:none;border-radius:14px;">${params.button}</a>
         </td>
     </tr></table>`;
     const html = frame({ preview: stripTags(params.body), icon: params.icon, title: params.title, body: params.body, hero, note: params.note, footnote: params.footnote });
@@ -277,9 +277,13 @@ export async function sendAlreadyRegisteredEmail(email: string) {
     });
 }
 
-/** A link that proves this address belongs to the person who signed up, valid for one day. */
-export async function sendVerificationEmail(email: string, token: string) {
-    const url = `${appUrl()}/verify-email?token=${encodeURIComponent(token)}`;
+/**
+ * A link that proves this address belongs to the person who signed up, valid for one day. Someone
+ * who came by an invite goes on to it from there (lib/returnTo.ts).
+ */
+export async function sendVerificationEmail(email: string, token: string, invite: string | null = null) {
+    const back = invite ? `&callbackUrl=${encodeURIComponent(invite)}` : '';
+    const url = `${appUrl()}/verify-email?token=${encodeURIComponent(token)}${back}`;
     await sendEmail({
         to: email,
         subject: 'Confirm your email for SplitIT',

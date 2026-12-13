@@ -19,6 +19,7 @@ import {
 } from '@/components/auth/AuthKit';
 import styles from '@/components/auth/auth.module.css';
 import { PASSWORD_MIN_CHARS, passwordProblem } from '@/lib/password';
+import { authHref } from '@/lib/returnTo';
 import { cn } from '@/lib/utils';
 
 export default function RegisterPage() {
@@ -43,9 +44,7 @@ function RegisterForm() {
     const [sentTo, setSentTo] = useState<string | null>(null);
     const [resent, setResent] = useState(false);
 
-    const loginHref = callbackUrl === '/dashboard'
-        ? '/login'
-        : `/login?callbackUrl=${encodeURIComponent(callbackUrl)}`;
+    const loginHref = authHref('/login', callbackUrl);
 
     const handleSubmit = async (event: FormEvent) => {
         event.preventDefault();
@@ -60,7 +59,7 @@ function RegisterForm() {
             const res = await fetch('/api/register', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ name: name.trim(), email: email.trim(), password }),
+                body: JSON.stringify({ name: name.trim(), email: email.trim(), password, invite: callbackUrl }),
             });
             const data = await res.json().catch(() => null);
             if (!res.ok) {
@@ -92,7 +91,7 @@ function RegisterForm() {
             const res = await fetch('/api/auth/resend-verification', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ email: sentTo }),
+                body: JSON.stringify({ email: sentTo, invite: callbackUrl }),
             });
             if (res.ok) setResent(true);
             else setError(apiErrorMessage(await res.json().catch(() => null), 'We couldn’t send the link. Please try again.'));

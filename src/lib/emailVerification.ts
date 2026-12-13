@@ -25,9 +25,10 @@ export function verificationRequired() {
 
 /**
  * Sends a fresh confirmation link, replacing any earlier one. Returns false
- * when a link went to this address in the last ten minutes.
+ * when a link went to this address in the last ten minutes. `invite` is the
+ * invite they came by, which the link leads back to (lib/returnTo.ts).
  */
-export async function sendVerificationLink(email: string): Promise<boolean> {
+export async function sendVerificationLink(email: string, invite: string | null = null): Promise<boolean> {
     const recent = await consumeAllowance(`verify-mail:${email}`, 1, RESEND_MS);
     if (recent.outcome === 'deny') return false;
 
@@ -38,7 +39,7 @@ export async function sendVerificationLink(email: string): Promise<boolean> {
             data: { identifier: email, token: hashSecretToken(token), expires: new Date(Date.now() + LINK_MS) },
         }),
     ]);
-    await sendVerificationEmail(email, token);
+    await sendVerificationEmail(email, token, invite);
     return true;
 }
 

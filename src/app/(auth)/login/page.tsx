@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/Input';
 import { Notice } from '@/components/ui/kit';
 import { AuthCard, PasswordToggle, SocialSignIn, authErrorMessage, safeCallbackUrl } from '@/components/auth/AuthKit';
 import styles from '@/components/auth/auth.module.css';
+import { authHref } from '@/lib/returnTo';
 
 export default function LoginPage() {
     return (
@@ -30,16 +31,13 @@ function LoginForm() {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState(() => authErrorMessage(searchParams.get('error')));
 
-    const registerHref = callbackUrl === '/dashboard'
-        ? '/register'
-        : `/register?callbackUrl=${encodeURIComponent(callbackUrl)}`;
-
     const handleSubmit = async (event: FormEvent) => {
         event.preventDefault();
         setLoading(true);
         setError('');
         try {
-            const result = await signIn('credentials', { email: email.trim(), password, redirect: false });
+            // `invite`: an address still to be confirmed gets a new link, which leads back to it too.
+            const result = await signIn('credentials', { email: email.trim(), password, invite: callbackUrl, redirect: false });
             if (result?.code === 'email_unverified') {
                 setError('Confirm your email first: we’ve sent a link to your inbox. Open it, then sign in. It can take a minute; check spam too.');
                 setLoading(false);
@@ -61,7 +59,7 @@ function LoginForm() {
         <AuthCard
             title="Welcome back"
             subtitle="Sign in to see who owes what and settle up in seconds."
-            footer={<>New to SplitIT? <Link href={registerHref}>Create an account</Link></>}
+            footer={<>New to SplitIT? <Link href={authHref('/register', callbackUrl)}>Create an account</Link></>}
         >
             <SocialSignIn callbackUrl={callbackUrl} autoStart={searchParams.get('provider')} />
 

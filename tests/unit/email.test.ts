@@ -110,6 +110,17 @@ describe('sending', () => {
         expect(message.text).not.toContain('<');
     });
 
+    it('leads someone who came by an invite back to it', async () => {
+        useSmtp();
+        sendMail.mockResolvedValue({ messageId: 'm1' });
+
+        await email.sendVerificationEmail('friend@example.com', 'tok', '/join/abc?by=m1');
+
+        const message = sendMail.mock.calls[0][0];
+        expect(message.html).toContain('href="https://splitx.example/verify-email?token=tok&amp;callbackUrl=%2Fjoin%2Fabc%3Fby%3Dm1"');
+        expect(message.text).toContain('Confirm email: https://splitx.example/verify-email?token=tok&callbackUrl=%2Fjoin%2Fabc%3Fby%3Dm1');
+    });
+
     it('sends a code that reads in the inbox preview and copies whole', async () => {
         useSmtp();
         sendMail.mockResolvedValue({ messageId: 'm1' });

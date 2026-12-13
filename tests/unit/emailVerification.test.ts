@@ -105,7 +105,20 @@ describe('POST /api/register', () => {
         expect(await res.json()).toEqual({ message: 'Check your email: we sent a link to confirm your address.', verificationSent: true });
         expect(prisma.user.create.mock.calls[0][0].data).toMatchObject({ email: 'friend@example.com' });
         expect(prisma.user.create.mock.calls[0][0].data).not.toHaveProperty('emailVerified');
-        expect(sendVerificationEmail).toHaveBeenCalledWith('friend@example.com', expect.any(String));
+        expect(sendVerificationEmail).toHaveBeenCalledWith('friend@example.com', expect.any(String), null);
+    });
+
+    it('leads back to the invite they came by, and to nothing else', async () => {
+        const from = async (invite: unknown) => {
+            const res = await register.POST(jsonRequest('http://localhost/api/register', { name: 'Friend', email: 'friend@example.com', password: 'correct horse battery', invite }));
+            expect(res.status).toBe(201);
+            return sendVerificationEmail.mock.lastCall?.[2];
+        };
+
+        expect(await from('/join/abc123?by=m1')).toBe('/join/abc123?by=m1');
+        for (const other of ['/dashboard', 'https://evil.example/join/abc', '//evil.example/join/abc', { path: '/join/abc' }]) {
+            expect(await from(other)).toBeNull();
+        }
     });
 
     it('answers a taken address exactly as a new one, and tells its owner instead', async () => {
@@ -165,5 +178,11 @@ describe('POST /api/auth/verify-email and /resend-verification', () => {
         const nobody = await ask(null);
         expect(sendVerificationEmail).toHaveBeenCalledTimes(1);
         expect(new Set([unconfirmed, confirmed, nobody]).size).toBe(1);
+    });
+
+    it('keeps the invite in a link that is sent again', async () => {
+        prisma.user.findFirst.mockResolvedValue({ email: 'alice@example.com', password: 'hash', emailVerified: null });
+        await resendRoute.POST(jsonRequest('http://localhost/api/auth/resend-verification', { email: 'alice@example.com', invite: '/claim/tok' }));
+        expect(sendVerificationEmail).toHaveBeenCalledWith('alice@example.com', expect.any(String), '/claim/tok');
     });
 });

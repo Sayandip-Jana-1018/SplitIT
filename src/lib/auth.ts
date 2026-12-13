@@ -10,6 +10,7 @@ import { normalizeEmail } from '@/lib/password';
 import { consumeAllowance } from '@/lib/rateLimit';
 import { sendVerificationLink, verificationRequired } from '@/lib/emailVerification';
 import { logger } from '@/lib/logger';
+import { invitePath } from '@/lib/returnTo';
 import { currentTokenVersion } from '@/lib/sessionVersion';
 import { sessionCookieName } from '@/lib/sessionCookie';
 
@@ -53,7 +54,7 @@ export async function verifiedProviderEmail(
 }
 
 /** Checks an email and password: the user, or null. */
-export async function authorizeCredentials(credentials: Partial<Record<'email' | 'password', unknown>> | undefined) {
+export async function authorizeCredentials(credentials: Partial<Record<'email' | 'password' | 'invite', unknown>> | undefined) {
     if (typeof credentials?.email !== 'string' || typeof credentials?.password !== 'string') return null;
     const email = normalizeEmail(credentials.email);
     if (!email || email.length > 254 || credentials.password.length > 1_000) return null;
@@ -77,10 +78,10 @@ export async function authorizeCredentials(credentials: Partial<Record<'email' |
     if (!(await bcrypt.compare(credentials.password, user.password))) return null;
 
     // Only someone who knows the password learns the address is unconfirmed,
-    // and they get a fresh link (at most one every ten minutes).
+    // and they get a fresh link (at most one every ten minutes), back to the invite they came by.
     if (!user.emailVerified && user.email && verificationRequired()) {
         try {
-            await sendVerificationLink(normalizeEmail(user.email));
+            await sendVerificationLink(normalizeEmail(user.email), invitePath(credentials.invite));
         } catch (error) {
             logger.error('Could not send the confirmation email', { err: error });
         }

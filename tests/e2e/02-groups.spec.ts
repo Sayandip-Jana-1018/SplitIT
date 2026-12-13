@@ -35,9 +35,14 @@ test('a friend new to SplitIT opens the link, makes an account, joins, and whoev
     const group = await createGroup(ashaPhone, 'Coorg trip');
 
     // Joining asks them to sign in; they have no account, so they make one. The link, and who sent
-    // it, waits through both (src/lib/joinLink.ts).
+    // it, waits through every way there: the top bar's buttons and the form's own link (src/lib/returnTo.ts).
     await balaPhone.goto(pathOf(group.inviteLink));
     await balaPhone.getByRole('button', { name: 'Join group' }).click();
+    await expect(balaPhone).toHaveURL(/\/login\?callbackUrl=/);
+    const topBar = balaPhone.getByRole('navigation', { name: 'Main' });
+    await topBar.getByRole('link', { name: 'Sign up' }).click();
+    await expect(balaPhone).toHaveURL(/\/register\?callbackUrl=/);
+    await topBar.getByRole('link', { name: 'Log in' }).click();
     await expect(balaPhone).toHaveURL(/\/login\?callbackUrl=/);
     await balaPhone.getByRole('link', { name: 'Create an account' }).click();
     await expect(balaPhone).toHaveURL(/\/register\?callbackUrl=/);

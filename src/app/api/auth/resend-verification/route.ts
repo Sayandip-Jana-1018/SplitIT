@@ -3,12 +3,13 @@ import { prisma } from '@/lib/db';
 import { normalizeEmail } from '@/lib/password';
 import { sendVerificationLink, verificationRequired } from '@/lib/emailVerification';
 import { logger } from '@/lib/logger';
+import { invitePath } from '@/lib/returnTo';
 
 // POST /api/auth/resend-verification — a new confirmation link for an account
 // that is waiting for one. The answer is the same for every address.
 export async function POST(req: Request) {
     try {
-        const body = await req.json().catch(() => null) as { email?: unknown } | null;
+        const body = await req.json().catch(() => null) as { email?: unknown; invite?: unknown } | null;
         const email = typeof body?.email === 'string' ? normalizeEmail(body.email) : '';
         if (!email || email.length > 254) {
             return NextResponse.json({ error: 'Email is required' }, { status: 400 });
@@ -20,7 +21,7 @@ export async function POST(req: Request) {
                 select: { email: true, password: true, emailVerified: true },
             });
             if (user?.email && user.password && !user.emailVerified) {
-                await sendVerificationLink(normalizeEmail(user.email));
+                await sendVerificationLink(normalizeEmail(user.email), invitePath(body?.invite));
             }
         }
 

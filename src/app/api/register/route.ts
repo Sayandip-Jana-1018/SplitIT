@@ -6,6 +6,7 @@ import { registerSchema } from '@/lib/validators';
 import { normalizeEmail } from '@/lib/password';
 import { noticeRepeatSignUp, sendVerificationLink, verificationRequired } from '@/lib/emailVerification';
 import { logger } from '@/lib/logger';
+import { invitePath } from '@/lib/returnTo';
 
 const CHECK_INBOX = 'Check your email: we sent a link to confirm your address.';
 
@@ -17,7 +18,8 @@ const CHECK_INBOX = 'Check your email: we sent a link to confirm your address.';
 // instead. Without email, a taken address is refused as before.
 export async function POST(req: Request) {
     try {
-        const result = registerSchema.safeParse(await req.json().catch(() => null));
+        const body = await req.json().catch(() => null);
+        const result = registerSchema.safeParse(body);
 
         if (!result.success) {
             return NextResponse.json(
@@ -68,7 +70,7 @@ export async function POST(req: Request) {
 
         if (mustConfirm) {
             try {
-                await sendVerificationLink(email);
+                await sendVerificationLink(email, invitePath(body.invite));
             } catch (error) {
                 // The account exists; signing in sends a new link.
                 logger.error('Could not send the confirmation email', { err: error });

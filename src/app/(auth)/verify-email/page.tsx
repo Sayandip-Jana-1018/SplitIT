@@ -6,6 +6,7 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { AlertTriangle, Loader2, MailCheck } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import { AuthCard, apiErrorMessage } from '@/components/auth/AuthKit';
+import { authHref, invitePath } from '@/lib/returnTo';
 import { cn } from '@/lib/utils';
 import styles from '@/components/auth/auth.module.css';
 
@@ -17,10 +18,13 @@ export default function VerifyEmailPage() {
     );
 }
 
-/** Opened from the confirmation email: confirms the address once, then points to sign-in. */
+/** Opened from the confirmation email: confirms the address once, then points to sign-in, and on to the invite they came by. */
 function VerifyEmail() {
     const router = useRouter();
-    const token = useSearchParams().get('token') ?? '';
+    const searchParams = useSearchParams();
+    const token = searchParams.get('token') ?? '';
+    const invite = invitePath(searchParams.get('callbackUrl'));
+    const loginHref = authHref('/login', invite);
     const [state, setState] = useState<'checking' | 'confirmed' | 'failed'>(token ? 'checking' : 'failed');
     const [message, setMessage] = useState(token ? '' : 'This link is missing its code. Open the link from the email again.');
     // A link works once; React may run an effect twice in development.
@@ -63,9 +67,9 @@ function VerifyEmail() {
             <AuthCard
                 icon={<span className={cn(styles.stateIcon, styles.stateSuccess)}><MailCheck size={30} /></span>}
                 title="Email confirmed"
-                subtitle="Your account is ready. Sign in to start splitting."
+                subtitle={invite ? 'Your account is ready. Sign in to go back to your invite.' : 'Your account is ready. Sign in to start splitting.'}
             >
-                <Button fullWidth size="lg" onClick={() => router.push('/login')}>Sign in</Button>
+                <Button fullWidth size="lg" onClick={() => router.push(loginHref)}>Sign in</Button>
             </AuthCard>
         );
     }
@@ -75,7 +79,7 @@ function VerifyEmail() {
             icon={<span className={cn(styles.stateIcon, styles.stateDanger)}><AlertTriangle size={30} /></span>}
             title="This link didn’t work"
             subtitle={message}
-            footer={<Link href="/login">Go to sign in</Link>}
+            footer={<Link href={loginHref}>Go to sign in</Link>}
         />
     );
 }

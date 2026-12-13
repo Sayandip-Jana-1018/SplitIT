@@ -127,7 +127,10 @@ describe('authorizeCredentials', () => {
         const error = await authorizeCredentials({ email: 'alice@example.com', password: 'correct horse' }).catch((caught) => caught);
         expect(error).toBeInstanceOf(EmailNotConfirmed);
         expect(error.code).toBe('email_unverified');
-        expect(sendVerificationLink).toHaveBeenCalledWith('alice@example.com');
+        expect(sendVerificationLink).toHaveBeenCalledWith('alice@example.com', null);
+
+        await authorizeCredentials({ email: 'alice@example.com', password: 'correct horse', invite: '/join/abc?by=m1' }).catch(() => null);
+        expect(sendVerificationLink).toHaveBeenLastCalledWith('alice@example.com', '/join/abc?by=m1');
     });
 
     it('lets an unconfirmed address sign in while SplitIT has no way to send the link', async () => {

@@ -8,19 +8,21 @@ import { Eye, EyeOff } from 'lucide-react';
 import BrandMark from '@/components/ui/BrandMark';
 import Navbar from '@/components/ui/Navbar';
 import { Spinner } from '@/components/ui/kit';
+import { HOME_PATH, returnPath } from '@/lib/returnTo';
 import { cn } from '@/lib/utils';
 import styles from './auth.module.css';
 
 /* ── Helpers ─────────────────────────────────────────────── */
 
 /** Only allow same-origin redirect targets (prevents open redirects). */
-export function safeCallbackUrl(value: string | null, fallback = '/dashboard') {
+export function safeCallbackUrl(value: string | null, fallback = HOME_PATH) {
     if (!value) return fallback;
-    if (value.startsWith('/') && !value.startsWith('//') && !value.startsWith('/\\')) return value;
+    const path = returnPath(value);
+    if (path) return path;
     if (typeof window !== 'undefined') {
         try {
             const url = new URL(value);
-            if (url.origin === window.location.origin) return `${url.pathname}${url.search}${url.hash}` || fallback;
+            if (url.origin === window.location.origin) return returnPath(url.pathname + url.search + url.hash) ?? fallback;
         } catch { /* not an absolute URL */ }
     }
     return fallback;

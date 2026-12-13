@@ -1,10 +1,11 @@
 'use client';
 
-import { useSyncExternalStore } from 'react';
+import { Suspense, useSyncExternalStore } from 'react';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import ThemeSelector from '@/components/features/ThemeSelector';
 import BrandMark from '@/components/ui/BrandMark';
+import { authHref, returnPath } from '@/lib/returnTo';
 import { cn } from '@/lib/utils';
 import styles from './Navbar.module.css';
 
@@ -14,6 +15,24 @@ function subscribeToScroll(callback: () => void) {
 }
 
 const isScrolled = () => window.scrollY > 8;
+
+/**
+ * The way across from sign-in to sign-up, or back, keeping where it leads afterwards: a friend who
+ * opened an invite still lands on it. The address is read in the browser only, so until it is, the
+ * button is there to see but goes nowhere yet, rather than somewhere that forgets the invite.
+ */
+function AcrossLink({ page, className, children }: { page: '/login' | '/register'; className: string; children: string }) {
+    return (
+        <Suspense fallback={<span className={className} aria-hidden="true">{children}</span>}>
+            <AcrossHref page={page} className={className}>{children}</AcrossHref>
+        </Suspense>
+    );
+}
+
+function AcrossHref({ page, className, children }: { page: '/login' | '/register'; className: string; children: string }) {
+    const returnTo = returnPath(useSearchParams().get('callbackUrl'));
+    return <Link href={authHref(page, returnTo)} className={className}>{children}</Link>;
+}
 
 /** Public-page navbar. Calls to action adapt to where you are. */
 export default function Navbar() {
@@ -38,8 +57,8 @@ export default function Navbar() {
                             <Link href="/register" className={styles.cta}>Get started</Link>
                         </>
                     )}
-                    {onLogin && <Link href="/register" className={styles.cta}>Sign up</Link>}
-                    {onPasswordFlow && <Link href="/login" className={cn(styles.cta, styles.ghost)}>Log in</Link>}
+                    {onLogin && <AcrossLink page="/register" className={styles.cta}>Sign up</AcrossLink>}
+                    {onPasswordFlow && <AcrossLink page="/login" className={cn(styles.cta, styles.ghost)}>Log in</AcrossLink>}
                 </div>
             </div>
         </nav>
