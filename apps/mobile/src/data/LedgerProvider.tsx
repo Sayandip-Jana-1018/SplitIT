@@ -20,6 +20,7 @@ import { useAuth } from '~/auth/AuthProvider';
 import { useToast } from '~/ui/Toast';
 import { accountLedger, mergeSync, versionsOf } from './account';
 import { makeExpense, personIn, PEOPLE, seedLedger, seedPersonal, ME, type Expense, type ExpenseInput, type Ledger, type Message, type Person, type PersonalItem, type Settlement } from './ledger';
+import { forgetCapture } from '~/capture/forget';
 import { clearInbox } from '~/notifications/inbox';
 import { chatMessage, deleting, deletingPersonal, describe, editBody, editing, editingPersonal, groupOf, RECEIVER_MOVES, sharesBody, reviveChanges, send, withChanges, type Change, type ReceiverMove, type Stuck } from './outbox';
 import { newestFirst, personalItem, revivePersonal } from './personal';
@@ -376,12 +377,14 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
         };
     }, [userId, catchUp]);
 
-    // Signed out: this phone forgets every account's groups, waiting changes, chats and receipt photos.
+    // Signed out: this phone forgets every account's groups, waiting changes, chats and receipt photos,
+    // and the payments capture kept: the next person to sign in here must not see them.
     // (Chats in memory are tagged with their account, so another account never sees them.)
     useEffect(() => {
         if (auth.status !== 'signed_out') return;
         kept.current = null;
         clearInbox();
+        forgetCapture();
         AsyncStorage.getAllKeys()
             .then((keys) => AsyncStorage.multiRemove(keys.filter((key) => key.startsWith('splitit.account.') || key.startsWith('splitit.outbox.') || key.startsWith('splitit.receipts.') || key.startsWith('splitit.stuck.') || key.startsWith('splitit.chat.') || key.startsWith('splitit.personal.') || key.startsWith('splitit.synced.'))))
             .catch(() => undefined);

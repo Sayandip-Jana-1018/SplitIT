@@ -41,6 +41,13 @@ const CREDENTIAL_ROUTES = new Set([
     '/api/auth/reset-password',
     '/api/auth/verify-email',
     '/api/auth/resend-verification',
+    // The phone app's own sign-in, by the same limits: left off this list, they were the way
+    // round it. Its fetch keeps the device cookie, so a phone counts as itself here too.
+    '/api/v1/auth/password',
+    '/api/v1/auth/sign-up',
+    '/api/v1/auth/email-code',
+    '/api/v1/auth/email-code/verify',
+    '/api/v1/auth/password-reset',
 ]);
 
 function perMinute(variable: string, fallback: number) {

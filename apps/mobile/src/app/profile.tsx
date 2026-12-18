@@ -86,6 +86,9 @@ export default function Profile() {
         ...(signedIn ? [] : [{ icon: RotateCcw, label: 'Start the demo over', onPress: () => setAsking('restart') }]),
     ];
 
+    // Signing out ends capture on this phone (~/capture/forget); said only when it's on.
+    const captureEnds = captureStatus()?.capturing ? ' Payment capture turns off too, and what it kept on this phone is deleted.' : '';
+
     const confirm = (step: () => Promise<void>) =>
         run(async () => {
             setAsking(null);
@@ -199,7 +202,7 @@ export default function Profile() {
                 </Text>
             </Screen>
 
-            <Sheet open={asking === 'sign_out'} onClose={() => setAsking(null)} title="Sign out?" hint="You can sign back in any time with your email, Google or GitHub.">
+            <Sheet open={asking === 'sign_out'} onClose={() => setAsking(null)} title="Sign out?" hint={`You can sign back in any time with your email, Google or GitHub.${captureEnds}`}>
                 <GlassButton kind="reg" contentStyle={{ height: 54, flexDirection: 'row', gap: 10 }} onPress={() => confirm(async () => {
                     await auth.signOut();
                     toWelcome();
@@ -216,7 +219,7 @@ export default function Profile() {
                 </GlassButton>
             </Sheet>
 
-            <Sheet open={asking === 'everywhere'} onClose={() => setAsking(null)} title="Sign out of all devices?" hint="Every phone and browser signed in to your account is signed out, this one included. Do this if a device was lost or someone else knows your password.">
+            <Sheet open={asking === 'everywhere'} onClose={() => setAsking(null)} title="Sign out of all devices?" hint={`Every phone and browser signed in to your account is signed out, this one included. Do this if a device was lost or someone else knows your password.${captureEnds}`}>
                 <GlassButton kind="reg" contentStyle={{ height: 54, flexDirection: 'row', gap: 10 }} onPress={() => confirm(async () => {
                     await auth.signOutEverywhere();
                     toast('Signed out of every device');

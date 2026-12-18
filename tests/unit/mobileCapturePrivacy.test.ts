@@ -32,6 +32,18 @@ describe('payment capture keeps alert text on the phone', () => {
         expect(readers).toEqual(['src/app/capture.tsx']);
     });
 
+    it('ends with the session: signing out turns capture off and deletes what it kept', () => {
+        // Otherwise the next person to sign in on this phone reads the last one's payments.
+        const ledger = read('src/data/LedgerProvider.tsx');
+        const signedOut = ledger.slice(ledger.indexOf("if (auth.status !== 'signed_out') return;"));
+        expect(signedOut.slice(0, signedOut.indexOf('}, [auth.status]);'))).toContain('forgetCapture();');
+        const forget = read('src/capture/forget.ts');
+        expect(forget).toContain('stopCapture();');
+        expect(forget).toContain('AsyncStorage.removeItem(REVIEWED_KEY)');
+        const store = read('modules/payment-alerts/android/src/main/java/expo/modules/paymentalerts/AlertStore.kt');
+        expect(store).toMatch(/fun stop\(context: Context\) \{\s*prefs\(context\)\.edit\(\)\.clear\(\)\.apply\(\)\s*file\(context\)\.delete\(\)/);
+    });
+
     it('opens Add and Pay with an amount, a title and a reference, never the text', () => {
         const inbox = read('src/capture/ReviewList.tsx');
         const opened = [...inbox.matchAll(/router\.push\((\{[^\n]*\})\)/g)].map((match) => match[1]);

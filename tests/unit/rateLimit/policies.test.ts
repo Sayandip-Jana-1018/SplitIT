@@ -9,6 +9,12 @@ describe('policyFor', () => {
         ['POST', '/api/register'],
         ['POST', '/api/auth/forgot-password'],
         ['POST', '/api/auth/reset-password'],
+        // The phone's own sign-in: the same limits, or it is the way round the website's.
+        ['POST', '/api/v1/auth/password'],
+        ['POST', '/api/v1/auth/sign-up'],
+        ['POST', '/api/v1/auth/email-code'],
+        ['POST', '/api/v1/auth/email-code/verify'],
+        ['POST', '/api/v1/auth/password-reset'],
     ])('limits credential and email endpoints per device, under a network ceiling: %s %s', (method, path) => {
         // B-025: a class signing up from one campus address is not one person.
         expect(policyFor(method, path)).toMatchObject({ name: 'auth', limit: 10, keyBy: 'identity', networkLimit: 240 });
@@ -31,6 +37,8 @@ describe('policyFor', () => {
         ['POST', '/api/transactions'],
         ['GET', '/api/health'],
         ['GET', '/api/register'],
+        // Every phone does this every few minutes, with a random token nobody can guess.
+        ['POST', '/api/v1/auth/refresh'],
     ])('applies the general API limit per identity to %s %s', (method, path) => {
         expect(policyFor(method, path)).toMatchObject({ name: 'api', limit: 120, keyBy: 'identity', windowMs: 60_000 });
     });

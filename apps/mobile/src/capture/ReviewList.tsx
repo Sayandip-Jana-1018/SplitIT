@@ -29,10 +29,10 @@ import { GlassButton } from '~/ui/GlassButton';
 import { rupees } from '~/ui/money';
 import { Text } from '~/ui/Text';
 import { useToast } from '~/ui/Toast';
+import { REVIEWED_KEY } from './forget';
 import { matchTransfer, type CapturedPayment, type OpenTransfer, type SettleMatch } from './payments';
 import { sourceName } from './sources';
 
-const KEY = 'splitit.capture.reviewed';
 const REMEMBERED = 500;
 const DAY_MS = 86_400_000;
 /** Cards to review shown at first, and how many more each "Show more" brings. */
@@ -47,7 +47,7 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 export function useReviewed() {
     const [reviewed, setReviewed] = useState<Set<string> | null>(null);
     useEffect(() => {
-        AsyncStorage.getItem(KEY)
+        AsyncStorage.getItem(REVIEWED_KEY)
             .then((value) => {
                 try {
                     setReviewed(new Set(value ? (JSON.parse(value) as string[]) : []));
@@ -62,7 +62,7 @@ export function useReviewed() {
             setReviewed((current) => {
                 const next = new Set(current ?? []);
                 for (const id of ids) next.add(id);
-                AsyncStorage.setItem(KEY, JSON.stringify([...next].slice(-REMEMBERED))).catch(() => undefined);
+                AsyncStorage.setItem(REVIEWED_KEY, JSON.stringify([...next].slice(-REMEMBERED))).catch(() => undefined);
                 return next;
             }),
         [],

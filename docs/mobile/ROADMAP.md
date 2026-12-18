@@ -548,9 +548,19 @@ The phone already keeps every group whole (people, expenses, settlements), so li
     - Every effect has its Static and still versions, checked by reading the code (`tests/unit/effectVariants.test.ts`), so a new animation is checked the day it's written. Still: on the website, reduced motion stops every CSS animation, framer's moving parts and every frame-by-frame animation; on the phone, everything that moves asks first. Static: glass and 3D turn flat, and only work under way may loop (spinners, shimmers, listening, "Drawing…").
     - Found and fixed by that check: five decorations still moved in Static. On the website, the "all settled" coin and the welcome page's floating money and orbit; on the phone, the empty-page icon and the settle map's flowing dashes. They rest in Static now; Liquid is unchanged.
     - In passing: a test of the weekly streak expected two dates to fall in one week, which depends on the weekday it runs on; it now works the weeks out.
-    - Still to measure: frame time on a real Android phone over USB (one script, a few minutes, once a phone is plugged in), and the website on your iPhone in the glass lab (splitsj.vercel.app/glass-lab: tap the speed pill, Run speed test, on Auto and then on Low).
+    - Still to measure (postponed by you, 18 December): frame time on a real Android phone over USB (one script, a few minutes, once a phone is plugged in), and the website on your iPhone in the glass lab (splitsj.vercel.app/glass-lab: tap the speed pill, Run speed test, on Auto and then on Low).
 
 ### Phase 8: hardening
+
+**The order, agreed 18 December:** 1 security updates, 2 privacy pages, 3 a smaller Android app, 4 website error reports, 5 accessibility, 6 failure drills, 7 two weeks of real use (with the postponed frame-time measuring).
+
+1. **Security updates. Built 18 December** (no database change; over the air, the app's native parts are unchanged):
+    - The website's libraries have no known problem left (22 flagged before). Only `nodemailer`, which sends the emails, runs on the live site; the rest are tools that build and test. Prisma 6's command-line tool keeps two helpers at fixed versions through `overrides` until Prisma 7.
+    - The phone app's are down from 21 to 4, all one CSS helper (`css-what`, through `react-native-svg`) that the app never loads. Its fix doesn't fit the version `react-native-svg` uses.
+    - Found by the review and fixed: the phone's own sign-in addresses had the general limit (120 a minute) instead of the sign-in one (10 a minute for each phone, 240 for a network, and counted even while the shared limiter is down).
+    - Found and fixed: payment capture stayed on after signing out, and what it kept stayed on the phone for the next person to sign in. Signing out now turns it off and deletes it, and the sign-out sheet says so when it's on.
+    - Read and found sound: the sign-in is in the phone's secure storage and left out of Android's backup, as are groups, spending and captured payments; access tokens last 15 minutes; a refresh token works once, is kept by the server only as a hash, and a copied one ends the session; sign-in with Google and GitHub uses PKCE and returns only to the app; other apps can open SplitIT and share to it, and reach nothing else in it without Android's own permission.
+    - npm now always uses https with certificate checks in both projects, whatever the laptop's own settings say.
 
 - **Security:** OWASP's mobile checklist as the review guide, token handling, dependency and secret scans.
 - **Privacy:** notices, consent records, withdrawal, retention, a grievance contact, following India's DPDP rules, whose main duties start on 13 May 2027.
