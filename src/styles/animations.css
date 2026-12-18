@@ -109,6 +109,12 @@
     -webkit-text-fill-color: transparent;
 }
 
+/* Static's motion answers what you do, so these decorations rest there; spinners and shimmers
+   (work in progress) keep going. */
+html[data-engine='static'] :is(.pulse, .float, .gradient-text-animated) {
+    animation: none;
+}
+
 .gradient-text-animated {
     background: linear-gradient(120deg, var(--accent-strong), var(--accent-400), var(--accent-strong));
     background-size: 200% 200%;

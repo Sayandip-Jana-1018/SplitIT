@@ -12,15 +12,17 @@ import { Text } from './Text';
 export function EmptyState({ emoji, title, hint, action }: { emoji: string; title: string; hint: string; action?: ReactNode }) {
     const { tokens, calm, solid } = useLook();
     const lift = useSharedValue(0);
+    // Static's motion answers what you do; a floating icon is decoration, so it rests there too.
+    const still = calm || solid;
     useEffect(() => {
-        if (calm) {
+        if (still) {
             cancelAnimation(lift);
             lift.set(0);
             return;
         }
         lift.set(withRepeat(withTiming(1, { duration: 1800, easing: Easing.inOut(Easing.sin) }), -1, true));
         return () => cancelAnimation(lift);
-    }, [calm, lift]);
+    }, [still, lift]);
     const float = useAnimatedStyle(() => ({ transform: [{ translateY: -5 * lift.value }, { rotate: `${(lift.value - 0.5) * 6}deg` }] }));
 
     return (

@@ -89,7 +89,7 @@ function Flow({ d, color, offset }: { d: string; color: string; offset: SharedVa
 }
 
 export function SettleMap({ people, payments }: { people: MapPerson[]; payments: MapPayment[] }) {
-    const { tokens, calm } = useLook();
+    const { tokens, calm, solid } = useLook();
     const focused = useIsFocused();
     const [width, setWidth] = useState(0);
     const [focus, setFocus] = useState<string | null>(null);
@@ -119,9 +119,10 @@ export function SettleMap({ people, payments }: { people: MapPerson[]; payments:
         return { ...rest, labels: rest.arrows.map((arrow, i) => ({ arrow, text: texts[i], width: labelWidth(texts[i]), ...spots[i] })) };
     }, [ids, payments, width, height]);
 
-    // The flow: one value for every arrow, running only while it can be seen.
+    // The flow: one value for every arrow, running only while it can be seen, and only in Liquid:
+    // Static's arrows stand still, their heads saying which way the money goes.
     const offset = useSharedValue(0);
-    const flowing = focused && !calm;
+    const flowing = focused && !calm && !solid;
     useEffect(() => {
         if (!flowing) {
             cancelAnimation(offset);

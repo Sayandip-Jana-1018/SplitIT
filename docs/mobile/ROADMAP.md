@@ -543,7 +543,12 @@ The phone already keeps every group whole (people, expenses, settlements), so li
     - A trip's recap is now shared as the picture, drawn by the server from the same code as the website's (`src/lib/services/recapPicture.ts`), in your colours, with or without amounts.
     - In passing: the masked copy Payment capture shares now hides your own name word by word; before, a first name on its own ("Dear Asha") could get through.
     - Still to try on a friend's Android: adding both, the eye, resizing, and sharing a recap to WhatsApp.
-6. **Proof:** the exit test, with server tests that points can't be farmed, a check that every effect has its Static and still versions, frame time on a real Android phone over USB, and Sonar at 80% or more on new code.
+6. **Proof:** the exit test, with server tests that points can't be farmed, a check that every effect has its Static and still versions, frame time on a real Android phone over USB, and Sonar at 80% or more on new code. **Done in part, 18 December** (no database change, over the air):
+    - Points can't be farmed: besides adding and deleting, the server tests now try six adds sent at the same moment, the same add sent again after a lost answer, expenses said to have happened on other days, an expense made bigger and smaller between payments, money sent round in a circle, an expense deleted before its group is tidied away, and a level's coin turn asked for early. None earns anything extra (`tests/database/habits.test.ts`).
+    - Every effect has its Static and still versions, checked by reading the code (`tests/unit/effectVariants.test.ts`), so a new animation is checked the day it's written. Still: on the website, reduced motion stops every CSS animation, framer's moving parts and every frame-by-frame animation; on the phone, everything that moves asks first. Static: glass and 3D turn flat, and only work under way may loop (spinners, shimmers, listening, "Drawing…").
+    - Found and fixed by that check: five decorations still moved in Static. On the website, the "all settled" coin and the welcome page's floating money and orbit; on the phone, the empty-page icon and the settle map's flowing dashes. They rest in Static now; Liquid is unchanged.
+    - In passing: a test of the weekly streak expected two dates to fall in one week, which depends on the weekday it runs on; it now works the weeks out.
+    - Still to measure: frame time on a real Android phone over USB (one script, a few minutes, once a phone is plugged in), and the website on your iPhone in the glass lab (splitsj.vercel.app/glass-lab: tap the speed pill, Run speed test, on Auto and then on Low).
 
 ### Phase 8: hardening
 

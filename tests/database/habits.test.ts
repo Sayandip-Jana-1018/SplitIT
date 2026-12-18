@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ExpenseSaved, GroupBadges, Habits, InviteLink, MeAnswer, SettlementSaved } from '@/lib/contract/v1';
 import { prisma } from '@/lib/db';
+import { istDay, istWeek } from '@/lib/indiaTime';
 import { startSession } from '@/lib/mobileAuth';
 import { closeAccount } from '@/lib/services/account';
 import { createExpense, deleteExpense } from '@/lib/services/expenses';
@@ -16,6 +17,7 @@ import { emptyDatabase, groupOf, person } from './fixtures';
 
 const habitsRoute = await import('@/app/api/v1/habits/route');
 const expensesRoute = await import('@/app/api/v1/expenses/route');
+const expenseRoute = await import('@/app/api/v1/expenses/[id]/route');
 const settlementsRoute = await import('@/app/api/v1/settlements/route');
 const inviteRoute = await import('@/app/api/v1/groups/[groupId]/invite/route');
 const joinRoute = await import('@/app/api/v1/groups/join/route');
@@ -89,7 +91,9 @@ describe('earning', () => {
         expect((await prisma.settlement.findUniqueOrThrow({ where: { id: paid } })).paidAt!.getTime()).toBeLessThan(ago(16).getTime());
         const after = await habits(asha);
         expect(after.recent[0]).toMatchObject({ kind: 'quick' });
-        expect(after.streak).toMatchObject({ best: 1, thisWeek: 'quiet' });
+        // Nothing was ever overdue, so every week it touched counts: one or two, depending on today.
+        const weeks = new Set([ago(20), ago(17)].map((at) => istWeek(istDay(at)))).size;
+        expect(after.streak).toMatchObject({ best: weeks, thisWeek: 'quiet' });
     });
 
     it('sent back, a payment is owed again', async () => {
@@ -158,6 +162,92 @@ describe('earning for nothing doesn’t work', () => {
         expect(await habits(asha)).toMatchObject({ points: 17, recent: [{ group: { name: 'Goa', open: false } }, {}] });
         await prisma.group.update({ where: { id: group.id }, data: { createdAt: ago(2) } });
         expect(await points(asha)).toBe(0);
+    });
+});
+
+describe('earning for nothing doesn’t work, whatever else is tried (Phase 7 step 6)', () => {
+    async function edit(user: Who, id: string, change: object) {
+        const answer = await expenseRoute.PATCH(await request(user, `/api/v1/expenses/${id}`, change, 'PATCH'), { params: Promise.resolve({ id }) });
+        expect(answer.status).toBe(200);
+    }
+
+    it('six added at the same moment still stop at the day’s limit; deleted, they leave nothing', async () => {
+        const { asha, group } = await goa();
+        const ids = await Promise.all(Array.from({ length: 6 }, () => add(asha, group.id)));
+        expect(new Set(ids).size).toBe(6);
+        expect(await points(asha)).toBe(3 * 2);
+        for (const id of ids) await deleteExpense(asha, id);
+        expect(await points(asha)).toBe(0);
+    });
+
+    it('an add the phone sends again, having lost the answer, is one expense and earns once', async () => {
+        const { asha, group } = await goa();
+        const body = { clientId: randomUUID(), groupId: group.id, title: 'Dinner', amount: 60_000 };
+        const send = async () => ExpenseSaved.parse(await (await expensesRoute.POST(await request(asha, '/api/v1/expenses', body))).json()).expense.id;
+        expect(await send()).toBe(await send());
+        expect(await habits(asha)).toMatchObject({ points: 2, kinds: [{ kind: 'expense', times: 1 }] });
+    });
+
+    it('saying an expense happened on other days earns nothing for adding it', async () => {
+        const { asha, trip } = await goa();
+        for (const days of [1, 2, 3]) {
+            const made = await createExpense(asha, { tripId: trip.id, title: 'Cab', amount: 40_000, category: 'transport', method: 'cash', splitType: 'equal', date: ago(days) }, null);
+            if (!made.ok) throw new Error(made.error);
+        }
+        expect(await points(asha)).toBe(0);
+    });
+
+    it('changing an expense up and down between payments still earns one payback', async () => {
+        const { asha, ravi, group } = await goa();
+        await prisma.user.updateMany({ data: { createdAt: ago(30) } });
+        const id = await add(ravi, group.id);
+        await prisma.transaction.update({ where: { id }, data: { createdAt: ago(3), date: ago(3) } });
+        const first = await settle(asha, ravi, group.id, 30_000);
+        await prisma.settlement.update({ where: { id: first }, data: { paidAt: ago(2), createdAt: ago(2), updatedAt: ago(2) } });
+        expect(await points(asha)).toBe(15);
+
+        // Ravi makes it bigger: the first payment no longer finishes what Asha owes, the second does.
+        await edit(ravi, id, { amount: 120_000 });
+        expect(await habits(asha)).toMatchObject({ points: 0, owing: [{ amount: 30_000 }] });
+        await settle(asha, ravi, group.id, 30_000);
+        expect(await habits(asha)).toMatchObject({ points: 15, owing: [], kinds: [{ kind: 'quick', times: 1 }] });
+
+        // And back: the first finishes it again, and the second was more than was owed.
+        await edit(ravi, id, { amount: 60_000 });
+        expect(await habits(asha)).toMatchObject({ points: 15, owing: [], kinds: [{ kind: 'quick', times: 1 }] });
+    });
+
+    it('money can’t go round in a circle: paying someone who owes you is refused, and handing back what you were never owed earns nothing', async () => {
+        const { asha, ravi, group } = await goa();
+        const id = await add(ravi, group.id);
+        const backwards = await settlementsRoute.POST(await request(ravi, '/api/v1/settlements', { groupId: group.id, toUserId: asha.id, amount: 10_000 }));
+        expect(backwards.status).toBeGreaterThanOrEqual(400);
+
+        await settle(asha, ravi, group.id, 30_000);
+        expect(await points(asha)).toBe(15);
+        await deleteExpense(ravi, id);
+        expect(await points(asha)).toBe(0);
+        // Ravi now holds 30,000 he was never owed. Giving it back is only fair, and earns neither of them anything.
+        await settle(ravi, asha, group.id, 30_000);
+        expect([await points(asha), await points(ravi)]).toEqual([0, 0]);
+    });
+
+    it('an expense deleted on its own stays deleted when its group is tidied away later', async () => {
+        const { asha, ravi, group } = await goa();
+        await deleteExpense(asha, await add(asha, group.id));
+        await add(asha, group.id, 60_000, { payerId: ravi.id });
+        await settle(asha, ravi, group.id, 30_000);
+        await prisma.group.update({ where: { id: group.id }, data: { createdAt: ago(10) } });
+        expect((await deleteGroup(asha, group.id)).ok).toBe(true);
+        expect(await habits(asha)).toMatchObject({ points: 2 + 15, kinds: [{ kind: 'quick', times: 1 }, { kind: 'expense', times: 1 }] });
+    });
+
+    it('a level’s coin turn and its finish can’t be claimed before the level is reached', async () => {
+        const { asha } = await goa();
+        const asked = await habitsRoute.PATCH(await request(asha, '/api/v1/habits', { seen: 9 }, 'PATCH'));
+        expect(Habits.parse(await asked.json()).progress).toMatchObject({ level: 1, seen: 1 });
+        expect((await habitsRoute.PATCH(await request(asha, '/api/v1/habits', { finish: 'pearl' }, 'PATCH'))).status).toBe(409);
+        expect((await habits(asha)).progress).toMatchObject({ level: 1, seen: 1, finish: 'classic' });
     });
 });
 

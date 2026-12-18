@@ -650,3 +650,15 @@
         animation: none;
     }
 }
+
+/* Static's motion answers what you do: the floating money and the orbit's dashes rest. The coin
+   still arrives, once. */
+:global(html[data-engine='static']) .coinA,
+:global(html[data-engine='static']) .noteB,
+:global(html[data-engine='static']) .coinC,
+:global(html[data-engine='static']) .billD,
+:global(html[data-engine='static']) .coinE,
+:global(html[data-engine='static']) .coinF,
+:global(html[data-engine='static']) .orbitLines path {
+    animation: none;
+}

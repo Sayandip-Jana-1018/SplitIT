@@ -443,6 +443,11 @@
     animation: float 7s ease-in-out infinite;
 }
 
+/* Static's motion answers what you do: the coin rests. */
+:global(html[data-engine='static']) .allSettledCoin {
+    animation: none;
+}
+
 .allSettledTitle {
     position: relative;
     font-size: clamp(1.75rem, 8vw, 2.25rem);
