@@ -29,6 +29,10 @@ updates:
       # one; they move with the runtime, by hand.
       - dependency-name: '@types/node'
         update-types: ['version-update:semver-major']
+      # @opentelemetry/sdk-trace-node accepts the api below 1.10 only, and one clash fails the
+      # whole weekly group at install. Lift it once the SDK accepts 1.10.
+      - dependency-name: '@opentelemetry/api'
+        versions: ['>=1.10.0']
       # Held until the tools that check the code accept them (D-110): eslint-config-next's
       # plugins (react, import, jsx-a11y) go up to ESLint 9, and typescript-eslint accepts
       # TypeScript below 6.1, so ESLint 10 and TypeScript 7 would break linting.
