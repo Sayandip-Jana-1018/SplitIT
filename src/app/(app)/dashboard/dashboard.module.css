@@ -168,15 +168,18 @@
     opacity: 0.7;
 }
 
+/* Side by side, until an amount is too long for its place: then they take two rows. */
 .heroTiles {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    display: flex;
+    flex-wrap: wrap;
     gap: 12px;
 }
 
 .heroTile {
     display: flex;
+    flex: 1 1 40%;
     flex-direction: column;
+    min-width: max-content;
     align-items: center;
     justify-content: center;
     gap: 4px;
@@ -203,7 +206,7 @@
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 19px;
+    font-size: clamp(16px, 4.9vw, 19px);
     font-weight: 600;
     letter-spacing: -0.02em;
     font-variant-numeric: tabular-nums;

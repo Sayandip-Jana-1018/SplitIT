@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback, useEffect, useRef, Suspense, useMemo } from 'react';
+import { useState, useCallback, useEffect, useRef, Suspense, useMemo, type CSSProperties } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import {
     AlertTriangle,
@@ -74,6 +74,9 @@ type SplitMode = 'amounts' | 'percentage' | 'shares';
 
 /** Paise as the amount field shows them: "700", "333.34". */
 const rupeesText = (paise: number) => (paise / 100).toFixed(2).replace(/\.00$/, '').replace(/(\.\d)0$/, '$1');
+/** How many characters a field shows, for its style to make room for them (quickadd.module.css). */
+const charsOf = (shown: string | number) => ({ '--chars': String(shown).length }) as CSSProperties;
+
 /** What's typed in an amount field, in paise. */
 const typedPaise = (value: string | undefined) => Math.max(0, Math.round((Number.parseFloat(value ?? '') || 0) * 100));
 /** Exact shares (a scan's items, a saved draft) as the list starts: all but the last typed. */
@@ -929,10 +932,11 @@ function QuickAddContent() {
             {/* ── Amount ── */}
             <section className={styles.amountCard} data-glass="reg" aria-label="Amount">
                 <span className={styles.amountLabel}>Amount</span>
-                <div className={styles.amountRow}>
+                <label className={styles.amountRow}>
                     <span className={styles.currency}>₹</span>
                     <input
                         className={styles.amountInput}
+                        style={charsOf(expression || amount)}
                         type="text"
                         inputMode="decimal"
                         placeholder="0"
@@ -947,7 +951,7 @@ function QuickAddContent() {
                         }}
                         aria-label="Amount in rupees"
                     />
-                </div>
+                </label>
                 <AnimatePresence initial={false}>
                     {hasOperator && expression ? (
                         <motion.div
@@ -1033,6 +1037,7 @@ function QuickAddContent() {
                                 <label className={styles.customInputWrap} data-glass="thin">
                                     ₹<input
                                         className={styles.customInput}
+                                        style={charsOf(paidParts[member.id] ? paidParts[member.id] / 100 : '')}
                                         type="number"
                                         inputMode="decimal"
                                         min="0"
@@ -1121,6 +1126,7 @@ function QuickAddContent() {
                                                 <label className={cn(styles.customInputWrap, typed && styles.customInputTyped)} data-glass="thin">
                                                     ₹<input
                                                         className={styles.customInput}
+                                                        style={charsOf(locked[member.id] || (totalPaise > 0 ? rupeesText(shareFor(member.id)) : ''))}
                                                         type="text"
                                                         inputMode="decimal"
                                                         value={locked[member.id] ?? ''}
@@ -1294,7 +1300,7 @@ function QuickAddContent() {
                             <div key={entry.memberId} className={styles.impactRow}>
                                 <span className={styles.impactName}>
                                     <Avatar name={entry.fullName} image={entry.image} size="xs" />
-                                    {entry.name}
+                                    <span>{entry.name}</span>
                                 </span>
                                 <span
                                     className={styles.impactValue}

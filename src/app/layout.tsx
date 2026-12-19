@@ -86,6 +86,9 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: 'device-width',
   initialScale: 1,
+  // iOS otherwise shrinks a whole page to fit anything that sticks out past the screen's edge.
+  // Zooming in stays possible, for anyone who needs it.
+  minimumScale: 1,
   userScalable: true,
   viewportFit: 'cover',
   themeColor: [

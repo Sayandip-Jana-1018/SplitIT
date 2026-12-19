@@ -67,11 +67,14 @@
 }
 
 .summaryActions {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);
+    display: flex;
     gap: 10px;
     width: 100%;
     margin-top: 16px;
+}
+
+.summaryActions > * {
+    flex: 1 1 auto;
 }
 
 /* ── Toolbar ── */
@@ -96,7 +99,7 @@
     border: 1px solid var(--border-default);
     box-shadow: var(--shadow-xs);
     color: var(--fg-primary);
-    font-size: 15px;
+    font-size: 16px;
     outline: none;
     transition: border-color var(--duration-fast) var(--ease-out), box-shadow var(--duration-normal) var(--ease-out);
 }

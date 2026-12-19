@@ -229,10 +229,10 @@ export default function SplitByItems({
                                             value={chosenGroupId ?? ''}
                                             onChange={(event) => chooseGroup(event.target.value)}
                                             style={{
-                                                font: 'inherit', fontWeight: 600, color: 'var(--fg-primary)',
+                                                fontWeight: 600, color: 'var(--fg-primary)',
                                                 background: 'var(--surface-primary)',
                                                 border: '1px solid var(--border-secondary)',
-                                                borderRadius: '10px', padding: '4px 8px', maxWidth: 220,
+                                                borderRadius: '10px', padding: '4px 8px', minWidth: 0, maxWidth: 220,
                                             }}
                                         >
                                             {groups.map((group) => (

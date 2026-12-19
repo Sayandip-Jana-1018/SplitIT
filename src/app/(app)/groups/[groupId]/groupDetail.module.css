@@ -80,9 +80,10 @@
     border-radius: 999px;
 }
 
+/* Three in a row, until an amount is too long for a third of it: then they take two rows. */
 .stats {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    display: flex;
+    flex-wrap: wrap;
     gap: 8px;
     width: 100%;
     margin-top: 14px;
@@ -90,9 +91,10 @@
 
 .stat {
     display: flex;
+    flex: 1 1 28%;
     flex-direction: column;
     gap: 4px;
-    min-width: 0;
+    min-width: max-content;
     padding: 12px 8px;
     border-radius: 16px;
     background: var(--bg-tertiary);

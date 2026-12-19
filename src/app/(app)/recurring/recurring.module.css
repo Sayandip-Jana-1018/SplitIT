@@ -219,7 +219,7 @@ button.row:hover {
     border: 1px solid var(--border-default);
     background: var(--surface-card);
     color: var(--fg-primary);
-    font-size: 15px;
+    font-size: 16px;
 }
 
 .input:focus {

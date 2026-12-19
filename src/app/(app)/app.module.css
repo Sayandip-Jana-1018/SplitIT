@@ -68,7 +68,8 @@
 
 .headerInner {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+    /* The title is centred while there's room, and moves over rather than under the buttons. */
+    grid-template-columns: minmax(min-content, 1fr) minmax(0, auto) minmax(min-content, 1fr);
     align-items: center;
     gap: 8px;
     width: 100%;

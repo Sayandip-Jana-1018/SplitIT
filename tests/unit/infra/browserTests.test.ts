@@ -73,6 +73,7 @@ describe('the suite', () => {
             '06-shared-device.spec.ts',
             '07-receipt.spec.ts',
             '08-appearance.spec.ts',
+            '09-phone-layout.spec.ts',
         ]);
     });
 });

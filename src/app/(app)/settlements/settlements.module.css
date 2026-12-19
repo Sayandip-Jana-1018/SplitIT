@@ -71,16 +71,14 @@
 
 .netLine {
     grid-column: 1 / -1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
     padding-top: 2px;
+    text-align: center;
     font-size: 13px;
     color: var(--fg-tertiary);
 }
 
 .netLine strong {
+    white-space: nowrap;
     font-weight: 800;
     font-variant-numeric: tabular-nums;
 }
@@ -107,10 +105,12 @@
     opacity: 0.86;
 }
 
+/* A large amount goes under the names on the narrowest phones, rather than squeezing them out. */
 .transferTop {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 12px;
+    gap: 4px 12px;
 }
 
 .pair {
@@ -143,7 +143,7 @@
 
 .transferText {
     display: flex;
-    flex: 1;
+    flex: 1 1 100px;
     flex-direction: column;
     gap: 4px;
     min-width: 0;
@@ -170,6 +170,7 @@
 
 .transferAmount {
     flex-shrink: 0;
+    margin-left: auto;
     font-size: 19px;
     font-weight: 800;
     letter-spacing: -0.03em;

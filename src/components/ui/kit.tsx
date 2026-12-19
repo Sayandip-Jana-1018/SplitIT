@@ -271,7 +271,7 @@ export function Tag({ tone = 'neutral', icon, children, className }: {
     return (
         <span className={cn(styles.tag, tone !== 'neutral' && styles[`tag_${tone}`], className)}>
             {icon}
-            {children}
+            <span className={styles.tagText}>{children}</span>
         </span>
     );
 }

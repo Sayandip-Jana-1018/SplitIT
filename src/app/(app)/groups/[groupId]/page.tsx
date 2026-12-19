@@ -570,6 +570,7 @@ export default function GroupDetailPage() {
                                         <ListGroup className={styles.spanAll}>
                                             {journey && (
                                                 <ListRow
+                                                    wrap
                                                     href={`/groups/${group.id}/journey`}
                                                     leading={<IconTile><GitBranch size={18} /></IconTile>}
                                                     title="Your balance journey"

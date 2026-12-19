@@ -604,6 +604,7 @@ function ExpenseSheetBody({
                                 return (
                                     <ListRow
                                         key={person.id}
+                                        wrap
                                         leading={<Avatar name={person.name} image={person.image ?? payerPerson?.image} size="md" />}
                                         title={person.id === currentUserId ? 'You' : person.name}
                                         subtitle={isPayer ? `Paid ${formatCurrency(txn.amount)}` : `Share ${formatCurrency(share)}`}

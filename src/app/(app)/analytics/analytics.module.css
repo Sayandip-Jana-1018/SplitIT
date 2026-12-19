@@ -91,9 +91,10 @@
     font-weight: 700;
 }
 
+/* Side by side, until an amount is too long for its place: then they take two rows. */
 .heroStats {
-    display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
+    display: flex;
+    flex-wrap: wrap;
     gap: 8px;
     width: 100%;
     margin-top: 18px;
@@ -101,9 +102,10 @@
 
 .heroStat {
     display: flex;
+    flex: 1 1 28%;
     flex-direction: column;
     gap: 3px;
-    min-width: 0;
+    min-width: max-content;
     padding: 11px 6px;
     border-radius: 16px;
     background: rgba(255, 255, 255, 0.1);

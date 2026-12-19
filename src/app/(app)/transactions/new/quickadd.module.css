@@ -132,8 +132,9 @@
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 2px;
+    gap: 4px;
     width: 100%;
+    cursor: text;
 }
 
 .currency {
@@ -145,13 +146,18 @@
 }
 
 .amountInput {
-    width: 100%;
-    max-width: 250px;
+    /* As wide as what's typed, so the ₹ stays beside it. A tap anywhere on the row types in it. */
+    box-sizing: content-box;
+    width: calc(max(var(--chars, 1), 1) * 0.585em);
+    max-width: var(--room);
+    padding: 0 0.08em;
     border: none;
     outline: none;
     background: none;
     text-align: center;
-    font-size: clamp(2.75rem, 13vw, 3.5rem);
+    /* As large as fits: a longer amount (--chars) is written smaller, so no digit is cut off. */
+    --room: min(250px, calc(100vw - 112px));
+    font-size: clamp(17px, calc(var(--room) / (max(var(--chars, 1), 1) * 0.585)), clamp(2.75rem, 13vw, 3.5rem));
     font-weight: 800;
     letter-spacing: -0.045em;
     color: var(--fg-primary);
@@ -464,17 +470,20 @@
     background: var(--bg-tertiary);
 }
 
+/* A long name ends in "…" beside the amount, never under it. */
 .customName {
-    display: flex;
     flex: 1;
-    flex-direction: column;
     min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
     font-size: 14px;
     font-weight: 600;
     color: var(--fg-primary);
 }
 
 .customHint {
+    display: block;
     font-size: 11px;
     font-weight: 600;
     color: var(--accent-strong);
@@ -482,6 +491,7 @@
 
 .customInputWrap {
     display: flex;
+    flex-shrink: 0;
     align-items: center;
     gap: 2px;
     height: 42px;
@@ -503,13 +513,14 @@
     color: var(--accent-strong);
 }
 
+/* As wide as what is typed in it (--chars), between a small amount and a third of the screen. */
 .customInput {
-    width: 78px;
+    width: clamp(78px, calc(var(--chars, 0) * 0.64em + 4px), 34vw);
     border: none;
     outline: none;
     background: none;
     text-align: right;
-    font-size: 15px;
+    font-size: 16px;
     font-weight: 700;
     color: var(--fg-primary);
     font-variant-numeric: tabular-nums;
@@ -640,7 +651,15 @@
     color: var(--fg-primary);
 }
 
+.impactName > :last-child {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
 .impactValue {
+    flex-shrink: 0;
     font-size: 13px;
     font-weight: 700;
     font-variant-numeric: tabular-nums;

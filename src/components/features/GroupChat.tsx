@@ -645,7 +645,7 @@ export default function GroupChat({ groupId, currentUserId, members, balances, o
                             background: 'transparent',
                             border: 'none',
                             padding: '10px 14px',
-                            fontSize: 13.5,
+                            fontSize: 16,
                             color: 'var(--fg-primary)',
                             outline: 'none',
                         }}
