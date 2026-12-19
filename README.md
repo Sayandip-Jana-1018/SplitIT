@@ -85,7 +85,7 @@ It is live on Vercel for real users.
 | 👥 | **Groups and trips** | Expenses split equally, by percentage, by custom amounts, or item by item from a scanned receipt. |
 | 🤝 | **Settle up** | The fewest payments, with UPI links, and a per-group Balance Journey that explains every change. |
 | 🤖 | **AI, optional** | A Gemini chat assistant that answers from the ledger, and voice entry of expenses. |
-| 🧾 | **Receipts** | On-device OCR (Tesseract), or OpenAI Vision for itemised receipts. Stored in Supabase Storage, uploaded with signed URLs. |
+| 🧾 | **Receipts** | Itemised by AI (Gemini), or read on the device (Tesseract) when the AI can't. Stored in Supabase Storage, uploaded with signed URLs. |
 | 🔐 | **Accounts** | Email and password, Google, or GitHub. Rate limits are per device, under a ceiling per network, so a classroom behind one address isn't refused as one person ([D-045](docs/DECISIONS.md), [D-076](docs/DECISIONS.md)). |
 | 📲 | **Everywhere** | Installable as a PWA, in solid colours and blends, light and dark, built for phones first. |
 

@@ -10,44 +10,30 @@
  * server turns it into a short-lived signed link for people who may see it.
  */
 
-/** A receipt stays legible at this size, at a fraction of a phone photo's bytes. */
-const MAX_SIDE = 2048;
+import { readyPhoto } from '@/lib/photo';
+
+/** Saving the photo never holds an expense up for longer than this. */
+const UPLOAD_TIMEOUT_MS = 20_000;
 
 /**
- * The photo as it is stored: at most 2,048 pixels on its long side, as a JPEG.
- * The original goes up when it is already smaller, or when the browser can't
- * redraw it (then the server's size limit still applies).
+ * The photo as it is stored (lib/photo.ts). The original goes up when it is
+ * already smaller, or when the browser can't redraw it (then the server's size
+ * limit still applies).
  */
 async function shrinkForUpload(file: File): Promise<File> {
-    if (typeof createImageBitmap !== 'function' || typeof document === 'undefined') return file;
-    try {
-        const bitmap = await createImageBitmap(file);
-        const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.round(bitmap.width * scale);
-        canvas.height = Math.round(bitmap.height * scale);
-        const context = canvas.getContext('2d');
-        if (!context) return file;
-        // JPEG has no transparency: a see-through screenshot would otherwise turn black.
-        context.fillStyle = '#fff';
-        context.fillRect(0, 0, canvas.width, canvas.height);
-        context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-        bitmap.close();
-        const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/jpeg', 0.85));
-        if (!blob || blob.size >= file.size) return file;
-        return new File([blob], 'receipt.jpg', { type: 'image/jpeg' });
-    } catch {
-        return file;
-    }
+    const ready = await readyPhoto(file);
+    return ready && ready.size < file.size ? ready : file;
 }
 
 export async function uploadReceipt(original: File, fetchImpl: typeof fetch = fetch): Promise<string | null> {
     try {
         const file = await shrinkForUpload(original);
+        const signal = AbortSignal.timeout(UPLOAD_TIMEOUT_MS);
         const signed = await fetchImpl('/api/receipts/upload-url', {
             method: 'POST',
             headers: { 'content-type': 'application/json' },
             body: JSON.stringify({ contentType: file.type, size: file.size }),
+            signal,
         });
         if (!signed.ok) {
             console.error('Receipt upload was refused:', signed.status);
@@ -64,6 +50,7 @@ export async function uploadReceipt(original: File, fetchImpl: typeof fetch = fe
                 'x-upsert': 'false',
             },
             body: file,
+            signal,
         });
         if (!upload.ok) {
             console.error('Receipt upload failed:', upload.status);

@@ -62,7 +62,7 @@ describe('scanFromModel', () => {
     it('says so when the items and taxes are far from the printed total, and keeps the printed one', () => {
         const scan = scanFromModel({ ...BILL, total: 3000 });
         expect(scan.total).toBe(300_000);
-        expect(scan.notes).toMatch(/receipt total is/);
+        expect(scan.notes).toMatch(/come to ₹2,233.*total is ₹3,000/);
     });
 
     it('adds up the items when no total could be read', () => {
@@ -77,6 +77,34 @@ describe('scanFromModel', () => {
         expect(scan.currency).toBe('INR');
         expect(scan.confidence).toBe(1);
         expect(scan.merchant).toBeNull();
+    });
+});
+
+describe('scanFromModel, on what bills really print', () => {
+    it('reads amounts written as a bill prints them, with signs, commas and /-', () => {
+        const scan = scanFromModel({ items: [{ name: 'Thali', quantity: 2, price: '₹1,250.00' }], charges: [{ name: 'GST', amount: 'Rs. 62.50' }], total: 'Rs.1,312.50/-' });
+        expect(scan.items[0].price).toBe(125_000);
+        expect(scan.taxes).toEqual({ GST: 6_250 });
+        expect(scan.total).toBe(131_250);
+        expect(scan.notes).toBeNull();
+    });
+
+    it('takes a discount off, whether it is listed as a charge or among the items', () => {
+        const asCharge = scanFromModel({ items: [{ name: 'Thali', quantity: 1, price: 300 }], charges: [{ name: 'Disc 10%', amount: -30 }], total: 270 });
+        expect(asCharge).toMatchObject({ total: 27_000, taxes: { 'Disc 10%': -3_000 }, notes: null });
+        const asItem = scanFromModel({ items: [{ name: 'Thali', quantity: 1, price: 300 }, { name: 'Discount', quantity: 1, price: -30 }], charges: [], total: 270 });
+        expect(asItem).toMatchObject({ items: [{ name: 'Thali' }], taxes: { Discount: -3_000 }, notes: null });
+    });
+
+    it('adds up two charges of one name, and skips what is no charge at all', () => {
+        const scan = scanFromModel({ items: [], charges: [{ name: 'GST', amount: 10 }, null, { amount: 5 }, { name: 'GST', amount: 2.5 }, { name: 'Round Off', amount: 0 }], total: 100 });
+        expect(scan.taxes).toEqual({ GST: 1_250, 'Other charges': 500 });
+    });
+
+    it('keeps an Indian bill in rupees, whatever sign the model thought it saw', () => {
+        expect(scanFromModel({ ...BILL, currency: 'JPY', country: 'in' }).currency).toBe('INR');
+        expect(scanFromModel({ ...BILL, currency: null, country: null }).currency).toBe('INR');
+        expect(scanFromModel({ ...BILL, currency: 'AED', country: 'AE' }).currency).toBe('AED');
     });
 });
 
@@ -103,28 +131,99 @@ describe('scanReceipt', () => {
         expect(takeAiQuota).toHaveBeenCalledWith('receipt', 'user-1');
     });
 
-    it('asks the careful model when the quick one finds no total', async () => {
-        fetchMock.mockResolvedValueOnce(gemini({ ...BILL, total: 0, items: [] })).mockResolvedValueOnce(gemini(BILL));
+    const busy = () => new Response('{}', { status: 503 });
+    const asked = () => fetchMock.mock.calls.map(modelOf);
 
-        const outcome = await scanReceipt('user-1', PHOTO);
+    it('asks the next model when one finds no total, or is busy, or is gone', async () => {
+        fetchMock
+            .mockResolvedValueOnce(gemini({ ...BILL, total: 0, items: [] }))
+            .mockResolvedValueOnce(busy())
+            .mockResolvedValueOnce(new Response('{}', { status: 404 }))
+            .mockResolvedValueOnce(gemini(BILL));
 
-        expect(outcome).toMatchObject({ ok: true, scan: { total: 223_300 } });
-        expect(fetchMock.mock.calls.map(modelOf)).toEqual(['gemini-3.5-flash-lite', 'gemini-3.6-flash']);
+        expect(await scanReceipt('user-1', PHOTO)).toMatchObject({ ok: true, scan: { total: 223_300 } });
+        expect(asked()).toEqual(['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-2.5-flash', 'gemini-3-flash-preview']);
     });
 
-    it('asks the careful model when the quick one is busy', async () => {
-        fetchMock.mockResolvedValueOnce(new Response('{}', { status: 503 })).mockResolvedValueOnce(gemini(BILL));
+    it('starts with GEMINI_RECEIPT_MODEL when it is set', async () => {
+        vi.stubEnv('GEMINI_RECEIPT_MODEL', 'gemini-next');
+        fetchMock.mockResolvedValueOnce(busy()).mockResolvedValueOnce(gemini(BILL));
         expect(await scanReceipt('user-1', PHOTO)).toMatchObject({ ok: true });
+        expect(asked()).toEqual(['gemini-next', 'gemini-3.5-flash-lite']);
     });
 
-    it('says the bill could not be read when neither model finds a total', async () => {
-        fetchMock.mockResolvedValue(gemini('not json'));
+    it('asks for a second look when a reading does not add up, and takes the one that does', async () => {
+        const misread = { ...BILL, items: BILL.items.slice(0, 2) };
+        fetchMock.mockResolvedValueOnce(gemini(misread)).mockResolvedValueOnce(gemini(BILL));
+        const outcome = await scanReceipt('user-1', PHOTO);
+        expect(outcome).toMatchObject({ ok: true, scan: { notes: null } });
+        expect(outcome.ok && outcome.scan.items).toHaveLength(6);
+    });
+
+    it('settles on a total two models agree on, and says the items are to be checked', async () => {
+        const misread = { ...BILL, items: BILL.items.slice(0, 2) };
+        fetchMock.mockImplementation(async () => gemini(misread));
+        expect(await scanReceipt('user-1', PHOTO)).toMatchObject({ ok: true, scan: { total: 223_300, notes: expect.stringMatching(/check the items/) } });
+        expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    it('says the bill could not be read once two models have found no total', async () => {
+        fetchMock.mockImplementation(async () => gemini('not json'));
         expect(await scanReceipt('user-1', PHOTO)).toMatchObject({ ok: false, status: 422, code: 'unreadable' });
+        expect(fetchMock).toHaveBeenCalledTimes(2);
     });
 
-    it('says busy, with a time to try again, when both models are busy', async () => {
-        fetchMock.mockResolvedValue(new Response('{}', { status: 429 }));
-        expect(await scanReceipt('user-1', PHOTO)).toMatchObject({ ok: false, status: 503, code: 'busy', retryAfterSeconds: 5 });
+    describe('against the clock', () => {
+        beforeEach(() => vi.useFakeTimers());
+        afterEach(() => vi.useRealTimers());
+
+        /** A model that never answers, until it is let go. */
+        const silent = (_url: unknown, init: RequestInit) => new Promise<Response>((_, reject) => {
+            init.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+        });
+
+        it('asks another model beside a slow one, and lets the slow one go', async () => {
+            fetchMock.mockImplementationOnce(silent).mockImplementationOnce(async () => gemini(BILL));
+            const outcome = scanReceipt('user-1', PHOTO);
+            await vi.advanceTimersByTimeAsync(5_900);
+            expect(fetchMock).toHaveBeenCalledTimes(1);
+            await vi.advanceTimersByTimeAsync(200);
+            expect(await outcome).toMatchObject({ ok: true, scan: { total: 223_300 } });
+            expect(fetchMock).toHaveBeenCalledTimes(2);
+            expect(fetchMock.mock.calls[0][1].signal.aborted).toBe(true);
+        });
+
+        it('gives up at 25 seconds when nobody answers', async () => {
+            fetchMock.mockImplementation(silent);
+            const outcome = scanReceipt('user-1', PHOTO);
+            await vi.advanceTimersByTimeAsync(25_000);
+            expect(await outcome).toMatchObject({ ok: false, status: 504, code: 'timeout' });
+        });
+
+        it('waits 8 seconds at most for a better reading than the one it has', async () => {
+            fetchMock.mockImplementationOnce(async () => gemini({ ...BILL, items: BILL.items.slice(0, 2) })).mockImplementation(silent);
+            const outcome = scanReceipt('user-1', PHOTO);
+            await vi.advanceTimersByTimeAsync(8_100);
+            expect(await outcome).toMatchObject({ ok: true, scan: { total: 223_300 } });
+        });
+
+        it('with every model busy, pauses, asks once more, and only then says busy', async () => {
+            fetchMock.mockImplementation(async () => busy());
+            const outcome = scanReceipt('user-1', PHOTO);
+            await vi.advanceTimersByTimeAsync(1_900);
+            expect(fetchMock).toHaveBeenCalledTimes(4);
+            await vi.advanceTimersByTimeAsync(200);
+            expect(await outcome).toMatchObject({ ok: false, status: 503, code: 'busy', retryAfterSeconds: 5 });
+            expect(fetchMock).toHaveBeenCalledTimes(6);
+        });
+
+        it('reads the bill when the busy moment has passed', async () => {
+            for (let i = 0; i < 4; i += 1) fetchMock.mockImplementationOnce(async () => busy());
+            fetchMock.mockImplementation(async () => gemini(BILL));
+            const outcome = scanReceipt('user-1', PHOTO);
+            await vi.advanceTimersByTimeAsync(2_100);
+            expect(await outcome).toMatchObject({ ok: true, scan: { total: 223_300 } });
+        });
     });
 
     it('refuses what is not a photo, or too large, before spending the allowance', async () => {

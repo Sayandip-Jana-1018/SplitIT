@@ -30,9 +30,13 @@ export async function generateWithGemini(params: {
     maxOutputTokens: number;
     temperature: number;
     json?: boolean;
+    /** The shape the JSON must have (Gemini's responseSchema), so it can't come back as anything else. */
+    schema?: Record<string, unknown>;
     /** How much the model reasons before answering. Lower is faster. */
     thinking?: 'minimal' | 'low';
     timeoutMs: number;
+    /** Gives up early, when another answer arrived first. */
+    signal?: AbortSignal;
 }): Promise<GeminiResult> {
     const apiKey = process.env.GEMINI_API_KEY;
     if (!apiKey) return { ok: false, reason: 'no_key' };
@@ -41,6 +45,7 @@ export async function generateWithGemini(params: {
     const parts: Record<string, unknown>[] = [];
     if (params.media) parts.push({ inlineData: { mimeType: params.media.mimeType, data: params.media.data } });
     parts.push({ text: params.user });
+    const deadline = AbortSignal.timeout(params.timeoutMs);
     let res: Response;
     try {
         res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`, {
@@ -53,10 +58,12 @@ export async function generateWithGemini(params: {
                     maxOutputTokens: params.maxOutputTokens,
                     temperature: params.temperature,
                     ...(params.json ? { responseMimeType: 'application/json' } : {}),
-                    thinkingConfig: { thinkingLevel: params.thinking ?? 'low' },
+                    ...(params.schema ? { responseSchema: params.schema } : {}),
+                    // The 2.5 models count thinking in tokens, and refuse a level.
+                    thinkingConfig: model.startsWith('gemini-2.5') ? { thinkingBudget: 0 } : { thinkingLevel: params.thinking ?? 'low' },
                 },
             }),
-            signal: AbortSignal.timeout(params.timeoutMs),
+            signal: params.signal ? AbortSignal.any([deadline, params.signal]) : deadline,
         });
     } catch (error) {
         const name = (error as { name?: string })?.name;

@@ -30,7 +30,7 @@ describe('takeAiQuota', () => {
         expect(await takeAiQuota('receipt', 'user-1')).toEqual({
             ok: false,
             status: 429,
-            error: "You've used today's 10 receipt scans. They come back within a day.",
+            error: "You've used today's 25 receipt scans. They come back within a day.",
             retryAfterSeconds: 7_201,
         });
         expect(consumeAllowance).toHaveBeenCalledTimes(1);

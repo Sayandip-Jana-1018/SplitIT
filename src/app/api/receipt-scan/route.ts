@@ -5,11 +5,14 @@ import { prisma } from '@/lib/db';
 import { logger } from '@/lib/logger';
 import { scanReceipt } from '@/lib/services/receiptScan';
 
+/** A scan stops itself at 25 s (receiptScan.ts); this is the room around it. */
+export const maxDuration = 60;
+
 /**
  * POST /api/receipt-scan — the scan page's AI mode: reads a bill from a photo.
  * Accepts: { image: string (a JPEG, PNG or WebP data URL) }
  * Returns: the bill's items, taxes and total in paise (lib/services/receiptScan.ts, shared with
- * the phone's POST /api/v1/receipts/scan), or { error } with a status.
+ * the phone's POST /api/v1/receipts/scan), or { error, code } with a status.
  */
 export async function POST(req: Request) {
     try {
@@ -30,7 +33,7 @@ export async function POST(req: Request) {
         const outcome = await scanReceipt(user.id, image);
         if (!outcome.ok) {
             return NextResponse.json(
-                { error: outcome.error },
+                { error: outcome.error, code: outcome.code },
                 { status: outcome.status, headers: outcome.retryAfterSeconds ? { 'Retry-After': String(outcome.retryAfterSeconds) } : undefined }
             );
         }

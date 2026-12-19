@@ -269,8 +269,8 @@ export function createApi(options: ApiOptions) {
         },
         me: () => authed('/api/v1/me', MeAnswer).then((answer) => answer.me),
         /** Saves an expense; the same clientId again saves nothing new (`replayed`). */
-        /** A photo of a bill (a JPEG data URL) read by the server's AI: a careful second look can take a minute. */
-        scanReceipt: (image: string) => authed('/api/v1/receipts/scan', ReceiptScan, { method: 'POST', body: JSON.stringify({ image }), timeoutMs: 95_000 }),
+        /** A photo of a bill (a JPEG data URL) read by the server's AI, which answers within 25 s; the rest is the photo's journey. */
+        scanReceipt: (image: string) => authed('/api/v1/receipts/scan', ReceiptScan, { method: 'POST', body: JSON.stringify({ image }), timeoutMs: 40_000 }),
         /** A recording of someone saying an expense, heard and read by the server's AI. */
         parseVoice: (request: VoiceParseRequest) => authed('/api/v1/voice/parse', ParsedVoice, { method: 'POST', body: JSON.stringify(request), timeoutMs: 40_000 }),
         saveExpense: (expense: NewExpense) => authed('/api/v1/expenses', ExpenseSaved, { method: 'POST', body: JSON.stringify(expense) }),

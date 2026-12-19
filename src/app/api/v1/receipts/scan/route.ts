@@ -3,6 +3,9 @@ import { RECEIPT_IMAGE_MAX_CHARS, ReceiptScanRequest } from '@/lib/contract/v1';
 import { logger } from '@/lib/logger';
 import { scanReceipt } from '@/lib/services/receiptScan';
 
+/** A scan stops itself at 25 s (receiptScan.ts); this is the room around it. */
+export const maxDuration = 60;
+
 /**
  * POST /api/v1/receipts/scan: the phone's photo of a bill, read by the same service as the
  * website's scan page (lib/services/receiptScan.ts), within the person's AI allowance.

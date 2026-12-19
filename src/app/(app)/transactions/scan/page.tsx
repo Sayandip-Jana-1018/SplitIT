@@ -20,46 +20,31 @@ import {
 } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import { PaymentTag } from '@/components/ui/Icons';
-import { IconTile, ListGroup, ListRow, Notice, Progress, Segmented, Tag } from '@/components/ui/kit';
+import { IconTile, ListGroup, ListRow, Notice, Progress, Segmented, Spinner, Tag } from '@/components/ui/kit';
 import { useToast } from '@/components/ui/Toast';
 import SplitByItems from '@/components/features/SplitByItems';
-import { useIsClient } from '@/hooks/useMediaQuery';
+import { useIsClient, useMediaQuery } from '@/hooks/useMediaQuery';
+import { readOnDevice, readWithAi } from '@/lib/billScan';
+import type { ReceiptScan } from '@/lib/contract/v1';
+import { dataUrlOf, readyPhoto } from '@/lib/photo';
 import { uploadReceipt } from '@/lib/receiptUpload';
-import { receiptRows } from '@/lib/receiptRows';
-import { parseTransactionText, type ParsedTransaction } from '@/lib/transactionParser';
+import type { ParsedTransaction } from '@/lib/transactionParser';
 import { cn, formatCurrency } from '@/lib/utils';
 import styles from './scan.module.css';
 
 type ScanState = 'idle' | 'loading' | 'result' | 'error';
 type ScanMode = 'basic' | 'advanced';
 
-interface AdvancedResult {
-    merchant: string | null;
-    date: string | null;
-    /** `price` is the row's total, quantity included. */
-    items: { name: string; quantity: number; price: number }[];
-    subtotal: number;
-    taxes: Record<string, number>;
-    total: number;
-    /** ISO 4217 code of the amounts as printed. */
-    currency: string;
-    category: string;
-    confidence: number;
-}
+/** What was read, and by whom. `because` says why this phone read it when the AI was asked. */
+type Reading =
+    | { by: 'ai'; scan: ReceiptScan }
+    | { by: 'device'; parsed: ParsedTransaction; because: string | null };
 
-const MAX_IMAGE_BYTES = 15 * 1024 * 1024;
-
-/**
- * On-device reading loads its worker, engine and English model from this site
- * (scripts/tesseract-assets.mjs copies them in at build), not from a CDN. The
- * worker starts straight from its file, not through a blob: wrapper.
- */
-const TESSERACT_FILES = {
-    workerPath: '/tesseract/worker.min.js',
-    corePath: '/tesseract/core',
-    langPath: '/tesseract/lang',
-    workerBlobURL: false,
-};
+/** An iPhone's largest photos are about this big; they are shrunk before anything else happens to them. */
+const MAX_IMAGE_BYTES = 60 * 1024 * 1024;
+const MODE_KEY = 'SplitX-scan-mode';
+/** After this long, waiting for the AI offers reading the bill here instead. */
+const SLOW_MS = 8_000;
 
 const STEPS = [
     { Icon: Camera, title: 'Snap', text: 'Photo or screenshot' },
@@ -73,41 +58,6 @@ const fade = {
     exit: { opacity: 0, y: -10 },
     transition: { duration: 0.22 },
 };
-
-function readAsDataUrl(file: File) {
-    return new Promise<string>((resolve, reject) => {
-        const reader = new FileReader();
-        reader.onload = () => resolve(reader.result as string);
-        reader.onerror = () => reject(new Error('Couldn’t read the image', { cause: reader.error }));
-        reader.readAsDataURL(file);
-    });
-}
-
-/**
- * The photo the AI scan sends: at most 2,048 pixels on the long side, as a
- * JPEG. The vision model scales anything larger down to that anyway, so a
- * phone's 12-megapixel photo only cost upload time and hit the server's 4 MB
- * limit. Falls back to the original when the browser can't decode it.
- */
-async function photoForAiScan(file: File, original: string) {
-    try {
-        const bitmap = await createImageBitmap(file);
-        const scale = Math.min(1, 2048 / Math.max(bitmap.width, bitmap.height));
-        const canvas = document.createElement('canvas');
-        canvas.width = Math.round(bitmap.width * scale);
-        canvas.height = Math.round(bitmap.height * scale);
-        canvas.getContext('2d')?.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-        bitmap.close();
-        return canvas.toDataURL('image/jpeg', 0.85);
-    } catch {
-        return original;
-    }
-}
-
-function errorMessage(data: unknown, fallback: string) {
-    const error = (data as { error?: unknown } | null)?.error;
-    return typeof error === 'string' && error ? error : fallback;
-}
 
 const confidenceTone = (value: number) => (value >= 0.7 ? 'success' : value >= 0.4 ? 'warning' : 'danger');
 const confidenceLabel = (value: number) => (value >= 0.7 ? 'High' : value >= 0.4 ? 'Medium' : 'Low');
@@ -132,31 +82,63 @@ function ScanReceipt() {
     const videoRef = useRef<HTMLVideoElement>(null);
     const canvasRef = useRef<HTMLCanvasElement>(null);
     const streamRef = useRef<MediaStream | null>(null);
-    const progressTimerRef = useRef<number | undefined>(undefined);
+    /** The photo as it was picked, and as it is read (lib/photo.ts). Kept for trying again and for the receipt. */
     const fileRef = useRef<File | null>(null);
+    const photoRef = useRef<File | null>(null);
+    /** The scan under way. A newer one, or leaving, lets it go. */
+    const scanRef = useRef<AbortController | null>(null);
 
-    const [mode, setMode] = useState<ScanMode>('basic');
+    const [mode, setMode] = useState<ScanMode>('advanced');
     const [state, setState] = useState<ScanState>('idle');
+    const [readingBy, setReadingBy] = useState<'ai' | 'device'>('ai');
+    const [slow, setSlow] = useState(false);
     const [progress, setProgress] = useState(0);
     const [preview, setPreview] = useState<string | null>(null);
-    const [parsed, setParsed] = useState<ParsedTransaction | null>(null);
-    const [advanced, setAdvanced] = useState<AdvancedResult | null>(null);
+    const [reading, setReading] = useState<Reading | null>(null);
     const [errorMsg, setErrorMsg] = useState('');
     const [saving, setSaving] = useState(false);
     const [cameraOpen, setCameraOpen] = useState(false);
     const [splitOpen, setSplitOpen] = useState(false);
     const [dragging, setDragging] = useState(false);
+    /** A finger means a phone, whose own camera app focuses, lights and sharpens better than a page can. */
+    const touch = useMediaQuery('(pointer: coarse)');
+
+    // The way of reading picked last time.
+    useEffect(() => {
+        const timer = window.setTimeout(() => {
+            try {
+                if (window.localStorage.getItem(MODE_KEY) === 'basic') setMode('basic');
+            } catch { /* storage is off: the AI it is */ }
+        }, 0);
+        return () => window.clearTimeout(timer);
+    }, []);
+
+    const chooseMode = (next: ScanMode) => {
+        setMode(next);
+        try {
+            window.localStorage.setItem(MODE_KEY, next);
+        } catch { /* storage is off: it lasts this visit */ }
+    };
 
     const stopStream = useCallback(() => {
         streamRef.current?.getTracks().forEach((track) => track.stop());
         streamRef.current = null;
     }, []);
 
-    // Release the camera and timers if the user navigates away mid-scan.
+    // Release the camera and the scan if the user navigates away mid-scan.
     useEffect(() => () => {
         stopStream();
-        window.clearInterval(progressTimerRef.current);
+        scanRef.current?.abort();
     }, [stopStream]);
+
+    useEffect(() => {
+        if (state !== 'loading' || readingBy !== 'ai') return;
+        const timer = window.setTimeout(() => setSlow(true), SLOW_MS);
+        return () => {
+            window.clearTimeout(timer);
+            setSlow(false);
+        };
+    }, [state, readingBy]);
 
     // Attach the live stream once the viewfinder has mounted.
     useEffect(() => {
@@ -167,94 +149,71 @@ function ScanReceipt() {
     }, [cameraOpen]);
 
     const fail = (message: string) => {
-        window.clearInterval(progressTimerRef.current);
         setErrorMsg(message);
         setState('error');
     };
 
-    const runAdvanced = async (base64: string) => {
+    /** Reads the photo here. `because` is why the AI didn't; `error` what to say if this finds nothing either. */
+    const readHere = async (scan: AbortController, because: string | null, error: string) => {
+        setReadingBy('device');
+        setProgress(0);
         setState('loading');
-        setProgress(4);
-        window.clearInterval(progressTimerRef.current);
-        progressTimerRef.current = window.setInterval(() => setProgress((value) => Math.min(value + 3, 92)), 300);
+        let parsed: ParsedTransaction | null = null;
         try {
-            const res = await fetch('/api/receipt-scan', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ image: base64 }),
-            });
-            const payload = await res.json().catch(() => null);
-            if (!res.ok || !payload) {
-                fail(errorMessage(payload, 'The AI scan didn’t work this time. Try again, or use on-device mode.'));
-                return;
-            }
-            window.clearInterval(progressTimerRef.current);
-            setProgress(100);
-            setAdvanced({ ...(payload as AdvancedResult), currency: (payload as AdvancedResult).currency || 'INR' });
-            setState('result');
-        } catch {
-            fail('Couldn’t reach the AI service. Check your connection and try again.');
+            parsed = photoRef.current ? await readOnDevice(photoRef.current, (percent) => { if (!scan.signal.aborted) setProgress(percent); }) : null;
+        } catch (cause) {
+            console.error('On-device reading failed:', cause);
         }
+        if (scan.signal.aborted) return;
+        // Standing in for the AI, a reading without an amount is no help: its own answer is.
+        if (!parsed || (because && !parsed.amount)) return fail(error);
+        setReading({ by: 'device', parsed, because });
+        setState('result');
     };
 
-    const runBasic = async (file: File) => {
-        setState('loading');
+    /** Reads the photo that was picked: by the AI, with this phone as its stand-in, or only here. */
+    const read = async (by: 'ai' | 'device', because: string | null = null) => {
+        scanRef.current?.abort();
+        const scan = new AbortController();
+        scanRef.current = scan;
+        setReading(null);
+        setReadingBy(by);
         setProgress(0);
-        try {
-            const Tesseract = await import('tesseract.js');
-            const worker = await Tesseract.createWorker('eng', undefined, {
-                ...TESSERACT_FILES,
-                logger: (message: { status: string; progress: number }) => {
-                    if (message.status === 'recognizing text') setProgress(Math.round(message.progress * 100));
-                },
-            });
-            let result: Awaited<ReturnType<typeof worker.recognize>>;
-            try {
-                // With the lines' boxes: a bill's columns come back as separate blocks, and are put
-                // back into printed rows so a label and its amount share a line (lib/receiptRows.ts).
-                result = await worker.recognize(file, {}, { text: true, blocks: true });
-            } finally {
-                void worker.terminate();
-            }
-            const lines = (result.data.blocks ?? []).flatMap((block) =>
-                block.paragraphs.flatMap((paragraph) => paragraph.lines.map((line) => ({ text: line.text, left: line.bbox.x0, top: line.bbox.y0, right: line.bbox.x1, bottom: line.bbox.y1 }))),
-            );
-            const text = lines.length > 0 ? receiptRows(lines) : result.data.text;
-            if (!text.trim()) {
-                fail('We couldn’t find any text. Try a sharper photo in better light.');
-                return;
-            }
-            setParsed(parseTransactionText(text));
-            setState('result');
-        } catch (error) {
-            console.error('OCR error:', error);
-            fail('On-device reading failed. Try again, or switch to AI scan.');
-        }
+        setState('loading');
+
+        const file = fileRef.current;
+        if (!file) return reset();
+        photoRef.current ??= await readyPhoto(file);
+        if (scan.signal.aborted) return;
+        const photo = photoRef.current;
+        if (!photo) return fail('This browser can’t open that photo. Take a new one, or pick a screenshot of it.');
+        const image = await dataUrlOf(photo).catch(() => null);
+        if (scan.signal.aborted) return;
+        if (!image) return fail('Couldn’t open that image. Try another.');
+        setPreview(image);
+
+        if (by === 'device') return readHere(scan, because, 'We couldn’t find an amount. Try the AI scan, or a sharper photo in better light.');
+        const answer = await readWithAi(image, scan.signal);
+        if (scan.signal.aborted) return;
+        if (!answer.ok) return readHere(scan, answer.because, answer.error);
+        setReading({ by: 'ai', scan: answer.scan });
+        setState('result');
     };
 
     const handleFile = async (file: File) => {
-        if (!file.type.startsWith('image/')) {
+        // Some phones hand a photo over without saying what it is: opening it is the real test.
+        if (file.type && !file.type.startsWith('image/')) {
             fail('Pick an image file — a photo or a screenshot.');
             return;
         }
         if (file.size > MAX_IMAGE_BYTES) {
-            fail('That image is over 15 MB. Try a smaller one.');
+            fail('That image is too large. Try a smaller one.');
             return;
         }
         fileRef.current = file;
-        setParsed(null);
-        setAdvanced(null);
-
-        let base64: string;
-        try {
-            base64 = await readAsDataUrl(file);
-        } catch {
-            fail('Couldn’t open that image.');
-            return;
-        }
-        setPreview(base64);
-        if (mode === 'advanced') await runAdvanced(await photoForAiScan(file, base64));
-        else await runBasic(file);
+        photoRef.current = null;
+        setPreview(null);
+        await read(mode === 'advanced' ? 'ai' : 'device');
     };
 
     const onInputChange = (event: ChangeEvent<HTMLInputElement>) => {
@@ -264,13 +223,13 @@ function ScanReceipt() {
     };
 
     const openCamera = async () => {
-        if (!navigator.mediaDevices?.getUserMedia) {
+        if (touch || !navigator.mediaDevices?.getUserMedia) {
             cameraInputRef.current?.click();
             return;
         }
         try {
             streamRef.current = await navigator.mediaDevices.getUserMedia({
-                video: { facingMode: 'environment', width: { ideal: 1080 }, height: { ideal: 1920 } },
+                video: { facingMode: 'environment', width: { ideal: 2560 }, height: { ideal: 1440 } },
             });
             setCameraOpen(true);
         } catch {
@@ -306,26 +265,20 @@ function ScanReceipt() {
     };
 
     const reset = () => {
-        window.clearInterval(progressTimerRef.current);
+        scanRef.current?.abort();
         setState('idle');
         setProgress(0);
-        setParsed(null);
-        setAdvanced(null);
+        setReading(null);
         setPreview(null);
         setErrorMsg('');
         fileRef.current = null;
-    };
-
-    const retryWithAi = () => {
-        if (!preview) return;
-        setMode('advanced');
-        void runAdvanced(preview);
+        photoRef.current = null;
     };
 
     const uploadCurrentReceipt = async () => {
-        const file = fileRef.current;
-        if (!file) return null;
-        return uploadReceipt(file);
+        const photo = photoRef.current;
+        if (!photo) return null;
+        return uploadReceipt(photo);
     };
 
     const goToComposer = (params: URLSearchParams) => {
@@ -334,33 +287,38 @@ function ScanReceipt() {
         router.push(`/transactions/new?${params.toString()}`);
     };
 
-    // SplitIT keeps every group in rupees. A bill in another currency carries
-    // over without its amount, for the person to type what they paid in ₹.
-    const billCurrency = mode === 'advanced' ? advanced?.currency ?? 'INR' : parsed?.currency ?? 'INR';
+    const ai = reading?.by === 'ai' ? reading.scan : null;
+    const parsed = reading?.by === 'device' ? reading.parsed : null;
+
+    // SplitIT keeps every group in rupees. A bill in another currency carries over without its
+    // amount, for the person to type what they paid in ₹, unless they say it is in rupees after all.
+    const billCurrency = ai?.currency ?? parsed?.currency ?? 'INR';
     const inRupees = billCurrency === 'INR';
+    const readAsRupees = () => setReading((current) => {
+        if (!current) return current;
+        return current.by === 'ai'
+            ? { ...current, scan: { ...current.scan, currency: 'INR' } }
+            : { ...current, parsed: { ...current.parsed, currency: 'INR', currencyUnsure: false } };
+    });
 
     const addAsExpense = async () => {
         setSaving(true);
         const receiptUrl = await uploadCurrentReceipt();
-        if (!receiptUrl && fileRef.current) {
+        if (!receiptUrl && photoRef.current) {
             toast('The photo couldn’t be saved, but the details carry over', 'info');
         }
         const params = new URLSearchParams();
         if (receiptUrl) params.set('receiptUrl', receiptUrl);
-        if (mode === 'advanced' && advanced) {
-            if (advanced.total && inRupees) params.set('amount', String(advanced.total / 100));
-            if (advanced.merchant) params.set('title', advanced.merchant);
-            if (advanced.category) params.set('category', advanced.category);
-        } else if (parsed) {
-            if (parsed.amount) params.set('amount', String(parsed.amount / 100));
-            if (parsed.merchant) params.set('title', parsed.merchant);
-            if (parsed.method) params.set('method', parsed.method);
-        }
+        const amount = ai?.total ?? parsed?.amount;
+        const merchant = ai?.merchant ?? parsed?.merchant;
+        if (amount && inRupees) params.set('amount', String(amount / 100));
+        if (merchant) params.set('title', merchant);
+        if (ai?.category) params.set('category', ai.category);
+        if (parsed?.method) params.set('method', parsed.method);
         goToComposer(params);
     };
 
-    const confidence = mode === 'advanced' ? advanced?.confidence ?? 0 : parsed?.confidence ?? 0;
-    const hasResult = mode === 'advanced' ? Boolean(advanced) : Boolean(parsed);
+    const confidence = ai?.confidence ?? parsed?.confidence ?? 0;
 
     return (
         <div className={styles.page}>
@@ -374,10 +332,10 @@ function ScanReceipt() {
                         <Segmented<ScanMode>
                             ariaLabel="Scan mode"
                             value={mode}
-                            onChange={setMode}
+                            onChange={chooseMode}
                             options={[
-                                { value: 'basic', label: <span className={styles.modeLabel}><Zap size={14} />On-device</span> },
                                 { value: 'advanced', label: <span className={styles.modeLabel}><Sparkles size={14} />AI scan</span> },
+                                { value: 'basic', label: <span className={styles.modeLabel}><Zap size={14} />On-device</span> },
                             ]}
                         />
 
@@ -466,16 +424,29 @@ function ScanReceipt() {
                             )}
                             <p className={styles.scanTitle}>Reading your receipt…</p>
                             <p className={styles.scanText}>
-                                {mode === 'advanced' ? 'AI is itemising products, taxes and totals' : 'Extracting text on your device'}
+                                {readingBy === 'device'
+                                    ? 'Reading the text on this device'
+                                    : slow ? 'A busy moment for the AI. A few more seconds…' : 'Every item, the taxes and the total'}
                             </p>
-                            <div className={styles.progressWrap}><Progress value={progress} /></div>
-                            <span className={styles.scanPct}>{progress}%</span>
+                            {readingBy === 'device' ? (
+                                <>
+                                    <div className={styles.progressWrap}><Progress value={progress} /></div>
+                                    <span className={styles.scanPct}>{progress}%</span>
+                                </>
+                            ) : (
+                                <Spinner size={22} />
+                            )}
+                            {readingBy === 'ai' && slow && (
+                                <Button variant="secondary" leftIcon={<Zap size={16} />} onClick={() => void read('device', 'The AI is slow right now')}>
+                                    Read it here instead
+                                </Button>
+                            )}
                         </div>
                     </motion.div>
                 )}
 
                 {/* ── Review ── */}
-                {state === 'result' && hasResult && (
+                {state === 'result' && reading && (
                     <motion.div key="result" className={styles.stack} {...fade}>
                         <div className={styles.resultHead} data-glass="reg">
                             {preview ? (
@@ -485,7 +456,7 @@ function ScanReceipt() {
                                 <IconTile size={48}><ScanLine size={20} /></IconTile>
                             )}
                             <div className={styles.resultHeadText}>
-                                <span className={styles.resultEyebrow}>{mode === 'advanced' ? 'AI scan' : 'On-device scan'}</span>
+                                <span className={styles.resultEyebrow}>{ai ? 'AI scan' : 'On-device scan'}</span>
                                 <span className={styles.resultTitle}>Here’s what we found</span>
                             </div>
                             <Tag tone={confidenceTone(confidence)}>
@@ -493,53 +464,69 @@ function ScanReceipt() {
                             </Tag>
                         </div>
 
-                        {!inRupees && (
-                            <Notice tone="warning" title={`This bill ${mode === 'advanced' ? 'is' : 'looks to be'} in ${billCurrency}`}>
-                                SplitIT keeps every group in rupees, so its amount doesn’t carry over. Type what you paid
-                                in ₹ on the next screen.{mode === 'advanced' && ' Splitting by item works for bills in rupees.'}
+                        {reading.by === 'device' && reading.because && (
+                            <Notice tone="info" title={`${reading.because}, so your phone read this one`}>
+                                It reads less than the AI does. Check the amount against the bill.
                             </Notice>
                         )}
 
-                        {mode === 'advanced' && advanced && (
+                        {!inRupees && (
+                            <Notice
+                                tone="warning"
+                                title={`This bill looks to be in ${billCurrency}`}
+                                action={<Button variant="secondary" onClick={readAsRupees}>No, it’s in ₹</Button>}
+                            >
+                                SplitIT keeps every group in rupees. If it is in {billCurrency}, type what you paid in ₹ on
+                                the next screen.
+                            </Notice>
+                        )}
+                        {parsed?.currencyUnsure && (
+                            <Notice tone="info" title="Read as rupees">
+                                If this bill is in another currency, change the amount on the next screen.
+                            </Notice>
+                        )}
+                        {ai?.notes && <Notice tone="info" title="Check the items">{ai.notes}</Notice>}
+
+                        {ai && (
                             <div className={styles.receipt} data-glass="reg">
                                 <div className={styles.receiptTop}>
-                                    <span className={styles.receiptMerchant}>{advanced.merchant || 'Receipt'}</span>
-                                    {advanced.date && <span className={styles.receiptDate}>{advanced.date}</span>}
+                                    <span className={styles.receiptMerchant}>{ai.merchant || 'Receipt'}</span>
+                                    {ai.date && <span className={styles.receiptDate}>{ai.date}</span>}
                                 </div>
-                                {advanced.items.length > 0 && (
+                                {ai.items.length > 0 && (
                                     <ul className={styles.items}>
-                                        {advanced.items.map((item, index) => (
+                                        {ai.items.map((item, index) => (
                                             <li key={`${item.name}-${index}`} className={styles.item}>
                                                 <span className={styles.itemName}>
                                                     {item.name}
                                                     {item.quantity > 1 && <span className={styles.itemQty}>×{item.quantity}</span>}
                                                 </span>
-                                                <span className={styles.itemPrice}>{formatCurrency(item.price, advanced.currency)}</span>
+                                                <span className={styles.itemPrice}>{formatCurrency(item.price, ai.currency)}</span>
                                             </li>
                                         ))}
                                     </ul>
                                 )}
                                 <div className={styles.totals}>
-                                    {advanced.subtotal > 0 && (
-                                        <div className={styles.totalRow}><span>Subtotal</span><span>{formatCurrency(advanced.subtotal, advanced.currency)}</span></div>
+                                    {ai.subtotal > 0 && (
+                                        <div className={styles.totalRow}><span>Subtotal</span><span>{formatCurrency(ai.subtotal, ai.currency)}</span></div>
                                     )}
-                                    {Object.entries(advanced.taxes).map(([name, amount]) => (
-                                        <div key={name} className={styles.totalRow}><span>{name}</span><span>{formatCurrency(amount, advanced.currency)}</span></div>
+                                    {Object.entries(ai.taxes).map(([name, amount]) => (
+                                        <div key={name} className={styles.totalRow}><span>{name}</span><span>{formatCurrency(amount, ai.currency)}</span></div>
                                     ))}
                                     <div className={cn(styles.totalRow, styles.grandTotal)}>
                                         <span>Total</span>
-                                        <span>{formatCurrency(advanced.total, advanced.currency)}</span>
+                                        <span>{formatCurrency(ai.total, ai.currency)}</span>
                                     </div>
                                 </div>
                             </div>
                         )}
 
-                        {mode === 'basic' && parsed && (
+                        {parsed && (
                             <>
                                 <div className={styles.amountCard} data-glass="reg">
                                     <span className={styles.amountLabel}>Amount</span>
                                     <span className={cn(styles.amountValue, !parsed.amount && styles.amountMissing)}>
-                                        {parsed.amount ? formatCurrency(parsed.amount) : 'Not found'}
+                                        {parsed.amount ? formatCurrency(parsed.amount, parsed.currency) : 'Not found'}
                                     </span>
                                     {!parsed.amount && <span className={styles.amountHint}>You can type it on the next screen.</span>}
                                 </div>
@@ -564,13 +551,13 @@ function ScanReceipt() {
                         )}
 
                         <div className={styles.actions}>
-                            {mode === 'advanced' && advanced && advanced.items.length > 0 && inRupees && (
+                            {ai && ai.items.length > 0 && inRupees && (
                                 <ListGroup>
                                     <ListRow
                                         onClick={() => setSplitOpen(true)}
                                         leading={<IconTile tone="success"><Users size={18} /></IconTile>}
                                         title="Split by items"
-                                        subtitle={`Assign ${advanced.items.length} items to people`}
+                                        subtitle={`Assign ${ai.items.length} items to people`}
                                         chevron
                                     />
                                 </ListGroup>
@@ -592,23 +579,17 @@ function ScanReceipt() {
                             <span className={styles.errorIcon}><X size={26} /></span>
                             <p className={styles.errorTitle}>Couldn’t read that one</p>
                             <p className={styles.errorText}>{errorMsg}</p>
-                            <div className={styles.twoUp}>
-                                {mode === 'basic' && preview ? (
-                                    <Button variant="secondary" leftIcon={<Sparkles size={16} />} onClick={retryWithAi}>Try AI scan</Button>
-                                ) : (
-                                    <Button
-                                        variant="secondary"
-                                        leftIcon={<ImagePlus size={16} />}
-                                        onClick={() => {
-                                            reset();
-                                            galleryInputRef.current?.click();
-                                        }}
-                                    >
-                                        Pick another
-                                    </Button>
-                                )}
-                                <Button leftIcon={<RotateCcw size={16} />} onClick={reset}>Start over</Button>
-                            </div>
+                            {preview ? (
+                                <>
+                                    <div className={styles.twoUp}>
+                                        <Button leftIcon={<RotateCcw size={16} />} onClick={() => void read('ai')}>Try again</Button>
+                                        <Button variant="secondary" leftIcon={<Camera size={16} />} onClick={reset}>New photo</Button>
+                                    </div>
+                                    <Button fullWidth variant="ghost" loading={saving} onClick={addAsExpense}>Type it in, keep the photo</Button>
+                                </>
+                            ) : (
+                                <Button fullWidth leftIcon={<RotateCcw size={16} />} onClick={reset}>Start over</Button>
+                            )}
                         </div>
                     </motion.div>
                 )}
@@ -669,14 +650,14 @@ function ScanReceipt() {
 
             <canvas ref={canvasRef} hidden />
 
-            {advanced && (
+            {ai && (
                 <SplitByItems
                     isOpen={splitOpen}
                     onClose={() => setSplitOpen(false)}
-                    items={advanced.items}
-                    taxes={advanced.taxes}
-                    total={advanced.total}
-                    merchant={advanced.merchant}
+                    items={ai.items}
+                    taxes={ai.taxes}
+                    total={ai.total}
+                    merchant={ai.merchant}
                     groupId={groupId}
                     onCreateExpense={async (splits, title, total, splitGroupId) => {
                         setSplitOpen(false);
@@ -685,7 +666,7 @@ function ScanReceipt() {
                         const params = new URLSearchParams({
                             title,
                             amount: String(total / 100),
-                            category: advanced.category || 'food',
+                            category: ai.category || 'food',
                             splitData: JSON.stringify(splits),
                             groupId: splitGroupId,
                         });

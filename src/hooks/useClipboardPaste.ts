@@ -29,7 +29,7 @@ export function useClipboardPaste() {
             if (!hasAmount && !hasPaymentKeyword) return;
 
             const parsed = parseTransactionText(text);
-            if (parsed.amount && parsed.confidence >= 0.3) {
+            if (parsed.amount && parsed.currency === 'INR' && parsed.confidence >= 0.3) {
                 setDetected(parsed);
             }
         } catch {

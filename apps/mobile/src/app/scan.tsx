@@ -4,9 +4,10 @@
  * the taxes and charges, and the printed total. Adding it opens a new expense already filled in,
  * with the photo kept as its receipt; or splitting it item by item, by who had what (SplitByItems).
  *
- * The photo is shrunk on the phone first (scanPhoto.ts). With no connection, or the AI busy or used up
- * for the day, the phone reads the bill itself (readOnPhone.ts), and says to check it. The server's
- * reading needs an account; without either, the screen says so and offers adding by hand. A screenshot or bill shared
+ * The photo is shrunk on the phone first (scanPhoto.ts). Whenever the server can't read it (no
+ * connection, the AI busy, slow or used up for the day, no total found), the phone reads the bill itself
+ * (readOnPhone.ts), and says to check it. When neither can, the same photo can be tried again, or kept
+ * while the amount is typed in. The server's reading needs an account; without one, the screen says so. A screenshot or bill shared
  * to SplitIT from another app (ShareReceiver.tsx) opens here with `image`, and is read at once. The demo shows a sample
  * bill instead, read as the server would read it, so its results and splitting can be tried.
  */
@@ -27,7 +28,7 @@ import { categoryEmoji, knownCategory } from '~/ui/category';
 import { EmptyState } from '~/ui/EmptyState';
 import { GlassButton } from '~/ui/GlassButton';
 import { Header } from '~/ui/Header';
-import { rupees } from '~/ui/money';
+import { billLine, rupees } from '~/ui/money';
 import { Screen } from '~/ui/Screen';
 import { SplitByItems } from '~/ui/SplitByItems';
 import { Text } from '~/ui/Text';
@@ -61,8 +62,8 @@ const SAMPLE: ReceiptScan = {
     notes: null,
 };
 
-/** After this long, the reading says it is taking a careful second look. */
-const SLOW_MS = 9_000;
+/** After this long, the reading says the AI is having a busy moment. */
+const SLOW_MS = 8_000;
 
 export default function Scan() {
     const auth = useAuth();
@@ -99,9 +100,8 @@ export default function Scan() {
             if (scan === current.current) setStage({ kind: 'read', uri, scan: read });
         } catch (error) {
             if (scan !== current.current) return;
-            // The server can't read it now: the phone reads it instead, when it can.
-            const serverOut = error instanceof ApiError && (error.kind === 'offline' || error.kind === 'timeout' || ['ai_unavailable', 'ai_limit', 'busy', 'timeout'].includes(error.code ?? ''));
-            if (serverOut && canReadOnPhone) {
+            // The server couldn't read it: the phone reads it instead, when it can.
+            if (canReadOnPhone) {
                 try {
                     const onPhone = await scanOnPhone(uri);
                     if (scan !== current.current) return;
@@ -112,6 +112,7 @@ export default function Scan() {
                 } catch {
                     // Said below, as the server's answer.
                 }
+                if (scan !== current.current) return;
             }
             const message =
                 error instanceof ApiError
@@ -183,7 +184,7 @@ export default function Scan() {
                 <Result uri={stage.uri} scan={stage.scan} onAdd={() => addIt(stage.uri, stage.scan)} onSplit={() => setStage({ kind: 'split', uri: stage.uri, scan: stage.scan })} onAgain={() => setStage({ kind: 'choose' })} />
             ) : null}
             {stage.kind === 'split' ? <SplitByItems scan={stage.scan} receipt={stage.uri} /> : null}
-            {stage.kind === 'failed' ? <Failed uri={stage.uri} message={stage.message} onAgain={() => setStage({ kind: 'choose' })} /> : null}
+            {stage.kind === 'failed' ? <Failed uri={stage.uri} message={stage.message} onRetry={() => void readPhoto(stage.uri, 0, 0)} onAgain={() => setStage({ kind: 'choose' })} /> : null}
         </Screen>
     );
 }
@@ -245,7 +246,7 @@ function Reading({ uri, slow }: { uri: string; slow: boolean }) {
                     Reading your bill…
                 </Text>
                 <Text variant="caption" tone="secondary" onLiquid>
-                    {slow ? 'Taking a careful second look. This can take up to a minute.' : 'Every item, the taxes and the total.'}
+                    {slow ? 'A busy moment for the AI. A few more seconds…' : 'Every item, the taxes and the total.'}
                 </Text>
             </View>
         </>
@@ -259,7 +260,7 @@ function Row({ name, amount, tone, strong }: { name: string; amount: number; ton
                 {name}
             </Text>
             <Text variant={strong ? 'heading' : 'label'} tone={tone ?? 'primary'} tabular align="right">
-                {rupees(amount)}
+                {billLine(amount)}
             </Text>
         </View>
     );
@@ -344,21 +345,26 @@ function Result({ uri, scan, onAdd, onSplit, onAgain }: { uri: string; scan: Rec
     );
 }
 
-function Failed({ uri, message, onAgain }: { uri: string; message: string; onAgain: () => void }) {
+function Failed({ uri, message, onRetry, onAgain }: { uri: string; message: string; onRetry: () => void; onAgain: () => void }) {
     const { tokens } = useLook();
     return (
         <>
             <Photo uri={uri} dim />
             <Warning>{message}</Warning>
-            <GlassButton kind="accent" contentStyle={{ height: 52, flexDirection: 'row', gap: 8 }} onPress={onAgain}>
+            <GlassButton kind="accent" contentStyle={{ height: 52, flexDirection: 'row', gap: 8 }} onPress={onRetry}>
                 <RotateCcw size={18} color={tokens.onAccent} strokeWidth={2.4} />
                 <Text variant="heading" tone="onAccent">
-                    Try another photo
+                    Try again
                 </Text>
             </GlassButton>
-            <GlassButton kind="thin" contentStyle={{ height: 48 }} onPress={() => router.replace('/add')}>
+            <GlassButton kind="thin" contentStyle={{ height: 48 }} onPress={onAgain}>
                 <Text variant="label" weight="bold">
-                    Add it by hand
+                    Use another photo
+                </Text>
+            </GlassButton>
+            <GlassButton kind="thin" contentStyle={{ height: 48 }} onPress={() => router.replace({ pathname: '/add', params: { receipt: uri } })}>
+                <Text variant="label" weight="bold">
+                    Type it in, keep the photo
                 </Text>
             </GlassButton>
         </>

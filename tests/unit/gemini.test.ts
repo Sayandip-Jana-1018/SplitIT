@@ -54,6 +54,24 @@ describe('generateWithGemini', () => {
         });
     });
 
+    it('asks for a shape of answer when given one, and speaks to the 2.5 models in their own terms', async () => {
+        fetchMock.mockResolvedValue(answer([{ text: '{}' }]));
+
+        await call({ json: true, schema: { type: 'OBJECT' }, model: 'gemini-2.5-flash' });
+
+        const { generationConfig } = JSON.parse(fetchMock.mock.calls[0][1].body);
+        expect(generationConfig.responseSchema).toEqual({ type: 'OBJECT' });
+        expect(generationConfig.thinkingConfig).toEqual({ thinkingBudget: 0 });
+    });
+
+    it('lets go when told another answer came first', async () => {
+        const stop = new AbortController();
+        fetchMock.mockResolvedValue(answer([{ text: 'Hi' }]));
+        await call({ signal: stop.signal });
+        stop.abort();
+        expect(fetchMock.mock.calls[0][1].signal.aborted).toBe(true);
+    });
+
     it('uses GEMINI_MODEL when it is set', async () => {
         vi.stubEnv('GEMINI_MODEL', 'gemini-flash-latest');
         fetchMock.mockResolvedValue(answer([{ text: 'Hi' }]));

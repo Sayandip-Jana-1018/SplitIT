@@ -8,7 +8,8 @@
  * so lines whose middles sit at the same height are one printed row again, read left to right.
  *
  * A slightly tilted photo still works: lines join a row when their middles are within half a
- * typical line's height of it.
+ * typical line's height of it, and nothing in the row is already above or below them: two lines
+ * that share a stretch of the bill's width are two rows, however close a tilt brings their boxes.
  */
 
 export interface TextLine {
@@ -17,6 +18,12 @@ export interface TextLine {
     top: number;
     right: number;
     bottom: number;
+}
+
+/** Whether two lines stand side by side, allowing for boxes that touch. */
+function beside(a: TextLine, b: TextLine): boolean {
+    const shared = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+    return shared <= Math.min(a.right - a.left, b.right - b.left) * 0.2;
 }
 
 const middle = (line: TextLine) => (line.top + line.bottom) / 2;
@@ -32,7 +39,7 @@ export function receiptRows(lines: readonly TextLine[]): string {
 
     const rows: { centre: number; lines: TextLine[] }[] = [];
     for (const line of [...usable].sort((a, b) => middle(a) - middle(b))) {
-        const row = rows.find((candidate) => Math.abs(candidate.centre - middle(line)) <= tolerance);
+        const row = rows.find((candidate) => Math.abs(candidate.centre - middle(line)) <= tolerance && candidate.lines.every((other) => beside(other, line)));
         if (row) {
             row.lines.push(line);
             row.centre = row.lines.reduce((sum, member) => sum + middle(member), 0) / row.lines.length;

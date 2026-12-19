@@ -12,7 +12,8 @@ export interface ReceiptLineItem {
 }
 
 export interface ParsedTransaction {
-    amount: number | null;        // in paise
+    /** In paise, or the other currency's hundredths when `currency` isn't rupees: never record it as rupees then. */
+    amount: number | null;
     merchant: string | null;
     method: string | null;        // gpay | phonepe | paytm | upi_other | card | cash
     upiRef: string | null;
@@ -20,6 +21,8 @@ export interface ParsedTransaction {
     confidence: number;           // 0-1
     /** ISO 4217 code the text's amounts look to be in; SplitIT records rupees. */
     currency: string;
+    /** A photo read as rupees with another currency's sign in it, which may be a ₹ read wrong: worth a question. */
+    currencyUnsure: boolean;
     rawText: string;
     items: ReceiptLineItem[];     // extracted line items
 }
@@ -53,6 +56,36 @@ export function detectCurrency(text: string): string {
     return FOREIGN_MARKERS.find(([, marker]) => marker.test(text))?.[0] ?? 'INR';
 }
 
+// ── Text read from a photo ──
+// The readers on the phone and in the browser don't know the ₹ sign: on a bill in rupees
+// (2026-12-20) it came back as ¥, %, F, 7, 2 and 3. So in a photo a sign proves nothing.
+// Only a currency written out in letters does, on a bill with nothing Indian on it.
+const INDIAN_BILL = /\b(?:GSTIN?|[CSI]GST|FSSAI|UPI|PAYTM|PHONEPE|GPAY|BHIM|RUPAY|RUPEES?)\b|\+91|\/-/i;
+const FOREIGN_CODE: [code: string, marker: RegExp][] = [
+    ['EUR', /\bEUR\b/],
+    ['GBP', /\bGBP\b/],
+    ['AED', /\bAED\b/],
+    ['SGD', /\bSGD\b/],
+    ['THB', /\bTHB\b/],
+    ['JPY', /\bJPY\b/],
+    ['USD', /\bUSD\b/],
+];
+const FOREIGN_SIGN = /[$€£¥฿]/;
+
+function currencyInPhoto(text: string): { currency: string; unsure: boolean } {
+    if (RUPEE_MARKER.test(text) || INDIAN_BILL.test(text)) return { currency: 'INR', unsure: false };
+    const written = FOREIGN_CODE.find(([, marker]) => marker.test(text))?.[0];
+    return written ? { currency: written, unsure: false } : { currency: 'INR', unsure: FOREIGN_SIGN.test(text) };
+}
+
+/** A photo's text with its amounts whole again: "Rs.1, 808/-" is 1,808, "1,823 .00" is 1,823.00, and a misread ₹ is ₹. */
+function mendAmounts(text: string): string {
+    return text
+        .replace(/(\d),[ \t]{1,2}(?=\d{2,3}(?!\d))/g, '$1,')
+        .replace(/(\d)[ \t]{1,2}\.(?=\d{2}(?!\d))/g, '$1.')
+        .replace(/(^|[\s:])[$€£¥฿%¢?FZ](?=\d[\d,]*(?:\.\d{1,2})?(?:\s|$|\/))/gm, '$1₹');
+}
+
 // ── UPI Ref Patterns ──
 const UPI_REF_PATTERNS = [
     /(?:UPI\s*(?:Ref|ref\.?|ID|Transaction\s*ID))[:\s#]*(\d{8,12})/gi,
@@ -70,9 +103,9 @@ const METHOD_KEYWORDS: Record<string, string[]> = {
 
 // ── Merchant Patterns ──
 const MERCHANT_PATTERNS = [
-    /(?:paid to|sent to|transferred to|payment to|to)\s+([A-Za-z][\w\s&'.,-]{2,30})/gi,
-    /(?:from)\s+([A-Za-z][\w\s&'.,-]{2,30})\s+(?:via|through)/gi,
-    /(?:at)\s+([A-Za-z][\w\s&'.,-]{2,30})/gi,
+    /\b(?:paid to|sent to|transferred to|payment to|to)\s+([A-Za-z][\w\s&'.,-]{2,30})/gi,
+    /\b(?:from)\s+([A-Za-z][\w\s&'.,-]{2,30})\s+(?:via|through)/gi,
+    /\b(?:at)\s+([A-Za-z][\w\s&'.,-]{2,30})/gi,
 ];
 
 // ── Line Item Patterns (for receipt scanning) ──
@@ -108,10 +141,10 @@ const SKIP_KEYWORDS = [
 // "Grand Total: ₹315", "Net Payable Rs. 1,250.50". Only separators and a
 // currency may sit between the words and the number, so "Total Items: 3" and
 // "Total Tax 15.00" are not totals. Sub-totals don't count.
-const TOTAL_LINE = /\b(grand\s+total|net\s+(?:total|payable|amount)|amount\s+payable|total\s+(?:payable|due|amount)|bill\s+total|total)[\s:=-]*(?:(?:₹|Rs\.?|INR)\s*)?(\d[\d,]*(?:\.\d{1,2})?)/i;
+const TOTAL_LINE = /\b(grand\s+total|net\s+(?:total|payable|amount)|amount\s+(?:payable|due)|total\s+(?:payable|due|amount)|bill\s+(?:total|amount)|payable|to\s+pay|total)[\s:=-]*(?:(?:₹|Rs\.?|INR)\s*)?(\d[\d,]*(?:\.\d{1,2})?)/i;
 const SUBTOTAL = /\bsub[\s-]*total\b/i;
 /** Words that make a total the one to pay, over any other total line. */
-const FINAL_TOTAL = /grand|payable|net|due/i;
+const FINAL_TOTAL = /grand|payable|net|due|to\s+pay|bill/i;
 
 function toPaise(amount: string): number | null {
     const value = Number.parseFloat(amount.replaceAll(',', ''));
@@ -180,6 +213,17 @@ function extractMerchant(text: string): string | null {
         }
     }
     return null;
+}
+
+/** The shop on a photographed bill: "paid to …" within one row, else the first row with words in it, where bills print their name. */
+function merchantInPhoto(text: string): { merchant: string | null; named: boolean } {
+    const rows = text.split(/\r?\n/);
+    for (const row of rows) {
+        const named = extractMerchant(row);
+        if (named) return { merchant: named, named: true };
+    }
+    const first = rows.find((row) => /[A-Za-z]{3,}/.test(row))?.trim();
+    return { merchant: first ? first.slice(0, 40) : null, named: false };
 }
 
 function isSkipLine(text: string): boolean {
@@ -259,19 +303,20 @@ export function extractLineItems(rawText: string): ReceiptLineItem[] {
     return items;
 }
 
-export function parseTransactionText(rawText: string): ParsedTransaction {
-    const currency = detectCurrency(rawText);
-    // An amount in another currency isn't rupees: it's left for the person to type.
-    const amount = currency === 'INR' ? extractAmount(rawText) : null;
+/** `fromPhoto` when the text was read from a picture, where a ₹ often comes back as something else. */
+export function parseTransactionText(original: string, { fromPhoto = false } = {}): ParsedTransaction {
+    const rawText = fromPhoto ? mendAmounts(original) : original;
+    const { currency, unsure } = fromPhoto ? currencyInPhoto(original) : { currency: detectCurrency(original), unsure: false };
+    const amount = extractAmount(rawText);
     const upiRef = extractUpiRef(rawText);
     const method = detectMethod(rawText);
-    const merchant = extractMerchant(rawText);
+    const { merchant, named } = fromPhoto ? merchantInPhoto(rawText) : { merchant: extractMerchant(rawText), named: true };
     const items = extractLineItems(rawText);
 
     // Confidence scoring
     let confidence = 0;
     if (amount) confidence += 0.4;
-    if (merchant) confidence += 0.25;
+    if (merchant && named) confidence += 0.25;
     if (method) confidence += 0.2;
     if (upiRef) confidence += 0.15;
 
@@ -283,7 +328,8 @@ export function parseTransactionText(rawText: string): ParsedTransaction {
         date: new Date(),
         confidence,
         currency,
-        rawText,
+        currencyUnsure: unsure,
+        rawText: original,
         items,
     };
 }

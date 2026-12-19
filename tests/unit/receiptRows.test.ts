@@ -56,4 +56,13 @@ describe('receiptRows', () => {
         expect(receiptRows([])).toBe('');
         expect(receiptRows([line('  ', 0, 0)])).toBe('');
     });
+
+    it('never joins two rows that share a stretch of the width, however close a tilt brings them', () => {
+        const tilted = [
+            { text: 'Item Qty Rate Amt', left: 300, top: 900, right: 1190, bottom: 975 },
+            { text: 'Chicken Tikka 2 345.00 690.00', left: 305, top: 920, right: 1195, bottom: 995 },
+            { text: 'Butter Naan 6 55.00 330.00', left: 307, top: 941, right: 1198, bottom: 1016 },
+        ];
+        expect(receiptRows(tilted)).toBe('Item Qty Rate Amt\nChicken Tikka 2 345.00 690.00\nButter Naan 6 55.00 330.00');
+    });
 });

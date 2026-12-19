@@ -572,12 +572,21 @@ The phone already keeps every group whole (people, expenses, settlements), so li
     - A test reads the database's own list of tables and fails when a new one about a person is missing from the deletion or the download (`tests/unit/personalData.test.ts`).
     - **To settle before 13 May 2027**, when these rules apply: rule 8(3) asks for personal data and logs to be kept for at least a year, even after an account is deleted, while SplitIT erases at once; the notice for people who already have accounts; and a stored record of each person's consent, which SplitIT doesn't keep. Have a lawyer read the pages then.
 
+**Fixed between steps 2 and 3, 20 December,** after a bill failed to scan in a restaurant and the website kept distorting on an iPhone (no database change; over the air):
+
+- **Why the bill failed.** "The AI is busy": a scan asked two Gemini models one after the other, and Google's queue for the second was full (measured that day: errors, or no answer for 60 seconds). Then "no rupee symbol": reading on the phone has no ₹ in its alphabet, so it came back as ¥, %, F, 7, 2 or 3; SplitIT took the ¥ for Japanese money and threw the total away.
+- **Scanning now.** Four quick Gemini models, each with its own free allowance and its own queue: the next one starts after 6 seconds without an answer, or at once after an error, and the first reading that adds up wins; 25 seconds at most. If none can, the same photo is read on the phone by itself, on the website too. A bill is in rupees unless it plainly says otherwise. "Try again" keeps the photo, and so does typing the amount in by hand. Each person has 25 scans a day (10 before).
+- Checked on five made-up Indian bills: the live AI read all five with every item and charge adding up, in 1.2 to 3.2 seconds; reading on the phone got four totals right, and none from a deliberately blurred photo.
+- **Why the website distorted on an iPhone.** iOS zooms in when a text field under 16 px is tapped, and stays zoomed on every page after it; every field for a share's amount was 15 px, left out of an older fix. And iOS shrinks a page to fit anything that sticks out past the screen's edge.
+- **The layout now.** Every text field is at least 16 px, a page can't be shrunk below its own size (zooming in still works), and long names and large amounts no longer run under their neighbours or get cut off. `tests/unit/textFields.test.ts` reads every field's size from the code, and `tests/e2e/09-phone-layout.spec.ts` measures every page and the main sheets at 320 and 393 px with long names and ₹9,87,654.32. It runs in Chromium: only a real iPhone proves Safari itself.
+- **The welcome page** lost its made-up user numbers, its testimonials and the claim that the website works offline.
+
 - **Security:** OWASP's mobile checklist as the review guide, token handling, dependency and secret scans.
 - **Privacy:** what's left is under step 2 above: retention, a notice to existing accounts and consent records, for India's DPDP rules, whose main duties start on 13 May 2027.
 - **Accessibility:** TalkBack, 200% font scale, colour-blind checks.
 - **Failure drills:** no network, server down, slow network, expired session, app killed mid-sync.
 - **Moved here from the loose ends:** the APK's size (77 MB: Skia 14, ML Kit 12, the JavaScript 9) down towards 40 to 45 MB, and error tracking for the website (Sentry, kept apart from its OpenTelemetry setup).
-- **Also:** landing page (its user numbers and testimonials are made up, and need to go or become real), English text finalised for translation.
+- **Also:** English text finalised for translation.
 - **Exit test:** written reports with no high issues open; two weeks of real use with at least 99.5% crash-free sessions; memory under Play's lines.
 - **Advice:** have a lawyer read the privacy text before real launch. I can draft it, but it isn't legal advice.
 

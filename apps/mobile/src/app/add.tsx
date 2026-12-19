@@ -154,7 +154,8 @@ function AddExpense() {
             </Screen>
         );
     }
-    const scanned = params.amount ? { amount: Number(params.amount), title: params.title ?? '', category: params.category, receipt: params.receipt } : undefined;
+    // A bill nobody could read still brings its photo, for the expense typed in by hand.
+    const scanned = params.amount || params.receipt ? { amount: Number(params.amount ?? 0), title: params.title ?? '', category: params.category, receipt: params.receipt } : undefined;
     return <ExpenseForm original={original} originalPersonal={originalPersonal} startGroup={params.group} scanned={scanned} startRepeat={isRepeat(params.repeat) ? params.repeat : undefined} />;
 }
 

@@ -2,7 +2,7 @@ import { consumeAllowance } from '@/lib/rateLimit';
 
 /**
  * Daily allowances for the features that cost money on every call: the AI
- * chat and voice parsing (Gemini) and receipt scanning (OpenAI).
+ * chat, voice parsing and receipt scanning.
  *
  * Each person has an allowance per feature, and all of SplitIT has one ceiling
  * across every feature and person, so a cost can't run away however many
@@ -15,7 +15,7 @@ export type AiFeature = 'chat' | 'voice' | 'receipt';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-const PER_PERSON_DEFAULT: Record<AiFeature, number> = { chat: 30, voice: 40, receipt: 10 };
+const PER_PERSON_DEFAULT: Record<AiFeature, number> = { chat: 30, voice: 40, receipt: 25 };
 const EVERYONE_DEFAULT = 400;
 
 const USES: Record<AiFeature, string> = {

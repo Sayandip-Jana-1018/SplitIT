@@ -177,28 +177,35 @@ describe('POST /api/receipt-scan', () => {
     });
 
     it('says when the scans run out, and that on-device scanning still works', async () => {
-        takeAiQuota.mockResolvedValue({ ok: false, status: 429, error: "You've used today's 10 receipt scans. They come back within a day.", retryAfterSeconds: 60 });
+        takeAiQuota.mockResolvedValue({ ok: false, status: 429, error: "You've used today's 25 receipt scans. They come back within a day.", retryAfterSeconds: 60 });
 
         const res = await scan('data:image/jpeg;base64,/9j/AAAA');
 
         expect(res.status).toBe(429);
         expect(res.headers.get('Retry-After')).toBe('60');
-        expect((await res.json()).error).toBe("You've used today's 10 receipt scans. They come back within a day. On-device scanning still works.");
+        expect((await res.json()).error).toBe("You've used today's 25 receipt scans. They come back within a day. On-device scanning still works.");
         expect(fetchMock).not.toHaveBeenCalled();
     });
 
-    it('gives up on a scan that takes too long, after the quick and the careful model both have', async () => {
-        generateWithGemini.mockResolvedValue({ ok: false, reason: 'timeout' });
+    it('gives up on a scan when every model takes too long, with a code the page can act on', async () => {
+        vi.useFakeTimers();
+        try {
+            generateWithGemini.mockResolvedValue({ ok: false, reason: 'timeout' });
 
-        const res = await scan('data:image/jpeg;base64,/9j/AAAA');
+            const pending = scan('data:image/jpeg;base64,/9j/AAAA');
+            await vi.advanceTimersByTimeAsync(3_000);
+            const res = await pending;
 
-        expect(res.status).toBe(504);
-        expect(generateWithGemini).toHaveBeenCalledTimes(2);
-        for (const [call] of generateWithGemini.mock.calls) {
-            expect(call.timeoutMs).toBeGreaterThan(0);
-            expect(call.media).toEqual({ mimeType: 'image/jpeg', data: '/9j/AAAA' });
+            expect(res.status).toBe(504);
+            expect((await res.json()).code).toBe('timeout');
+            for (const [call] of generateWithGemini.mock.calls) {
+                expect(call.timeoutMs).toBeGreaterThan(0);
+                expect(call.media).toEqual({ mimeType: 'image/jpeg', data: '/9j/AAAA' });
+            }
+            expect(fetchMock).not.toHaveBeenCalled();
+        } finally {
+            vi.useRealTimers();
         }
-        expect(fetchMock).not.toHaveBeenCalled();
     });
 
     const modelReads = (bill: Record<string, unknown>) => generateWithGemini.mockResolvedValue({ ok: true, text: JSON.stringify(bill) });
@@ -227,13 +234,14 @@ describe('POST /api/receipt-scan', () => {
         }
     });
 
-    it('drops a discount listed as an item, and notes a total far from the items', async () => {
+    it('takes off a discount listed as an item, and notes a total far from the items', async () => {
         modelReads({ items: [{ name: 'Thali', quantity: 1, price: 300 }, { name: 'Discount', quantity: 1, price: -50 }], taxes: {}, total: 200 });
 
         const bill = await scanned();
 
         expect(bill.items.map((item: { name: string }) => item.name)).toEqual(['Thali']);
         expect(bill.total).toBe(20_000);
-        expect(bill.notes).toContain('sum to ₹300 but receipt total is ₹200');
+        expect(bill.taxes).toEqual({ Discount: -5_000 });
+        expect(bill.notes).toContain('come to ₹250, but the bill’s total is ₹200');
     });
 });
