@@ -411,7 +411,7 @@ export default function SettingsPage() {
                                     title={isInstalled ? 'Installed' : 'Install SplitIT'}
                                     subtitle={isInstalled
                                         ? 'Running as an app on this device'
-                                        : installPrompt ? 'Add it to your home screen in one tap' : 'Works offline, opens instantly'}
+                                        : installPrompt ? 'Add it to your home screen in one tap' : 'Opens full screen, like any app'}
                                     trailing={isInstalled ? <Tag tone="success">Installed</Tag> : undefined}
                                     chevron={!isInstalled}
                                 />

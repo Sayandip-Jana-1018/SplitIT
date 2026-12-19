@@ -12,9 +12,9 @@ import {
     Plane,
     RefreshCw,
     ShieldCheck,
+    Smartphone,
     Sparkles,
     Wallet,
-    WifiOff,
     Zap,
     type LucideIcon,
 } from 'lucide-react';
@@ -47,31 +47,18 @@ const ORBIT = [
     { label: 'N', x: 72, y: 86 },
 ];
 
-const STATS = [
-    { value: '10,000+', label: 'Happy Users' },
-    { value: '50,000+', label: 'Expenses Tracked' },
-    { value: '₹200Cr+', label: 'Amount Settled' },
-];
-
 const FEATURES: { icon: LucideIcon; title: string; desc: string }[] = [
     { icon: Zap, title: 'Silent Auto-Capture', desc: 'On Android, SplitIT can read your payment alerts on the phone itself and offer each one as an expense. You decide what to add.' },
     { icon: BarChart3, title: 'Stunning Analytics', desc: 'Visualize your spending across categories, view historical trends, and see exactly where the budget went.' },
-    { icon: WifiOff, title: 'Offline Capable PWA', desc: 'Install SplitIT directly to your home screen. It works natively even without an internet connection on a hike.' },
+    { icon: Smartphone, title: 'On Your Home Screen', desc: 'Add SplitIT to your iPhone’s or Android’s home screen. It opens full screen like any app, and tells you when something needs you.' },
     { icon: ShieldCheck, title: 'Private by Design', desc: 'Your groups see only what’s in that group. No ads, no trackers, and you can download or delete your data whenever you like.' },
-];
-
-const VOICES = [
-    { text: "Finally an app that doesn't make me do the math. The receipt OCR read a crumpled, faded bar bill in Goa flawlessly. Saved us hours.", name: 'Aman Verma', role: 'Used for a 7-day trip' },
-    { text: 'We used to use Splitwise, but the ads were unbearable. SplitIT is fast, gorgeous, and the one-tap UPI payments are game changers.', name: 'Priya Sharma', role: 'Event Organizer' },
-    { text: 'The design is incredibly satisfying to use. Dark mode actually looks cohesive, and everything feels instantly responsive.', name: 'Kunal Roy', role: 'UI/UX Designer' },
-    { text: 'OCR picked up every line item from a messy handwritten bill. The graph view for settlements is pure genius. 10/10 recommend!', name: 'Sneha Jain', role: 'College trip organizer' },
 ];
 
 const QUESTIONS = [
     { q: 'Is SplitIT really completely free?', a: "Yes. SplitIT is a side-project originally built to solve my own friend group's annoyances. There are no paywalls, premium tiers, or hidden fees." },
     { q: 'How does Auto-Capture work?', a: 'In the Android app, SplitIT reads payment notifications on your phone, finds the amount and who it was with, and offers them to you to add. The alert’s text never leaves your phone, and it never needs your bank login.' },
     { q: 'Is my financial data safe?', a: 'Everything travels encrypted, only your group sees its expenses, and your data is never sold. AI scan, voice and the assistant send what you give them to Google; on-device scanning doesn’t. The Privacy page below has the details.' },
-    { q: 'Does it work without the internet?', a: 'Yes! SplitIT is a Progressive Web App (PWA). You can install it to your home screen, log expenses offline on a mountain, and it will sync once you reconnect.' },
+    { q: 'Does it work without the internet?', a: 'The Android app does: your groups open and you can add expenses, which are sent once you’re back online. The website, on an iPhone or a computer, needs a connection.' },
 ];
 
 const SOCIALS: { icon: IconType; href: string; label: string }[] = [
@@ -249,16 +236,6 @@ export default function LandingPage() {
                     </Reveal>
                 </section>
 
-                {/* ── Numbers ── */}
-                <Reveal className={styles.grid3}>
-                    {STATS.map((stat) => (
-                        <div key={stat.label} className={styles.stat} data-glass="thin">
-                            <strong>{stat.value}</strong>
-                            <span>{stat.label}</span>
-                        </div>
-                    ))}
-                </Reveal>
-
                 {/* ── Features ── */}
                 <section id="features" className={styles.section}>
                     <SectionHead eyebrow="Features" title="Everything your trip needs." />
@@ -278,21 +255,6 @@ export default function LandingPage() {
                     </div>
                 </section>
 
-                {/* ── Voices ── */}
-                <section className={styles.section}>
-                    <SectionHead eyebrow="Loved by friends" title="People who stopped doing the math." />
-                    <div className={styles.grid2}>
-                        {VOICES.map((voice, index) => (
-                            <Reveal key={voice.name} delay={index * 0.05}>
-                                <figure className={styles.card} data-glass="thin">
-                                    <blockquote className={styles.cardText}>&ldquo;{voice.text}&rdquo;</blockquote>
-                                    <figcaption className={styles.voice}><strong>{voice.name}</strong>{voice.role}</figcaption>
-                                </figure>
-                            </Reveal>
-                        ))}
-                    </div>
-                </section>
-
                 {/* ── Questions ── */}
                 <section id="faq" className={styles.section}>
                     <SectionHead eyebrow="FAQ" title="Common questions." />
@@ -306,12 +268,12 @@ export default function LandingPage() {
                     <section className={styles.cta} data-glass="accent">
                         <Sparkles size={32} />
                         <h2 className={styles.ctaTitle}>Ready to split smarter?</h2>
-                        <p className={styles.ctaText}>Join thousands who have permanently eliminated the awkward &ldquo;you owe me&rdquo; conversation.</p>
+                        <p className={styles.ctaText}>No more awkward &ldquo;you owe me&rdquo; conversations.</p>
                         <Link href="/register" className={styles.btn} data-glass="clear">
                             Get Started Free
                             <ArrowRight size={18} />
                         </Link>
-                        <p className={styles.ctaNotes}><span>Free forever</span><span>Works offline</span><span>Install as PWA</span></p>
+                        <p className={styles.ctaNotes}><span>Free</span><span>No ads</span><span>iPhone, Android and web</span></p>
                     </section>
                 </Reveal>
             </main>
