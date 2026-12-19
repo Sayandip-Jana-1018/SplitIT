@@ -190,6 +190,8 @@ export function ListeningPanel({ finalText, interimText, onDone }: ListeningPane
                 lineHeight: 1.6, marginTop: 4,
             }}>
                 💡 &quot;Split 300 among Sneh and Ankit&quot; or &quot;423 custom, 234 to Sneh, rest to Ankit&quot;
+                <br />
+                Google’s AI reads what you say, with your group’s names.
             </p>
         </motion.div>
     );

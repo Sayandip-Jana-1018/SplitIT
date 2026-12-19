@@ -86,6 +86,28 @@ describe('your data and your account, from the phone', () => {
         expect(data.groups.memberships).toHaveLength(1);
     });
 
+    it('includes your repeats, messages and phones, and nothing that could sign in as you', async () => {
+        const asha = await person('Asha');
+        const { group } = await groupOf(asha, [await person('Ravi')]);
+        await prisma.user.update({ where: { id: asha.id }, data: { password: 'a-password-hash' } });
+        await prisma.recurringExpense.create({ data: { userId: asha.id, title: 'Rent', amount: 900_000, every: 'month', startsOn: '2026-12-01', nextOn: '2027-01-01' } });
+        await prisma.groupMessage.create({ data: { groupId: group.id, senderId: asha.id, content: 'Who is driving?' } });
+        await prisma.chatMessage.create({ data: { userId: asha.id, role: 'user', content: 'Who owes me?' } });
+        await prisma.webPushSubscription.create({ data: { userId: asha.id, endpoint: 'https://push.example.test/1', p256dh: 'a-key', auth: 'a-push-secret', userAgent: 'Safari' } });
+        await prisma.account.create({ data: { userId: asha.id, type: 'oauth', provider: 'google', providerAccountId: 'g-1', access_token: 'a-google-token' } });
+        const galaxy = await phone(asha, 'Galaxy');
+
+        const text = await (await exportRoute.GET(get(galaxy.headers, '/api/v1/me/export'))).text();
+        const data = JSON.parse(text);
+
+        expect(data.user.signsInWith).toEqual(['google']);
+        expect(data.finances.recurringExpenses).toMatchObject([{ title: 'Rent', every: 'month' }]);
+        expect(data.messages.groups).toMatchObject([{ content: 'Who is driving?', group: { name: 'Goa' } }]);
+        expect(data.messages.assistant).toMatchObject([{ content: 'Who owes me?' }]);
+        expect(data.signedInOn).toMatchObject({ phones: [{ name: 'Galaxy' }], browsersWithNotifications: [{ userAgent: 'Safari' }] });
+        for (const secret of ['a-password-hash', 'a-push-secret', 'a-google-token']) expect(text).not.toContain(secret);
+    });
+
     it('refuses to close an account that owes or is owed, then closes it once square, phones and all', async () => {
         const asha = await person('Asha');
         const ravi = await person('Ravi');

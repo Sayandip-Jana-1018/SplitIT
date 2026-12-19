@@ -198,6 +198,9 @@ function Choose({ onPick }: { onPick: (from: 'camera' | 'photos') => void }) {
                 <Text variant="label" tone="secondary">
                     Flat, in good light, with the total in the photo. SplitIT reads every item, the taxes and the total.
                 </Text>
+                <Text variant="caption" tone="secondary">
+                    The photo goes to Google’s AI to be read.
+                </Text>
             </GlassSurface>
             <GlassButton kind="accent" contentStyle={{ height: 56, flexDirection: 'row', gap: 10 }} accessibilityLabel="Take a photo of the bill" onPress={() => onPick('camera')}>
                 <Camera size={20} color={tokens.onAccent} strokeWidth={2.4} />

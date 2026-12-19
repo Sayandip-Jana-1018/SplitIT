@@ -49,3 +49,22 @@ test('a page that needs an account sends a visitor to sign in, and back again af
     await expect(page).toHaveURL(/\/login\?callbackUrl=%2Fsettlements/);
     await signIn(page, chitra, /\/settlements$/);
 });
+
+test('anyone can read what SplitIT keeps and how to leave, before having an account', async ({ browser }) => {
+    const page = await newPhone(browser);
+    await page.goto('/register');
+    await page.getByRole('link', { name: 'Privacy' }).click();
+    await expect(page.getByRole('heading', { name: 'Your privacy', level: 1 })).toBeVisible();
+
+    const others = page.getByRole('navigation', { name: 'About SplitIT' });
+    await others.getByRole('link', { name: 'Terms' }).click();
+    await expect(page.getByRole('heading', { name: 'Terms of use', level: 1 })).toBeVisible();
+    await others.getByRole('link', { name: 'Contact' }).click();
+    await expect(page.getByRole('link', { name: /@/ })).toHaveAttribute('href', /^mailto:/);
+    await others.getByRole('link', { name: 'Delete account' }).click();
+    await expect(page.getByRole('heading', { name: 'What is erased' })).toBeVisible();
+
+    // Its button leads to settings, by way of signing in.
+    await page.getByRole('link', { name: 'Open settings' }).click();
+    await expect(page).toHaveURL(/\/login\?callbackUrl=%2Fsettings/);
+});

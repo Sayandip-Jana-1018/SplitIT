@@ -14,6 +14,7 @@ import { useLook } from '~/theme/ThemeProvider';
 import { Field, type FieldRef } from '~/ui/Field';
 import { GlassButton } from '~/ui/GlassButton';
 import { Header } from '~/ui/Header';
+import { AgreeNote } from '~/ui/Legal';
 import { PasswordField } from '~/ui/PasswordField';
 import { ProviderButtons } from '~/ui/ProviderButtons';
 import { Screen } from '~/ui/Screen';
@@ -107,6 +108,7 @@ export default function SignIn() {
                     await auth.startDemo();
                     enterApp();
                 }))}
+                <AgreeNote />
             </View>
         </Screen>
     );

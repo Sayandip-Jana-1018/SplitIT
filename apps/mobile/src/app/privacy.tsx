@@ -15,6 +15,7 @@ import { EmptyState } from '~/ui/EmptyState';
 import { Field } from '~/ui/Field';
 import { GlassButton } from '~/ui/GlassButton';
 import { Header } from '~/ui/Header';
+import { LegalLinks } from '~/ui/Legal';
 import { Screen } from '~/ui/Screen';
 import { Text } from '~/ui/Text';
 import { useToast } from '~/ui/Toast';
@@ -31,6 +32,7 @@ export default function Privacy() {
             <Screen tabBar={false}>
                 <Header title="Privacy and data" />
                 <EmptyState emoji="🔒" title="Nothing kept about you" hint="The demo’s people and money are made up and stay on this phone. Sign in, and your data can be exported or deleted here." />
+                <LegalLinks />
             </Screen>
         );
     }
@@ -64,9 +66,17 @@ export default function Privacy() {
             <Header title="Privacy and data" />
 
             <GlassSurface style={{ padding: 18, gap: 12, alignItems: 'center' }}>
+                <Text variant="heading">How SplitIT uses it</Text>
+                <Text variant="caption" tone="secondary" style={{ maxWidth: 300 }}>
+                    What it keeps and why, who else handles it, and who to ask.
+                </Text>
+                <LegalLinks />
+            </GlassSurface>
+
+            <GlassSurface style={{ padding: 18, gap: 12, alignItems: 'center' }}>
                 <Text variant="heading">Your data</Text>
                 <Text variant="caption" tone="secondary" style={{ maxWidth: 300 }}>
-                    Your profile, groups, expenses, payments, contacts and recent notifications, as one file to keep or send.
+                    Everything SplitIT holds about you, as one file to keep or send. Receipt photos open from your expenses.
                 </Text>
                 <GlassButton kind="thin" disabled={busy !== null} style={{ alignSelf: 'stretch' }} contentStyle={{ height: 48, flexDirection: 'row', gap: 8 }} onPress={() => void exportIt()}>
                     <Download size={18} color={tokens.fg} strokeWidth={2.2} />

@@ -162,6 +162,25 @@
     color: var(--accent-strong);
 }
 
+/* What continuing means, small print by its size and place only: it must still read easily. */
+.agree {
+    max-width: 320px;
+    margin: 0 auto;
+    font-size: 12.5px;
+    line-height: 1.55;
+    color: var(--fg-tertiary);
+    text-align: center;
+    text-wrap: balance;
+}
+
+.agree a {
+    font-weight: 600;
+    color: var(--accent-strong);
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 3px;
+}
+
 .actions {
     display: flex;
     flex-direction: column;

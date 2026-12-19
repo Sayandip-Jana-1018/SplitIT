@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useRef, useState, type ReactNode } from 'react';
+import Link from 'next/link';
 import useSWR from 'swr';
 import { signIn } from 'next-auth/react';
 import { motion } from 'framer-motion';
@@ -8,6 +9,7 @@ import { Eye, EyeOff } from 'lucide-react';
 import BrandMark from '@/components/ui/BrandMark';
 import Navbar from '@/components/ui/Navbar';
 import { Spinner } from '@/components/ui/kit';
+import { MIN_AGE } from '@/lib/legal';
 import { HOME_PATH, returnPath } from '@/lib/returnTo';
 import { cn } from '@/lib/utils';
 import styles from './auth.module.css';
@@ -88,6 +90,15 @@ export function AuthCard({
             {children}
             {footer && <p className={styles.footer}>{footer}</p>}
         </motion.section>
+    );
+}
+
+/** Under sign-in and sign-up: either can make an account (a first "Continue with Google" does). */
+export function AgreeNote() {
+    return (
+        <p className={styles.agree}>
+            By continuing you agree to the <Link href="/terms">Terms</Link> and confirm you’re {MIN_AGE} or older. <Link href="/privacy">Privacy</Link> says what SplitIT keeps.
+        </p>
     );
 }
 

@@ -435,7 +435,8 @@ export async function addDue(now = new Date(), scope?: { userId: string }): Prom
     const today = istDateKey(now);
     try {
         const rows = await prisma.recurringExpense.findMany({
-            where: { nextOn: { lte: today }, pausedAt: null, ...(scope ? visibleTo(scope.userId) : {}) },
+            // Only for accounts that are still there: one deleted before deletion took its repeats along kept them.
+            where: { nextOn: { lte: today }, pausedAt: null, user: { email: { not: null } }, ...(scope ? visibleTo(scope.userId) : {}) },
             include: INCLUDE,
             orderBy: { nextOn: 'asc' },
             take: BATCH,

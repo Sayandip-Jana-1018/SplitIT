@@ -1,4 +1,4 @@
-import { deleteAccount } from '@/lib/accountDeletion';
+import { deleteAccount, eraseFromActivityLog } from '@/lib/accountDeletion';
 import { prisma } from '@/lib/db';
 import { logger } from '@/lib/logger';
 import { RECEIPTS_BUCKET } from '@/lib/receiptUrl';
@@ -11,7 +11,12 @@ import { removeAvatars } from '@/lib/storage';
  * (docs/mobile/ROADMAP.md, Phase 4 step 5).
  */
 
-/** Everything the app holds about you, as one JSON document. Null when the account isn't there. */
+/**
+ * Everything the app holds about you, as one JSON document. Null when the account isn't there.
+ * The privacy page (src/app/(legal)/privacy) says so too: a new kind of personal record goes in here,
+ * on that page, and in src/lib/accountDeletion.ts. Receipt photos aren't in it (they open from the
+ * receipts page), nor is anything that would let someone sign in as you.
+ */
 export async function exportAccount(userId: string) {
     const user = await prisma.user.findUnique({
         where: { id: userId },
@@ -26,9 +31,12 @@ export async function exportAccount(userId: string) {
             // Whose invite brought you, and how you like your points shown (Phase 7 step 3).
             invitedBy: { select: { name: true } },
             progress: true,
+            // How you sign in, besides a password: "google", "github".
+            accounts: { select: { provider: true } },
         },
     });
     if (!user) return null;
+    const { accounts, ...profile } = user;
 
     const [
         memberships,
@@ -41,6 +49,13 @@ export async function exportAccount(userId: string) {
         contacts,
         notifications,
         personalExpenses,
+        recurringExpenses,
+        groupMessages,
+        assistantChat,
+        phones,
+        browsers,
+        invitations,
+        activity,
     ] = await Promise.all([
         prisma.groupMember.findMany({
             where: { userId: user.id },
@@ -73,10 +88,12 @@ export async function exportAccount(userId: string) {
             select: {
                 id: true,
                 title: true,
+                description: true,
                 amount: true,
                 category: true,
                 method: true,
                 splitType: true,
+                date: true,
                 createdAt: true,
                 deletedAt: true,
                 trip: {
@@ -121,6 +138,9 @@ export async function exportAccount(userId: string) {
                 amount: true,
                 status: true,
                 method: true,
+                note: true,
+                utrNumber: true,
+                paidAt: true,
                 createdAt: true,
                 to: { select: { id: true, name: true } },
                 trip: {
@@ -140,6 +160,9 @@ export async function exportAccount(userId: string) {
                 amount: true,
                 status: true,
                 method: true,
+                note: true,
+                utrNumber: true,
+                paidAt: true,
                 createdAt: true,
                 from: { select: { id: true, name: true } },
                 trip: {
@@ -171,22 +194,42 @@ export async function exportAccount(userId: string) {
                 createdAt: true,
             },
             orderBy: { createdAt: 'desc' },
-            take: 100,
         }),
         // Money that was only yours (Phase 6 step 3).
         prisma.personalExpense.findMany({
             where: { userId: user.id },
-            select: { id: true, title: true, amount: true, category: true, date: true, note: true, createdAt: true },
+            select: { id: true, title: true, amount: true, category: true, date: true, note: true, reference: true, createdAt: true },
             orderBy: { date: 'desc' },
         }),
+        prisma.recurringExpense.findMany({
+            where: { userId: user.id },
+            select: { id: true, title: true, amount: true, category: true, every: true, startsOn: true, nextOn: true, pausedAt: true, createdAt: true, group: { select: { id: true, name: true } } },
+            orderBy: { createdAt: 'desc' },
+        }),
+        prisma.groupMessage.findMany({
+            where: { senderId: user.id },
+            select: { id: true, type: true, content: true, createdAt: true, group: { select: { id: true, name: true } } },
+            orderBy: { createdAt: 'desc' },
+        }),
+        prisma.chatMessage.findMany({ where: { userId: user.id }, select: { role: true, content: true, createdAt: true }, orderBy: { createdAt: 'desc' } }),
+        prisma.device.findMany({ where: { userId: user.id }, select: { platform: true, name: true, appVersion: true, createdAt: true, lastSeenAt: true }, orderBy: { lastSeenAt: 'desc' } }),
+        prisma.webPushSubscription.findMany({ where: { userId: user.id }, select: { userAgent: true, createdAt: true, lastSeenAt: true }, orderBy: { lastSeenAt: 'desc' } }),
+        prisma.groupInvitation.findMany({
+            where: { OR: [{ inviterId: user.id }, { inviteeId: user.id }] },
+            select: { status: true, createdAt: true, group: { select: { id: true, name: true } }, inviter: { select: { id: true, name: true } }, invitee: { select: { id: true, name: true } } },
+            orderBy: { createdAt: 'desc' },
+        }),
+        // What you changed and when; what each change was is in the group's own history.
+        prisma.auditLog.findMany({ where: { userId: user.id }, select: { action: true, entityType: true, entityId: true, createdAt: true }, orderBy: { createdAt: 'desc' } }),
     ]);
 
     return {
         exportedAt: new Date().toISOString(),
-        user,
+        user: { ...profile, signsInWith: accounts.map((account) => account.provider) },
         groups: {
             memberships,
             owned: ownedGroups,
+            invitations,
         },
         finances: {
             transactionsPaid,
@@ -195,15 +238,20 @@ export async function exportAccount(userId: string) {
             settlementsTo,
             budgets,
             personalExpenses,
+            recurringExpenses,
         },
         contacts,
+        messages: { groups: groupMessages, assistant: assistantChat },
         notifications,
+        signedInOn: { phones, browsersWithNotifications: browsers },
+        activity,
     };
 }
 
 /**
  * Closes the account (src/lib/accountDeletion.ts: refused with why while you owe or are owed), ends
- * every session on this server at once, and removes your profile photos. Throws DeletionRefused.
+ * every session on this server at once, and removes your profile photos and your name from the
+ * activity log. Throws DeletionRefused.
  */
 export async function closeAccount(userId: string) {
     const outcome = await deleteAccount(userId);
@@ -213,6 +261,11 @@ export async function closeAccount(userId: string) {
     } catch (error) {
         // The account is gone either way; a photo left behind is logged to clear by hand.
         logger.warn('Could not remove the profile photos of a deleted account', { err: error });
+    }
+    try {
+        await eraseFromActivityLog(userId);
+    } catch (error) {
+        logger.error('Could not take a deleted account’s name out of the activity log', { err: error, userId });
     }
     return outcome;
 }

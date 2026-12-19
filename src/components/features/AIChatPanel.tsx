@@ -226,7 +226,7 @@ export default function AIChatPanel({
                                     </motion.div>
                                     <h3 className={styles.welcomeTitle}>How can I help?</h3>
                                     <p className={styles.welcomeText}>
-                                        Ask about balances, spending or settling up — answers come from your live SplitIT data.
+                                        Ask about balances, spending or settling up. Your question and your groups’ names and balances go to Google’s AI to answer it.
                                     </p>
                                     <div className={styles.suggestions}>
                                         {SUGGESTIONS.map((suggestion, index) => (

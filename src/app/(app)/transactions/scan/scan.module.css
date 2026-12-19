@@ -163,9 +163,11 @@
     align-items: center;
     justify-content: center;
     gap: 6px;
-    font-size: 12px;
-    color: var(--fg-muted);
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: var(--fg-secondary);
     text-align: center;
+    text-shadow: var(--ink-on-wall-shadow);
 }
 
 .privacy svg {

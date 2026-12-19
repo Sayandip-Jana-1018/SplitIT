@@ -14,6 +14,7 @@ import {
     LogOut,
     MonitorSmartphone,
     PencilLine,
+    ShieldCheck,
     Smartphone,
     Sparkles,
     Sprout,
@@ -362,6 +363,13 @@ export default function SettingsPage() {
                                     subtitle="Download everything as a JSON file"
                                     trailing={exporting ? <Spinner size={16} /> : undefined}
                                     chevron={!exporting}
+                                />
+                                <ListRow
+                                    href="/privacy"
+                                    leading={<IconTile tone="neutral"><ShieldCheck size={18} /></IconTile>}
+                                    title="Privacy, terms and contact"
+                                    subtitle="What SplitIT keeps, and who to ask"
+                                    chevron
                                 />
                                 <ListRow
                                     onClick={() => setSheet('sessions')}

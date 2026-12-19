@@ -19,6 +19,9 @@ import { formatCurrency } from '@/lib/utils';
  * answers could disagree with the app. Each question uses one of the person's
  * daily assistant allowance (lib/aiQuota.ts); without a Gemini key, or when
  * Gemini is busy, a short answer is built from the same data here.
+ *
+ * Neither the question nor the answer is saved: they were until 2026-12-20, and
+ * nothing ever read them back. The privacy page says so (src/app/(legal)/privacy).
  */
 
 const ChatSchema = z.object({ message: z.string().trim().min(1).max(1_000) });
@@ -194,15 +197,6 @@ export async function POST(req: Request) {
         } else {
             reply = localAnswer();
         }
-
-        try {
-            await prisma.chatMessage.createMany({
-                data: [
-                    { userId: user.id, role: 'user', content: message },
-                    { userId: user.id, role: 'assistant', content: reply },
-                ],
-            });
-        } catch { /* history is a convenience */ }
 
         return NextResponse.json({ reply });
     } catch (error) {

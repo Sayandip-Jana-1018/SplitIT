@@ -11,6 +11,7 @@ import { useLook } from '~/theme/ThemeProvider';
 import { Field, type FieldRef } from '~/ui/Field';
 import { GlassButton } from '~/ui/GlassButton';
 import { Header } from '~/ui/Header';
+import { AgreeNote } from '~/ui/Legal';
 import { PasswordField } from '~/ui/PasswordField';
 import { ProviderButtons } from '~/ui/ProviderButtons';
 import { Screen } from '~/ui/Screen';
@@ -74,6 +75,7 @@ export default function SignUp() {
                         {busy ? 'Creating…' : 'Create account'}
                     </Text>
                 </GlassButton>
+                <AgreeNote />
             </View>
 
             <View style={{ flexDirection: 'row', gap: 6, justifyContent: 'center' }}>

@@ -18,6 +18,7 @@ import { useLook } from '~/theme/ThemeProvider';
 import { Avatar } from '~/ui/Avatar';
 import { GlassButton, tap } from '~/ui/GlassButton';
 import { Header } from '~/ui/Header';
+import { openPage } from '~/ui/Legal';
 import { rupees } from '~/ui/money';
 import { Screen } from '~/ui/Screen';
 import { Sheet } from '~/ui/Sheet';
@@ -29,7 +30,6 @@ interface Row {
     icon: LucideIcon;
     label: string;
     onPress: () => void;
-    soon?: boolean;
     /** A word on the right, such as On or Off. */
     detail?: string;
 }
@@ -82,7 +82,7 @@ export default function Profile() {
         { icon: LayoutGrid, label: 'Widget and tile', onPress: () => router.push('/widget'), detail: widgetAvailable ? ((widgetStatus()?.placed ?? 0) > 0 ? 'On' : undefined) : 'Android' },
         { icon: ShieldCheck, label: 'Privacy and data', onPress: () => router.push('/privacy') },
         { icon: Download, label: 'App updates', onPress: () => void updates.checkNow(), detail: updates.checking ? 'Checking…' : 'Check' },
-        { icon: CircleHelp, label: 'Help', onPress: soon('Help arrives before the store release'), soon: true },
+        { icon: CircleHelp, label: 'Help and contact', onPress: () => openPage('/contact') },
         ...(signedIn ? [] : [{ icon: RotateCcw, label: 'Start the demo over', onPress: () => setAsking('restart') }]),
     ];
 
@@ -161,9 +161,9 @@ export default function Profile() {
                                 <Text variant="label" align="left" style={{ flex: 1 }}>
                                     {row.label}
                                 </Text>
-                                {row.soon || row.detail ? (
+                                {row.detail ? (
                                     <Text variant="caption" tone={row.detail === 'On' ? 'accent' : 'muted'} weight={row.detail === 'On' ? 'bold' : undefined}>
-                                        {row.detail ?? 'Soon'}
+                                        {row.detail}
                                     </Text>
                                 ) : null}
                                 <ChevronRight size={18} color={tokens.muted} />

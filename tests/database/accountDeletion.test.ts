@@ -1,6 +1,7 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { prisma } from '@/lib/db';
 import { loadGroupLedger } from '@/lib/ledger';
+import { addDue } from '@/lib/services/recurring';
 import { emptyDatabase, expense, groupOf, person, sessionOf } from './fixtures';
 
 const { auth, removeAvatars } = vi.hoisted(() => ({ auth: vi.fn(), removeAvatars: vi.fn() }));
@@ -73,6 +74,56 @@ describe('deleting an account', () => {
         expect((await prisma.group.findUniqueOrThrow({ where: { id: shared.group.id } })).ownerId).toBe(carol.id);
         expect((await prisma.groupMember.findFirstOrThrow({ where: { groupId: shared.group.id, userId: carol.id } })).role).toBe('admin');
         expect((await prisma.group.findUniqueOrThrow({ where: { id: alone.group.id } })).deletedAt).not.toBeNull();
+    });
+
+    it('takes their repeats and emailed codes along, so nothing is added to an account nobody has', async () => {
+        const [alice, bob] = [await person('Alice'), await person('Bob')];
+        const { group } = await groupOf(alice, [bob]);
+        const due = { amount: 50_000, every: 'month', startsOn: '2026-01-01', nextOn: '2026-01-01' };
+        await prisma.recurringExpense.create({ data: { ...due, userId: bob.id, title: 'Gym' } });
+        await prisma.recurringExpense.create({ data: { ...due, userId: bob.id, groupId: group.id, title: 'Wi-Fi' } });
+        await prisma.authCode.create({ data: { purpose: 'sign_in', email: bob.email, codeHash: 'a-code', expiresAt: new Date() } });
+
+        expect((await deleteAs(bob)).status).toBe(200);
+
+        expect(await prisma.recurringExpense.count()).toBe(0);
+        expect(await prisma.authCode.count()).toBe(0);
+        // One left by an account deleted before this: it stays still.
+        await prisma.recurringExpense.create({ data: { ...due, userId: bob.id, title: 'Old gym' } });
+        await addDue(new Date('2026-02-02T06:30:00Z'));
+        expect(await prisma.personalExpense.count()).toBe(0);
+    });
+
+    it('takes their name out of the activity log, and nobody else’s', async () => {
+        const [alice, bob] = [await person('Alice'), await person('Bob')];
+        const { group } = await groupOf(alice, [bob]);
+        const log = (entityType: string, entityId: string, details: object, action = 'update', userId = alice.id) =>
+            prisma.auditLog.create({ data: { userId, action, entityType, entityId, details } });
+        const shares = [{ userId: alice.id, userName: 'Alice', amount: 100 }, { userId: bob.id, userName: 'Bob', amount: 100 }];
+        const expenseEntry = await log('transaction', 'an-expense', {
+            before: null,
+            after: { title: 'Dinner with Bob', payerId: bob.id, payerName: 'Bob', splits: shares },
+        });
+        const paymentEntry = await log('settlement', 'a-payment', { after: { fromId: bob.id, fromName: 'Bob', toId: alice.id, toName: 'Alice' } });
+        // Added by name first, then claimed: the earlier id is his too.
+        const added = await log('group_member', 'placeholder-of-bob', { groupId: group.id, name: 'Bobby', placeholder: true }, 'create');
+        const claimed = await log('group_member', 'placeholder-of-bob', { claimedPlaceholder: 'Bobby', groupIds: [group.id] }, 'update', bob.id);
+        const early = await log('transaction', 'an-early-expense', { after: { payerId: 'placeholder-of-bob', payerName: 'Bobby', splits: [] } });
+        const others = await log('group', group.id, { groupId: group.id, name: 'Goa' });
+
+        expect((await deleteAs(bob)).status).toBe(200);
+
+        const details = async (row: { id: string }) => (await prisma.auditLog.findUniqueOrThrow({ where: { id: row.id } })).details;
+        expect(await details(expenseEntry)).toEqual({
+            before: null,
+            // A title is the group's own words, and stays as it was written.
+            after: { title: 'Dinner with Bob', payerId: bob.id, payerName: 'Deleted user', splits: [shares[0], { ...shares[1], userName: 'Deleted user' }] },
+        });
+        expect(await details(paymentEntry)).toMatchObject({ after: { fromName: 'Deleted user', toName: 'Alice' } });
+        expect(await details(added)).toMatchObject({ name: 'Deleted user' });
+        expect(await details(claimed)).toMatchObject({ claimedPlaceholder: 'Deleted user' });
+        expect(await details(early)).toMatchObject({ after: { payerName: 'Deleted user' } });
+        expect(await details(others)).toEqual({ groupId: group.id, name: 'Goa' });
     });
 
     it('frees the address: the same email can sign up again as a new account', async () => {

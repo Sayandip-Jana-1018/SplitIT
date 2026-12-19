@@ -22,6 +22,7 @@ import { type IconType } from 'react-icons';
 import { FaGithub, FaInstagram, FaLinkedin, FaXTwitter } from 'react-icons/fa6';
 import Navbar from '@/components/ui/Navbar';
 import BrandMark from '@/components/ui/BrandMark';
+import { LEGAL_PAGES } from '@/lib/legal';
 import styles from './landing.module.css';
 
 const BRANDS = ['Google Pay', 'PhonePe', 'Paytm', 'CRED', 'HDFC', 'SBI', 'ICICI', 'Axis Bank'];
@@ -53,10 +54,10 @@ const STATS = [
 ];
 
 const FEATURES: { icon: LucideIcon; title: string; desc: string }[] = [
-    { icon: Zap, title: 'Silent Auto-Capture', desc: 'Connect your SMS or UPI notifications. Whenever you make a payment for the trip, SplitIT reads the alert and logs the expense instantly.' },
+    { icon: Zap, title: 'Silent Auto-Capture', desc: 'On Android, SplitIT can read your payment alerts on the phone itself and offer each one as an expense. You decide what to add.' },
     { icon: BarChart3, title: 'Stunning Analytics', desc: 'Visualize your spending across categories, view historical trends, and see exactly where the budget went.' },
     { icon: WifiOff, title: 'Offline Capable PWA', desc: 'Install SplitIT directly to your home screen. It works natively even without an internet connection on a hike.' },
-    { icon: ShieldCheck, title: 'Privacy First Infrastructure', desc: 'Your financial data stays yours. SplitIT relies on localized Edge networking and strict row-level security. No ads, no trackers.' },
+    { icon: ShieldCheck, title: 'Private by Design', desc: 'Your groups see only what’s in that group. No ads, no trackers, and you can download or delete your data whenever you like.' },
 ];
 
 const VOICES = [
@@ -68,8 +69,8 @@ const VOICES = [
 
 const QUESTIONS = [
     { q: 'Is SplitIT really completely free?', a: "Yes. SplitIT is a side-project originally built to solve my own friend group's annoyances. There are no paywalls, premium tiers, or hidden fees." },
-    { q: 'How does Auto-Capture work?', a: 'AutoCapture parses UPI SMS alerts strictly on your device. We use machine learning to identify the merchant and amount, logging it instantly without needing your bank login.' },
-    { q: 'Is my financial data safe?', a: 'Absolutely. All receipt parsing happens on the device where possible, and we do not sell your transaction data to advertisers. Your data remains completely yours.' },
+    { q: 'How does Auto-Capture work?', a: 'In the Android app, SplitIT reads payment notifications on your phone, finds the amount and who it was with, and offers them to you to add. The alert’s text never leaves your phone, and it never needs your bank login.' },
+    { q: 'Is my financial data safe?', a: 'Everything travels encrypted, only your group sees its expenses, and your data is never sold. AI scan, voice and the assistant send what you give them to Google; on-device scanning doesn’t. The Privacy page below has the details.' },
     { q: 'Does it work without the internet?', a: 'Yes! SplitIT is a Progressive Web App (PWA). You can install it to your home screen, log expenses offline on a mountain, and it will sync once you reconnect.' },
 ];
 
@@ -321,6 +322,9 @@ export default function LandingPage() {
                     <a href="#features">Features</a>
                     <a href="#how-it-works">How it Works</a>
                     <a href="#faq">FAQ</a>
+                </nav>
+                <nav className={styles.footerLinks} aria-label="About SplitIT">
+                    {LEGAL_PAGES.map((page) => <Link key={page.href} href={page.href}>{page.label}</Link>)}
                 </nav>
                 <div className={styles.socials}>
                     {SOCIALS.map((social) => {

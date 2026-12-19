@@ -9,14 +9,7 @@ import { Lock, Mail, MailCheck, RotateCcw, User, UserPlus } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Notice } from '@/components/ui/kit';
-import {
-    AuthCard,
-    PasswordStrength,
-    PasswordToggle,
-    SocialSignIn,
-    apiErrorMessage,
-    safeCallbackUrl,
-} from '@/components/auth/AuthKit';
+import { AgreeNote, apiErrorMessage, AuthCard, PasswordStrength, PasswordToggle, safeCallbackUrl, SocialSignIn } from '@/components/auth/AuthKit';
 import styles from '@/components/auth/auth.module.css';
 import { PASSWORD_MIN_CHARS, passwordProblem } from '@/lib/password';
 import { authHref } from '@/lib/returnTo';
@@ -175,6 +168,7 @@ function RegisterForm() {
                     Create account
                 </Button>
             </form>
+            <AgreeNote />
         </AuthCard>
     );
 }

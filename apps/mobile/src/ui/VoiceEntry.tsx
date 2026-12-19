@@ -146,7 +146,7 @@ export function VoiceButton({ group, onHeard, enabled }: { group: VoiceGroup; on
             <GlassButton kind="thin" contentStyle={{ width: 42, height: 42 }} accessibilityLabel="Say the expense" onPress={() => void start()}>
                 <Mic size={19} color={tokens.fg} strokeWidth={2.2} />
             </GlassButton>
-            <Sheet open={stage.kind !== 'closed'} onClose={close} title={stage.kind === 'understanding' ? 'Understanding…' : 'Say the expense'} hint={stage.kind === 'listening' ? 'Like: dinner 1,200 split with Ravi and Meera, paid by me' : undefined}>
+            <Sheet open={stage.kind !== 'closed'} onClose={close} title={stage.kind === 'understanding' ? 'Understanding…' : 'Say the expense'} hint={stage.kind === 'listening' ? 'Like: dinner 1,200 split with Ravi and Meera, paid by me. Google’s AI hears it, with your group’s names.' : undefined}>
                 {stage.kind === 'listening' ? (
                     <View style={{ alignItems: 'center', gap: 16, paddingVertical: 8 }} accessibilityLiveRegion="polite">
                         <View

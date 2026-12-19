@@ -442,8 +442,8 @@ function ScanReceipt() {
                         <p className={styles.privacy}>
                             <ShieldCheck size={13} />
                             {mode === 'basic'
-                                ? 'On-device mode never uploads your image.'
-                                : 'AI scan sends the image securely for processing.'}
+                                ? 'On-device mode reads the photo here. It’s uploaded only when you go on to add the expense.'
+                                : 'AI scan sends the photo to Google’s AI to read. On-device mode doesn’t.'}
                         </p>
                     </motion.div>
                 )}

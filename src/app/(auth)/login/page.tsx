@@ -9,7 +9,7 @@ import { Lock, LogIn, Mail } from 'lucide-react';
 import Button from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Notice } from '@/components/ui/kit';
-import { AuthCard, PasswordToggle, SocialSignIn, authErrorMessage, safeCallbackUrl } from '@/components/auth/AuthKit';
+import { AgreeNote, AuthCard, authErrorMessage, PasswordToggle, safeCallbackUrl, SocialSignIn } from '@/components/auth/AuthKit';
 import styles from '@/components/auth/auth.module.css';
 import { authHref } from '@/lib/returnTo';
 
@@ -102,6 +102,7 @@ function LoginForm() {
                     Sign in
                 </Button>
             </form>
+            <AgreeNote />
         </AuthCard>
     );
 }
