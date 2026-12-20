@@ -10,7 +10,12 @@
 #    machines (a native build would hold the laptop's CPU at full load for 15-25 minutes, and with
 #    one fan it can't take that heat) and published as a GitHub release "app-v<run>", with
 #    latest.json beside it. Installed apps read that file and offer the new build (newBuild.ts).
-#    Running this workflow by hand always builds one.
+#    Running this workflow by hand always builds one; with "publish" off it is a trial, kept with
+#    the run for 30 days and offered to nobody, and no over-the-air update goes out either.
+#
+# Before a build is offered to anyone, it must pass two checks: scripts/checkApk.mjs (its size, and
+# no picture or font lost) and scripts/tryApk.sh (it opens on an Android 14 emulator and the demo
+# shows Home, Profile, Settle up, a new expense, Insights, Appearance and Groups).
 #
 # The APK is signed with SplitIT's own release key (since 29 November; apps/mobile/plugins/
 # withReleaseSigning.js), from the ANDROID_KEYSTORE_BASE64 and ANDROID_KEYSTORE_PASSWORD secrets.
@@ -21,6 +26,11 @@ name: App APK
 
 on:
   workflow_dispatch:
+    inputs:
+      publish:
+        description: Offer it to everyone (off for a trial build)
+        type: boolean
+        default: true
   push:
     branches:
       - feat/app
@@ -135,6 +145,7 @@ jobs:
   update:
     name: Over-the-air update
     needs: runtime
+    if: github.event_name == 'push' || inputs.publish
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -301,6 +312,44 @@ jobs:
             exit 1
           fi
 
+      # Not too big, and none of its pictures or fonts lost (scripts/checkApk.mjs).
+      - name: Check what the APK holds
+        run: |
+          set -o pipefail # or the check's failure would be lost in the pipe
+          aapt2="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)aapt2"
+          keep="$(find android/app/build/generated -path '*/raw/keep.xml' | head -1)"
+          node scripts/checkApk.mjs android/app/build/outputs/apk/release/app-release.apk "$aapt2" "$keep" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # The emulator translates the APK's 64-bit ARM code. Its graphics are drawn in software
+      # ("guest"): of the three modes tried on 21 December, the other two crashed or drew nothing.
+      - name: Start an Android emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules > /dev/null
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          tools="$ANDROID_HOME/cmdline-tools/latest/bin"
+          image="system-images;android-34;google_apis;x86_64"
+          # The tool that makes the phone and the one that runs it look in different folders by default.
+          export ANDROID_AVD_HOME="$HOME/.android/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          (yes || true) | "$tools/sdkmanager" --install "$image" emulator platform-tools > /dev/null
+          echo no | "$tools/avdmanager" create avd -n phone -k "$image" -d pixel_6 > /dev/null
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu guest -memory 3072 -cores 2 > "$RUNNER_TEMP/emulator.log" 2>&1 &
+          timeout 300 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 1; done'
+
+      - name: Open it and walk through the demo
+        timeout-minutes: 10
+        run: bash scripts/tryApk.sh android/app/build/outputs/apk/release/app-release.apk "$RUNNER_TEMP/screens"
+
+      - name: Keep a picture of each screen
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: splitit-screens
+          path: ${{ runner.temp }}/screens
+          retention-days: 30
+          if-no-files-found: ignore
+
       - name: Keep the APK
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -311,6 +360,7 @@ jobs:
 
       # A public release: installed apps read latest.json from the newest one and offer the APK.
       - name: Publish it as a release
+        if: github.event_name == 'push' || inputs.publish
         env:
           GH_TOKEN: ${{ github.token }}
           RUNTIME: ${{ needs.runtime.outputs.runtime }}

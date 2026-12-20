@@ -8,19 +8,19 @@ phases are in [docs/mobile/ROADMAP.md](../../docs/mobile/ROADMAP.md).
 SplitIT installs as an ordinary Android app; it needs no laptop, server or Expo Go once
 installed, and what you add is kept on the phone.
 
-1. **Get the APK.** Every push to `feat/app` that changes the app builds one on GitHub's
-   machines (the workflow `.github/workflows/app-apk.yml`). Open the repository's **Actions**
-   tab, then **App APK**, then the newest green run, and download **splitit-apk** at the bottom
-   (signed in to GitHub). It's a zip holding `app-release.apk`.
+1. **Get the APK** from the newest [release](https://github.com/Sayandip-Jana-1018/SplitIT/releases/latest).
+   GitHub's machines build one (the workflow `.github/workflows/app-apk.yml`) whenever a push to
+   `feat/app` changes the app's native parts.
 2. **Install it.**
-   - **Over USB:** `adb install -r app-release.apk`.
+   - **Over USB:** `adb install -r` and the file's name.
    - **On the phone:** open the APK from Files. Android asks once to allow installs from that app.
-3. **Update it** the same way: a newer build installs over the older one and keeps your data,
-   because each build's number is higher and every build is signed with the same key.
+3. **Updates come to the app.** Changes to its code arrive over the air when it opens. A new build
+   is offered inside the app, and installs over the old one with your data kept.
 
-The build is signed with React Native's standard debug key: fine for your own phone, not for a
-store. Building on the laptop isn't used, because a native build holds the CPU at full load for
-15-25 minutes and the laptop runs with one fan.
+Every release is signed with SplitIT's own key. Building on the laptop isn't used, because a native
+build holds the CPU at full load for 15-25 minutes and the laptop runs with one fan. To try a native
+change first, run the workflow by hand on your branch with **publish** off: the APK is kept with the
+run for 30 days, and nobody is offered it.
 
 ## Run it while building
 
@@ -46,6 +46,16 @@ npx expo export --platform android
 
 The second one bundles the app for Android without a phone, which catches missing imports and
 broken transforms.
+
+## Keep it small
+
+- **Icons** come from `src/ui/icons.ts`, one line for each; lint refuses `lucide-react-native` itself,
+  which would bring all 2,000 of its icons. Font weights are imported one by one in the same way.
+- **Code nothing calls** is left out of the phone's bundle by `leftOut.js`, which says what and why.
+- **The APK** is packed by `plugins/withSmallerApk.js`. Before a build is published,
+  `scripts/checkApk.mjs` lists what it holds, and stops it when it is over its limit or has lost a
+  picture or a font. Then `scripts/tryApk.sh` opens it on an Android emulator and walks through the
+  demo; the run keeps a picture of each screen (**splitit-screens**).
 
 ## How it is laid out
 

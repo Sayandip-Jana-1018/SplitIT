@@ -572,6 +572,15 @@ The phone already keeps every group whole (people, expenses, settlements), so li
     - A test reads the database's own list of tables and fails when a new one about a person is missing from the deletion or the download (`tests/unit/personalData.test.ts`).
     - **To settle before 13 May 2027**, when these rules apply: rule 8(3) asks for personal data and logs to be kept for at least a year, even after an account is deleted, while SplitIT erases at once; the notice for people who already have accounts; and a stored record of each person's consent, which SplitIT doesn't keep. Have a lawyer read the pages then.
 
+3. **A smaller Android app. Built 21 December** (no database change; a new APK, offered in the app):
+    - **The download: 77.2 MB → 36.6 MB.** 55 MB of it was native code stored unpacked inside the APK. It is packed now, and the phone unpacks it once, at install. The cost: the app takes more room on the phone, 104 MB measured on an emulator against 90 for build 79, because the unpacked code sits beside the packed APK. (The Play Store packs downloads itself, so a Play build would turn this off.)
+    - **The JavaScript: 8.9 MB → 6.5 MB**, and every over-the-air update with it. It held all 2,000 Lucide icons for the 76 the app shows (1.9 MB), all 14 font files for 5, Sentry's browser replay and feedback form and its server code, and zod's error messages in 60 languages. Icons now come one by one through `src/ui/icons.ts`, and lint refuses the short way. Found on the way: Sentry's own rule for leaving its parts out of a phone app looks for forward slashes, so on Windows it left out half, and the app crashed as it opened. `leftOut.js` holds the rule now, tested with both kinds of path.
+    - Also gone: pictures and texts nothing uses (mostly from Google's libraries), their translations into 80 languages (the app is in English), and support for moving GIFs and for WebP on Android versions older than the app runs on. Both scanners, Google's text reader and QR reader, stay inside the app, so a bill can still be read with no signal the first time.
+    - **Checks before a build is published:** `scripts/checkApk.mjs` holds the APK under 40 MB and the JavaScript under 7.5 MB, and stops a build that has lost any of its 40 pictures and fonts. Then `scripts/tryApk.sh` opens it on an Android 14 emulator on GitHub's machines, taps into the demo and checks eight screens, keeping a picture of each. A build that doesn't open is never offered.
+    - **Found on the emulator:** build 79 crashes there ("couldn't find libreactnative.so"), because an emulator that translates ARM code can't load code stored unpacked in the APK. Phones load it normally, so build 79 itself is fine. For the same reason, updating from build 79 to this one couldn't be tried there.
+    - Not tried: a real phone. The emulator is Android 14 on Intel, translating ARM.
+    - Trial builds: run the APK workflow by hand with **publish** off. Nobody is offered the result.
+
 **Fixed between steps 2 and 3, 20 December,** after a bill failed to scan in a restaurant and the website kept distorting on an iPhone (no database change; over the air):
 
 - **Why the bill failed.** "The AI is busy": a scan asked two Gemini models one after the other, and Google's queue for the second was full (measured that day: errors, or no answer for 60 seconds). Then "no rupee symbol": reading on the phone has no ₹ in its alphabet, so it came back as ¥, %, F, 7, 2 or 3; SplitIT took the ¥ for Japanese money and threw the total away.
@@ -585,7 +594,7 @@ The phone already keeps every group whole (people, expenses, settlements), so li
 - **Privacy:** what's left is under step 2 above: retention, a notice to existing accounts and consent records, for India's DPDP rules, whose main duties start on 13 May 2027.
 - **Accessibility:** TalkBack, 200% font scale, colour-blind checks.
 - **Failure drills:** no network, server down, slow network, expired session, app killed mid-sync.
-- **Moved here from the loose ends:** the APK's size (77 MB: Skia 14, ML Kit 12, the JavaScript 9) down towards 40 to 45 MB, and error tracking for the website (Sentry, kept apart from its OpenTelemetry setup).
+- **Moved here from the loose ends:** the APK's size (done in step 3: 36.6 MB), and error tracking for the website (Sentry, kept apart from its OpenTelemetry setup).
 - **Also:** English text finalised for translation.
 - **Exit test:** written reports with no high issues open; two weeks of real use with at least 99.5% crash-free sessions; memory under Play's lines.
 - **Advice:** have a lawyer read the privacy text before real launch. I can draft it, but it isn't legal advice.
