@@ -1,6 +1,6 @@
 /** A screen's title, centred, with a way back or a way out on its left and the theme button (or `right`) on its right. */
 import { router } from 'expo-router';
-import { ChevronLeft, X } from 'lucide-react-native';
+import { ChevronLeft, X } from '~/ui/icons';
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import { useLook } from '~/theme/ThemeProvider';

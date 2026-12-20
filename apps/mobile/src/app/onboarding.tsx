@@ -4,7 +4,7 @@
  * always knows where it is on screen.
  */
 import { router } from 'expo-router';
-import { ArrowRight } from 'lucide-react-native';
+import { ArrowRight } from '~/ui/icons';
 import { useState } from 'react';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';

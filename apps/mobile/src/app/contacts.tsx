@@ -4,7 +4,7 @@
  * accept in the app); anyone can be sent a link, to sign up or to join a group. Kept on the
  * server, so this screen needs a connection.
  */
-import { ChevronRight, Link2, Trash2, UserPlus, Users } from 'lucide-react-native';
+import { ChevronRight, Link2, Trash2, UserPlus, Users } from '~/ui/icons';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Pressable, Share, View } from 'react-native';
 import type { Contact } from '@/lib/contract/v1';

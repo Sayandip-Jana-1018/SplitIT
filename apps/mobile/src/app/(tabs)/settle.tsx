@@ -6,7 +6,7 @@
  * you, sending it back when it hasn't arrived, and cash handed to you. A payment you make opens Pay.
  */
 import { router } from 'expo-router';
-import { Banknote, Check, Undo2 } from 'lucide-react-native';
+import { Banknote, Check, Undo2 } from '~/ui/icons';
 import { useMemo, useState } from 'react';
 import { Alert, View } from 'react-native';
 import { settlementMoment } from '@/lib/moments';

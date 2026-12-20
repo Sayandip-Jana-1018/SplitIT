@@ -8,7 +8,7 @@
  * Online only, like Recurring. A pull counts it again.
  */
 import { router } from 'expo-router';
-import { ArrowRightLeft, CalendarCheck, CalendarDays, Check, ListChecks, Plus, ReceiptText, ShieldCheck, Sprout, UserPlus, Zap, type LucideIcon } from 'lucide-react-native';
+import { ArrowRightLeft, CalendarCheck, CalendarDays, Check, ListChecks, Plus, ReceiptText, ShieldCheck, Sprout, UserPlus, Zap, type LucideIcon } from '~/ui/icons';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import type { Habits, HabitsChange, Progress } from '@/lib/contract/v1';

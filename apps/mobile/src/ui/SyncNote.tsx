@@ -3,7 +3,7 @@
  * sent (and that you're offline, if you are), and each change the server refused, with why and a
  * choice: try it again, or let it go. Centred, like the rest of the app.
  */
-import { CloudOff, RefreshCw, TriangleAlert } from 'lucide-react-native';
+import { CloudOff, RefreshCw, TriangleAlert } from '~/ui/icons';
 import { View } from 'react-native';
 import { useLedger } from '~/data/LedgerProvider';
 import { GlassSurface } from '~/glass/GlassSurface';

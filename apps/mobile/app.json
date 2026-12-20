@@ -105,7 +105,8 @@
           "url": "https://sentry.io/"
         }
       ],
-      "./plugins/withReleaseSigning"
+      "./plugins/withReleaseSigning",
+      "./plugins/withSmallerApk"
     ],
     "extra": {
       "eas": {

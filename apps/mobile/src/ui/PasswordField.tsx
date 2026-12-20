@@ -1,5 +1,5 @@
 /** A password on glass, with an eye to show or hide it. */
-import { Eye, EyeOff } from 'lucide-react-native';
+import { Eye, EyeOff } from '~/ui/icons';
 import { useState, type Ref } from 'react';
 import { Pressable, TextInput, View, type TextInputProps } from 'react-native';
 import { GlassSurface } from '~/glass/GlassSurface';

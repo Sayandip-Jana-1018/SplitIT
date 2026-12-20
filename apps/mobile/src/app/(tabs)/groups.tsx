@@ -3,7 +3,7 @@
  * only yours (Phase 6 step 3), which is in no group.
  */
 import { router } from 'expo-router';
-import { ChevronRight } from 'lucide-react-native';
+import { ChevronRight } from '~/ui/icons';
 import { View } from 'react-native';
 import { groupBalances, ME } from '~/data/ledger';
 import { useLedger } from '~/data/LedgerProvider';

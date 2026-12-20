@@ -30,7 +30,7 @@
  */
 import * as Clipboard from 'expo-clipboard';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
-import { Check, ChevronDown, ClipboardPaste, Minus, Plus, X } from 'lucide-react-native';
+import { Check, ChevronDown, ClipboardPaste, Minus, Plus, X } from '~/ui/icons';
 import { useCallback, useMemo, useState } from 'react';
 import type { ParsedVoice } from '@/lib/contract/v1';
 import { isRepeat, REPEATS, type Repeat } from '@/lib/recurring';

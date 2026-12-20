@@ -5,7 +5,7 @@
  * (Personal, Phase 6 step 3). Groups: the groups only, your share or everyone's. Personal: just you.
  */
 import { router } from 'expo-router';
-import { ChevronRight } from 'lucide-react-native';
+import { ChevronRight } from '~/ui/icons';
 import { useEffect, useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming, Easing } from 'react-native-reanimated';

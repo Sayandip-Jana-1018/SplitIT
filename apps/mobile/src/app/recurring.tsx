@@ -13,7 +13,7 @@
  */
 import * as Crypto from 'expo-crypto';
 import { router } from 'expo-router';
-import { Plus, Repeat as RepeatIcon } from 'lucide-react-native';
+import { Plus, Repeat as RepeatIcon } from '~/ui/icons';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 import type { Recurring as Rule, RecurringList, RepeatSuggestion } from '@/lib/contract/v1';

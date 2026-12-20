@@ -3,6 +3,7 @@
 // of each, so the phone and the web always agree.
 const path = require('path');
 const { getDefaultConfig } = require('expo/metro-config');
+const { isLeftOut } = require('./leftOut');
 
 const config = getDefaultConfig(__dirname);
 config.watchFolders = [...(config.watchFolders ?? []), path.resolve(__dirname, '../../src/lib')];
@@ -11,5 +12,10 @@ config.watchFolders = [...(config.watchFolders ?? []), path.resolve(__dirname, '
 // laptop it would resolve from the website's node_modules; the APK build installs only the app's,
 // so the app's own copy is where it falls back to.
 config.resolver.extraNodeModules = { ...config.resolver.extraNodeModules, zod: path.resolve(__dirname, 'node_modules/zod') };
+
+// Code that nothing in the phone app calls isn't put in it (leftOut.js says what, and why).
+const resolve = config.resolver.resolveRequest ?? ((context, name, platform) => context.resolveRequest(context, name, platform));
+config.resolver.resolveRequest = (context, name, platform) =>
+    platform !== 'web' && isLeftOut(context.originModulePath, name) ? { type: 'empty' } : resolve(context, name, platform);
 
 module.exports = config;

@@ -10,7 +10,7 @@
  * (the web preview, iPhone), the same screen shows sample alerts.
  */
 import { useFocusEffect } from 'expo-router';
-import { BellRing, Share2, ShieldCheck, Smartphone, Trash2, type LucideIcon } from 'lucide-react-native';
+import { BellRing, Share2, ShieldCheck, Smartphone, Trash2, type LucideIcon } from '~/ui/icons';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Alert, AppState, Platform, Pressable, Share, View } from 'react-native';
 import { captureAvailable, capturedAlerts, captureStatus, openAppInfo, openNotificationAccess, setCaptureNotify, startCapture, stopCapture, wakeCapture, type CapturedAlert, type CaptureStatus } from '../../modules/payment-alerts';

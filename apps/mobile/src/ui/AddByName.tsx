@@ -3,7 +3,7 @@
  * src/lib/services/placeholders.ts): they're in expenses straight away, and the share sheet opens
  * with their own link. Whoever opens it and signs in becomes them, with everything under the name.
  */
-import { UserPlus } from 'lucide-react-native';
+import { UserPlus } from '~/ui/icons';
 import { useState } from 'react';
 import { Share, View } from 'react-native';
 import { api } from '~/api';

@@ -3,7 +3,7 @@
  * every device. Trying the demo: the made-up account, starting the demo over, and leaving it.
  */
 import { router } from 'expo-router';
-import { Bell, BellRing, ChevronRight, CircleHelp, Contact as ContactIcon, Download, LayoutGrid, LogOut, Palette, PenLine, RotateCcw, ShieldCheck, Sprout, type LucideIcon } from 'lucide-react-native';
+import { Bell, BellRing, ChevronRight, CircleHelp, Contact as ContactIcon, Download, LayoutGrid, LogOut, Palette, PenLine, RotateCcw, ShieldCheck, Sprout, type LucideIcon } from '~/ui/icons';
 import { widgetAvailable, widgetStatus } from '../../modules/home-widget';
 import { captureAvailable, captureStatus } from '../../modules/payment-alerts';
 import { useState } from 'react';

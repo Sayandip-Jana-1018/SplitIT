@@ -8,7 +8,7 @@
  * its mark and its title (notifications/text.ts).
  */
 import { router } from 'expo-router';
-import { ArrowLeftRight, Bell, BellRing, CheckCheck, CircleCheck, CircleX, Mail, Receipt, UserMinus, UserPlus, type LucideIcon } from 'lucide-react-native';
+import { ArrowLeftRight, Bell, BellRing, CheckCheck, CircleCheck, CircleX, Mail, Receipt, UserMinus, UserPlus, type LucideIcon } from '~/ui/icons';
 import { createElement, useEffect } from 'react';
 import { Pressable, View } from 'react-native';
 import type { AppNotification } from '@/lib/contract/v1';

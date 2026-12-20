@@ -5,7 +5,7 @@
  * They come from here, from Add expense's Personal, and from Payment capture's Personal.
  */
 import { router } from 'expo-router';
-import { Plus, Repeat } from 'lucide-react-native';
+import { Plus, Repeat } from '~/ui/icons';
 import { useMemo } from 'react';
 import { Pressable, View } from 'react-native';
 import { useLedger } from '~/data/LedgerProvider';

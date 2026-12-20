@@ -5,7 +5,7 @@
  * what it would look like.
  */
 import { useFocusEffect } from 'expo-router';
-import { Eye, EyeOff, LayoutGrid, Plus, type LucideIcon } from 'lucide-react-native';
+import { Eye, EyeOff, LayoutGrid, Plus, type LucideIcon } from '~/ui/icons';
 import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { AppState, Pressable, View } from 'react-native';
 import { addTile, placeWidget, setWidgetHidden, widgetAvailable, widgetStatus } from '../../modules/home-widget';

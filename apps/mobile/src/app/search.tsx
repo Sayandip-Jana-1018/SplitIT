@@ -4,7 +4,7 @@
  * through what's on the phone, so it works offline too.
  */
 import { router } from 'expo-router';
-import { ArrowLeftRight, ChartPie, ChevronRight, Plus, TrendingUp, Users, type LucideIcon } from 'lucide-react-native';
+import { ArrowLeftRight, ChartPie, ChevronRight, Plus, TrendingUp, Users, type LucideIcon } from '~/ui/icons';
 import { useMemo, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { activity, ME } from '~/data/ledger';

@@ -9,7 +9,7 @@
  */
 import { CameraView, useCameraPermissions, type BarcodeScanningResult } from 'expo-camera';
 import { router } from 'expo-router';
-import { Check, ScanLine, Smartphone, X } from 'lucide-react-native';
+import { Check, ScanLine, Smartphone, X } from '~/ui/icons';
 import { useRef, useState } from 'react';
 import { Linking, View } from 'react-native';
 import { readUpiQr, upiQrPayLink, type UpiQr } from '@/lib/upi';

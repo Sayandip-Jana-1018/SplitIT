@@ -3,7 +3,7 @@
  * with the promise on it. Get started shows what the app does; sign-in arrives in Phase 3, and for now its screen opens the app.
  */
 import { Redirect, router } from 'expo-router';
-import { ArrowRight } from 'lucide-react-native';
+import { ArrowRight } from '~/ui/icons';
 import { Pressable, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useAuth } from '~/auth/AuthProvider';

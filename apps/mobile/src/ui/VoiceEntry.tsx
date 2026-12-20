@@ -10,7 +10,7 @@
  */
 import { AudioModule, RecordingPresets, setAudioModeAsync, useAudioRecorder, useAudioRecorderState, type RecordingOptions } from 'expo-audio';
 import { File } from 'expo-file-system';
-import { Mic } from 'lucide-react-native';
+import { Mic } from '~/ui/icons';
 import { useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Platform, View } from 'react-native';
 import type { ParsedVoice } from '@/lib/contract/v1';

@@ -4,7 +4,7 @@
  */
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Camera, Image as ImageIcon, Pencil, Receipt, Trash2 } from 'lucide-react-native';
+import { Camera, Image as ImageIcon, Pencil, Receipt, Trash2 } from '~/ui/icons';
 import { useState } from 'react';
 import { Image, View } from 'react-native';
 import { ME, type Expense } from '~/data/ledger';

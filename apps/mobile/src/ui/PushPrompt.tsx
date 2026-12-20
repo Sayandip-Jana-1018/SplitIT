@@ -3,7 +3,7 @@
  * account only, until you turn them on or put it away. The phone's own question comes only after
  * you tap Turn on.
  */
-import { BellRing } from 'lucide-react-native';
+import { BellRing } from '~/ui/icons';
 import { View } from 'react-native';
 import { useLedger } from '~/data/LedgerProvider';
 import { GlassSurface } from '~/glass/GlassSurface';

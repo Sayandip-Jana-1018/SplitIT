@@ -3,7 +3,7 @@
  * money moved, its tick is a coin that turns over (src/lib/moments.ts): `money` for an expense added
  * or a payment recorded, `square` for a settlement that leaves nothing owed, which also bursts.
  */
-import { Check, Info } from 'lucide-react-native';
+import { Check, Info } from '~/ui/icons';
 import { createContext, useCallback, useContext, useRef, useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import Animated, { FadeInUp, FadeOutUp } from 'react-native-reanimated';

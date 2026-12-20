@@ -2,7 +2,7 @@
  * Badges, as the website draws them (src/components/progress/BadgeMedal.tsx): struck like the logo's
  * coin once earned; until then, a ring that fills as it comes closer.
  */
-import { ArrowRightLeft, CalendarCheck, CalendarHeart, HeartHandshake, ListChecks, ReceiptText, Sprout, Trophy, Zap, type LucideIcon } from 'lucide-react-native';
+import { ArrowRightLeft, CalendarCheck, CalendarHeart, HeartHandshake, ListChecks, ReceiptText, Sprout, Trophy, Zap, type LucideIcon } from '~/ui/icons';
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import Svg, { Circle } from 'react-native-svg';

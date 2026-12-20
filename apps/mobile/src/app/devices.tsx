@@ -3,7 +3,7 @@
  * one can be signed out here (a lost or old phone): its session ends and it gets no more pushes.
  * This phone signs out from Profile.
  */
-import { Smartphone } from 'lucide-react-native';
+import { Smartphone } from '~/ui/icons';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, View } from 'react-native';
 import type { DeviceInfo } from '@/lib/contract/v1';

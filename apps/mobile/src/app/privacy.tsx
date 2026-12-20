@@ -4,7 +4,7 @@
  * name, email and payment details are erased, you leave every group, and every phone is signed out.
  */
 import { router } from 'expo-router';
-import { Download, Smartphone, Trash2 } from 'lucide-react-native';
+import { Download, Smartphone, Trash2 } from '~/ui/icons';
 import { useState } from 'react';
 import { Share, View } from 'react-native';
 import { api } from '~/api';

@@ -3,7 +3,7 @@
  * its code (and who sent it), and what it opens shows before you join: the group's name and how many are in it.
  */
 import { router } from 'expo-router';
-import { Check } from 'lucide-react-native';
+import { Check } from '~/ui/icons';
 import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 import type { InvitePreview } from '@/lib/contract/v1';

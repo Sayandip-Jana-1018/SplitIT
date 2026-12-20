@@ -1,6 +1,6 @@
 /** "New group" and "Join a group", side by side: only for your real account (the demo's groups are made up). */
 import { router } from 'expo-router';
-import { Link2, Plus } from 'lucide-react-native';
+import { Link2, Plus } from '~/ui/icons';
 import { View } from 'react-native';
 import { useLedger } from '~/data/LedgerProvider';
 import { useLook } from '~/theme/ThemeProvider';

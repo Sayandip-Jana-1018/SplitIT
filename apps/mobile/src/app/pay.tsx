@@ -8,7 +8,7 @@
  * - **The demo:** the people are made up, so no UPI app ever opens; "Mark as paid" shows the ledger move.
  */
 import { router, useLocalSearchParams } from 'expo-router';
-import { Banknote, Check, Smartphone } from 'lucide-react-native';
+import { Banknote, Check, Smartphone } from '~/ui/icons';
 import { useState } from 'react';
 import { Linking, View } from 'react-native';
 import { settlementMoment } from '@/lib/moments';

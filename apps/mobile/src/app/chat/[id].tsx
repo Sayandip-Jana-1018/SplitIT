@@ -4,7 +4,7 @@
  * canvases on the GPU. The box you type in is glass, and stays above the keyboard.
  */
 import { router, useLocalSearchParams } from 'expo-router';
-import { SendHorizontal } from 'lucide-react-native';
+import { SendHorizontal } from '~/ui/icons';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { KeyboardAvoidingView, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';

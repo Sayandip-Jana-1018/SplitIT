@@ -9,7 +9,7 @@
  */
 import { router } from 'expo-router';
 import type { TabTriggerSlotProps } from 'expo-router/ui';
-import { Plus, type LucideIcon } from 'lucide-react-native';
+import { Plus, type LucideIcon } from '~/ui/icons';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { Pressable, View, type LayoutChangeEvent, type ViewProps } from 'react-native';
 import Animated, { useAnimatedStyle, useSharedValue, withSequence, withSpring, withTiming } from 'react-native-reanimated';

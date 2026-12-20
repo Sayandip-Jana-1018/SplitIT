@@ -12,7 +12,7 @@ import {
   Trash2,
   UserPlus,
   UserRoundPlus,
-} from "lucide-react-native";
+} from "~/ui/icons";
 import { useEffect, useMemo, useState } from "react";
 import { Alert, Pressable, Share, View } from "react-native";
 import type { GroupBadges } from "@/lib/contract/v1";

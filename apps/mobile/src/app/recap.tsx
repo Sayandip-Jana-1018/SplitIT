@@ -7,7 +7,7 @@
  * whose trips the server never saw, and a phone that's offline share the same words as a message.
  */
 import { router, useLocalSearchParams } from 'expo-router';
-import { ChartPie, ChevronLeft, ChevronRight, HandCoins, Scale, Share2, Wallet, type LucideIcon } from 'lucide-react-native';
+import { ChartPie, ChevronLeft, ChevronRight, HandCoins, Scale, Share2, Wallet, type LucideIcon } from '~/ui/icons';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, Share, useWindowDimensions, View } from 'react-native';
 import { Gesture, GestureDetector } from 'react-native-gesture-handler';

@@ -1,5 +1,5 @@
 /** A number pad on one slab of glass, for amounts: one dot, two decimals, no leading zeros. */
-import { Delete } from 'lucide-react-native';
+import { Delete } from '~/ui/icons';
 import { Pressable, View } from 'react-native';
 import { GlassSurface } from '~/glass/GlassSurface';
 import { useLook } from '~/theme/ThemeProvider';

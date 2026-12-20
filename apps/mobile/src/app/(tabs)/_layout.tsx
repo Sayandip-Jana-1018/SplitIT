@@ -1,6 +1,6 @@
 /** The four main places, under one floating bar of glass. */
 import { TabList, Tabs, TabSlot, TabTrigger } from 'expo-router/ui';
-import { ArrowLeftRight, History, House, Users } from 'lucide-react-native';
+import { ArrowLeftRight, History, House, Users } from '~/ui/icons';
 import { AddButton, GlassTabBar, TabButton } from '~/nav/GlassTabBar';
 
 export default function TabsLayout() {

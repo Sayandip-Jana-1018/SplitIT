@@ -5,7 +5,7 @@
  * until it is changed. Changing engine spreads from your finger (Reveal).
  */
 import { router } from 'expo-router';
-import { Check, X } from 'lucide-react-native';
+import { Check, X } from '~/ui/icons';
 import { Pressable, View, type GestureResponderEvent } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, RadialGradient, Rect, Stop } from 'react-native-svg';
 import { GLASS_THEMES, isBlend, PALETTE_NAMES, type PaletteId } from '@shared/glass/palette';

@@ -3,7 +3,7 @@
  * (AccentCard), the screen's single statement piece. Everything else on the page stays quiet around it.
  */
 import { router } from 'expo-router';
-import { ChevronRight, type LucideIcon } from 'lucide-react-native';
+import { ChevronRight, type LucideIcon } from '~/ui/icons';
 import { Pressable } from 'react-native';
 import { useLook } from '~/theme/ThemeProvider';
 import { AccentCard, onCard } from './AccentCard';

@@ -13,7 +13,7 @@
  */
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
-import { Camera, ImageIcon, ListChecks, QrCode, RotateCcw, TriangleAlert } from 'lucide-react-native';
+import { Camera, ImageIcon, ListChecks, QrCode, RotateCcw, TriangleAlert } from '~/ui/icons';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Image, View } from 'react-native';
 import type { ReceiptScan } from '@/lib/contract/v1';

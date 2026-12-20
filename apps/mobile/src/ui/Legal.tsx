@@ -3,7 +3,7 @@
  * browser over the app: one copy of the words for both (src/app/(legal) and src/lib/legal.ts there).
  */
 import * as WebBrowser from 'expo-web-browser';
-import { FileText, Mail, ShieldCheck } from 'lucide-react-native';
+import { FileText, Mail, ShieldCheck } from '~/ui/icons';
 import { Linking, View } from 'react-native';
 import { MIN_AGE, type LegalPath } from '@/lib/legal';
 import { API_URL } from '~/api';
