@@ -1,4 +1,5 @@
 import type { NextConfig } from 'next';
+import { shipServerMaps } from './scripts/lib/serverMaps.mjs';
 import { CONTENT_SECURITY_POLICY, PERMISSIONS_POLICY } from './src/lib/security/contentSecurityPolicy';
 
 const nextConfig: NextConfig = {
@@ -7,6 +8,13 @@ const nextConfig: NextConfig = {
   // into each server entry point. Separate copies split the OpenTelemetry
   // context the request log relies on, and the Redis connection.
   serverExternalPackages: ['@opentelemetry/api', '@opentelemetry/sdk-trace-node', 'ioredis'],
+  // Error reports (lib/errorReports) name the real file and line. Sentry reads the pages' source
+  // maps from the site, where browsers fetch them only for their developer tools (the source is
+  // public on GitHub anyway); the server reads its own, so they are sent along with its functions.
+  productionBrowserSourceMaps: true,
+  compiler: { runAfterProductionCompile: async ({ distDir }) => { await shipServerMaps(distDir); } },
+  // Which version a page is, so an error in one left open since before a fix can be told apart.
+  env: { NEXT_PUBLIC_BUILD: process.env.VERCEL_GIT_COMMIT_SHA ?? '' },
   images: {
     remotePatterns: [
       {

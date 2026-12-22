@@ -12,9 +12,9 @@ export const metadata: Metadata = {
  * What SplitIT does with people's data, in plain words. Every sentence describes the code as it is,
  * so a change to what's kept, sent or deleted changes this page too (and LEGAL_UPDATED with it):
  * the records are in prisma/schema.prisma, what leaving erases in src/lib/accountDeletion.ts, the
- * download in src/lib/services/account.ts, and what AI is sent in receiptScan.ts, voiceParse.ts and
- * api/ai/chat. Written to India's Digital Personal Data Protection Rules, 2025 (rules 3, 9 and 14),
- * which apply from 13 May 2027.
+ * download in src/lib/services/account.ts, what AI is sent in receiptScan.ts, voiceParse.ts and
+ * api/ai/chat, and what an error report holds in src/lib/errorReports. Written to India's Digital
+ * Personal Data Protection Rules, 2025 (rules 3, 9 and 14), which apply from 13 May 2027.
  */
 export default function PrivacyPage() {
     return (
@@ -42,7 +42,7 @@ export default function PrivacyPage() {
                     The phones you sign in on, and the browsers you turn notifications on in: their name or type, the app’s version and when they were last used. This keeps you signed in, delivers notifications and lets you sign a phone out.
                 </Point>
                 <Point title="Technical records">
-                    Like any website, the server sees your IP address and what was asked for. This keeps SplitIT running and stops abuse. If the Android app breaks, it sends a crash report with the error, your phone’s model and your account’s ID.
+                    Like any website, the server sees your IP address and what was asked for. This keeps SplitIT running and stops abuse. If the Android app breaks, it sends a crash report with the error, your phone’s model and your account’s ID. If the website or the server breaks, a report says what failed, where in the code and in which browser, without your name, account or IP address.
                 </Point>
             </LegalCard>
 
@@ -81,10 +81,10 @@ export default function PrivacyPage() {
                     {OWNER_NAME} can open the database when something needs fixing or you ask for help.
                 </Point>
                 <Point title="The companies SplitIT runs on">
-                    Vercel runs the website and server. Neon holds the database and Supabase the photos. Upstash counts requests to stop abuse. Google sends emails and Android notifications, and signs you in if you choose it, as does GitHub. Your browser’s maker delivers its notifications, which are encrypted. Expo delivers app updates, and Sentry receives crash reports.
+                    Vercel runs the website and server. Neon holds the database and Supabase the photos. Upstash counts requests to stop abuse. Google sends emails and Android notifications, and signs you in if you choose it, as does GitHub. Your browser’s maker delivers its notifications, which are encrypted. Expo delivers app updates, and Sentry receives crash and error reports.
                 </Point>
                 <Point title="Outside India">
-                    SplitIT’s server and its crash reports are in the United States, and these companies may keep data in other countries too.
+                    SplitIT’s server and its error reports are in the United States, and these companies may keep data in other countries too.
                 </Point>
                 <Point title="Your UPI app">
                     When you tap Pay, it gets the name, UPI ID, amount and note. SplitIT never sees your bank account, card or UPI PIN.

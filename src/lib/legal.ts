@@ -9,7 +9,7 @@ export const CONTACT_EMAIL = 'sayandip.jana24@gmail.com';
 export const REPLY_WITHIN = '30 days';
 
 /** When the words of the privacy or terms page last changed in a way that matters. */
-export const LEGAL_UPDATED = '20 December 2026';
+export const LEGAL_UPDATED = '22 December 2026';
 
 /** The least age to use SplitIT: India's rules ask a parent's consent below it, and Google's AI terms don't allow it at all. */
 export const MIN_AGE = 18;

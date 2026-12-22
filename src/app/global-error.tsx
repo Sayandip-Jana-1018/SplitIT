@@ -1,10 +1,14 @@
 'use client';
 
 import { useEffect } from 'react';
+import { reportPageError } from '@/lib/errorReports/browser';
 
 /** Last-resort boundary: the root layout itself failed, so we render our own document. */
 export default function GlobalError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
-    useEffect(() => { console.error(error); }, [error]);
+    useEffect(() => {
+        console.error(error);
+        reportPageError(error);
+    }, [error]);
 
     return (
         <html lang="en">

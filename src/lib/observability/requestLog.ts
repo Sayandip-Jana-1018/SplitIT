@@ -21,6 +21,7 @@ import { logger } from '@/lib/logger';
  * logged in proxy.ts.
  *
  * Spans are only turned into log lines here; nothing is exported or retained.
+ * A request that answered 500 is also told to `onFailed`, for the error reports.
  */
 
 const REQUEST_SPAN = 'BaseServer.handleRequest';
@@ -49,7 +50,12 @@ function shouldLog(route: string) {
     return !route.startsWith('/_next') && !UNLOGGED_ROUTES.has(route);
 }
 
+/** A request that answered 500, by its id and its route's pattern. */
+type FailedRequest = { requestId: string; route: string };
+
 class RequestLogProcessor implements SpanProcessor {
+    constructor(private readonly onFailed?: (request: FailedRequest) => void) {}
+
     onStart() {
         // Logged once it ends, with its outcome.
     }
@@ -63,13 +69,17 @@ class RequestLogProcessor implements SpanProcessor {
         const [seconds, nanos] = span.duration;
         const status = Number(span.attributes['http.status_code'] ?? 0);
         // The proxy started this trace, so its ID is the request's X-Request-Id.
+        const requestId = span.spanContext().traceId;
+        const method = methodLabel(span.attributes['http.method']);
         logger[status >= 500 ? 'error' : 'info']('request', {
-            requestId: span.spanContext().traceId,
-            method: methodLabel(span.attributes['http.method']),
+            requestId,
+            method,
             route,
             status,
             durationMs: Math.round((seconds + nanos / 1e9) * 1000),
         });
+        // Exactly 500: the other 5xx are answers the code chose, such as "busy, try again".
+        if (status === 500) this.onFailed?.({ requestId, route: `${method} ${route}` });
     }
 
     forceFlush() {
@@ -83,7 +93,7 @@ class RequestLogProcessor implements SpanProcessor {
 
 const globalForTracing = globalThis as typeof globalThis & { __splititRequestLog?: boolean };
 
-export function startRequestLog() {
+export function startRequestLog(onFailed?: (request: FailedRequest) => void) {
     if (globalForTracing.__splititRequestLog) return;
     globalForTracing.__splititRequestLog = true;
 
@@ -91,7 +101,7 @@ export function startRequestLog() {
         // Every request must be logged, so an incoming `traceparent` marked
         // unsampled must not be able to switch recording off.
         sampler: new AlwaysOnSampler(),
-        spanProcessors: [new RequestLogProcessor()],
+        spanProcessors: [new RequestLogProcessor(onFailed)],
     });
     // Installs the AsyncLocalStorage context manager Next needs to attach the
     // route pattern to the request span.

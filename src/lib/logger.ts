@@ -60,9 +60,28 @@ function write(level: Level, msg: string, fields: Fields = {}) {
     (SEVERITY[level] >= SEVERITY.warn ? process.stderr : process.stdout).write(`${line}\n`);
 }
 
+/** Told of every error line, so that errors reach someone (lib/errorReports). Set once per process by src/instrumentation.ts. */
+type ErrorListener = (msg: string, fields: Fields, requestId: string | undefined) => void;
+
+// On globalThis because Next bundles a copy of this file into each entry point.
+const globalForLogger = globalThis as typeof globalThis & { __splititOnError?: ErrorListener };
+
+export function onLoggedError(listener: ErrorListener | undefined) {
+    globalForLogger.__splititOnError = listener;
+}
+
+function writeError(msg: string, fields: Fields = {}) {
+    write('error', msg, fields);
+    try {
+        globalForLogger.__splititOnError?.(msg, fields, activeRequestId());
+    } catch {
+        // The line is written; a listener that fails must not fail the request.
+    }
+}
+
 export const logger = {
     debug: (msg: string, fields?: Fields) => write('debug', msg, fields),
     info: (msg: string, fields?: Fields) => write('info', msg, fields),
     warn: (msg: string, fields?: Fields) => write('warn', msg, fields),
-    error: (msg: string, fields?: Fields) => write('error', msg, fields),
+    error: writeError,
 };

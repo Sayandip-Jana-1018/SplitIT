@@ -9,17 +9,23 @@ import { test as base, expect, type Browser, type Page } from '@playwright/test'
 /** What the Content Security Policy refused, or would have, on any of the test's phones (D-108). */
 const cspViolations: string[] = [];
 
+/** What the test's pages told the site had gone wrong in them (src/lib/errorReports/browser.ts). */
+const pageErrors: string[] = [];
+
 /**
  * The flows' `test`: each also fails if the browser reported a Content Security
- * Policy violation on any page it opened. That is what proves the enforced
- * policy blocks nothing the app itself needs (D-108).
+ * Policy violation on any page it opened, which is what proves the enforced
+ * policy blocks nothing the app itself needs (D-108), or if a page sent an
+ * error report, even when the flow got through.
  */
-export const test = base.extend<{ contentSecurityPolicy: void }>({
-    contentSecurityPolicy: [async ({ browserName }, use) => {
+export const test = base.extend<{ nothingWentWrong: void }>({
+    nothingWentWrong: [async ({ browserName }, use) => {
         expect(browserName).toBe('chromium');
         cspViolations.length = 0;
+        pageErrors.length = 0;
         await use();
         expect(cspViolations, 'what the Content Security Policy refused').toEqual([]);
+        expect(pageErrors, 'what the pages reported as errors').toEqual([]);
     }, { auto: true }],
 });
 
@@ -65,6 +71,9 @@ export async function newPhone(browser: Browser): Promise<Page> {
     });
     context.on('console', (message) => {
         if (message.text().startsWith('CSP violation (')) cspViolations.push(message.text());
+    });
+    context.on('request', (request) => {
+        if (request.url().endsWith('/api/error-report')) pageErrors.push(request.postData() ?? 'an empty report');
     });
     return context.newPage();
 }

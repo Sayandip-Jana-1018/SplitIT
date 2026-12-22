@@ -581,6 +581,16 @@ The phone already keeps every group whole (people, expenses, settlements), so li
     - Not tried: a real phone. The emulator is Android 14 on Intel, translating ARM.
     - Trial builds: run the APK workflow by hand with **publish** off. Nobody is offered the result.
 
+4. **Error reports for the website and the server. Built 22 December** (no database change; nothing new in the app). Until now an error on the site was a line in Vercel's logs, which the free plan soon drops. Now it is reported to Sentry's free plan, which emails about a new one. This covers the server's side of the phone app too.
+    - **What is reported:** every error a route catches and logs (nearly all of them: 160 places), whatever nothing caught, any request that answered 500 without saying why, and any page that breaks in the browser. Each names the source file and line, the route or kind of page, and the version.
+    - **What is not:** no name, account, IP address, request body, link query or cookie. Error messages can quote data, so emails, UPI IDs, phone numbers, amounts, ids and tokens are taken out, and from a database error everything but the call and the reason. The tests hold real examples. The privacy page says so.
+    - **Pages tell SplitIT's own server** (`/api/error-report`), which cleans the report again and passes it on. So a visitor's browser never contacts Sentry, the Content-Security-Policy stays as it was, and ad blockers don't matter. It adds about 2 KB to a page.
+    - **Without Sentry's own library** (`src/lib/errorReports`, about 450 lines): it doesn't see errors that routes catch, brings a second tracing setup beside the request log's (the clash noted in Phase 3), and sends IP addresses, bodies and queries unless told not to.
+    - **The free plan's 5,000 a month are protected:** the same error goes once in ten minutes with a count, at most 20 an hour from one server process, and 5 from one page.
+    - **Source maps** are public for the pages, as the source on GitHub is, and Sentry reads them from the site: no upload and no new secret. The server's go with its functions, without their copies of the source (7 MB instead of 34; `scripts/lib/serverMaps.mjs`).
+    - **The browser tests** now fail when any page sends an error report, even if the flow got through.
+    - Not covered: a function Vercel stops for running too long, and an outage of Vercel itself. No code of ours runs then.
+
 **Fixed between steps 2 and 3, 20 December,** after a bill failed to scan in a restaurant and the website kept distorting on an iPhone (no database change; over the air):
 
 - **Why the bill failed.** "The AI is busy": a scan asked two Gemini models one after the other, and Google's queue for the second was full (measured that day: errors, or no answer for 60 seconds). Then "no rupee symbol": reading on the phone has no ₹ in its alphabet, so it came back as ¥, %, F, 7, 2 or 3; SplitIT took the ¥ for Japanese money and threw the total away.
@@ -594,7 +604,7 @@ The phone already keeps every group whole (people, expenses, settlements), so li
 - **Privacy:** what's left is under step 2 above: retention, a notice to existing accounts and consent records, for India's DPDP rules, whose main duties start on 13 May 2027.
 - **Accessibility:** TalkBack, 200% font scale, colour-blind checks.
 - **Failure drills:** no network, server down, slow network, expired session, app killed mid-sync.
-- **Moved here from the loose ends:** the APK's size (done in step 3: 36.6 MB), and error tracking for the website (Sentry, kept apart from its OpenTelemetry setup).
+- **Moved here from the loose ends:** the APK's size (done in step 3: 36.6 MB), and error tracking for the website (done in step 4).
 - **Also:** English text finalised for translation.
 - **Exit test:** written reports with no high issues open; two weeks of real use with at least 99.5% crash-free sessions; memory under Play's lines.
 - **Advice:** have a lawyer read the privacy text before real launch. I can draft it, but it isn't legal advice.

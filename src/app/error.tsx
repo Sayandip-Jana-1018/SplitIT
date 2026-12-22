@@ -1,6 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
+import { reportPageError } from '@/lib/errorReports/browser';
 
 /**
  * Root error boundary.
@@ -44,7 +45,9 @@ export default function AppError({ error, reset }: { error: Error & { digest?: s
 
     useEffect(() => {
         console.error(error);
-    }, [error]);
+        // While it is loading the new version there is nothing to tell anyone.
+        if (!healing) reportPageError(error);
+    }, [error, healing]);
 
     useEffect(() => {
         if (!healing) return;
