@@ -19,7 +19,7 @@ import { resolveIdentity, verifiedSessionUserId } from '@/lib/rateLimit/identity
  */
 
 /** What the proxy did with a request, for its log line. */
-type ProxyDecision = 'pass' | 'redirect_login' | 'redirect_dashboard' | 'rate_limited' | 'limiter_error';
+type ProxyDecision = 'pass' | 'redirect_login' | 'redirect_dashboard' | 'rate_limited' | 'limiter_error' | 'bad_address';
 
 // Routes that require authentication
 const PROTECTED_ROUTES = [
@@ -108,7 +108,7 @@ function ensureDeviceCookie(request: NextRequest, response: NextResponse) {
 function decide(request: NextRequest, trace: TraceContext, response: NextResponse, decision: ProxyDecision) {
     response.headers.set(REQUEST_ID_HEADER, trace.traceId);
     ensureDeviceCookie(request, response);
-    if (decision === 'redirect_login' || decision === 'redirect_dashboard' || decision === 'rate_limited') {
+    if (decision === 'redirect_login' || decision === 'redirect_dashboard' || decision === 'rate_limited' || decision === 'bad_address') {
         // Requests answered here never reach a route, so they get their access log line here.
         logger.info('request', {
             requestId: trace.traceId,
@@ -125,6 +125,14 @@ function decide(request: NextRequest, trace: TraceContext, response: NextRespons
 export async function proxy(request: NextRequest) {
     const { pathname } = request.nextUrl;
     const trace = newTraceContext();
+
+    // A null character is in no real link, and Postgres refuses text that has one: looking such a
+    // code up failed as a server error. Only programs trying odd addresses send it.
+    if (/%00/.test(pathname + request.nextUrl.search)) {
+        const response = NextResponse.json({ success: false, error: 'This address isn’t valid.', code: 'BAD_ADDRESS', requestId: trace.traceId }, { status: 400 });
+        applySecurityHeaders(response);
+        return decide(request, trace, response, 'bad_address');
+    }
 
     // ── Auth Route Protection ──
     // Skip auth checks for static assets and API routes (API routes have their own auth)

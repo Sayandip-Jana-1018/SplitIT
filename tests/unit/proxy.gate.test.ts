@@ -117,4 +117,16 @@ describe('the page gate', () => {
         expect(res.headers.get('location')).toBeNull();
         expect(res.cookies.get(COOKIE)).toBeUndefined();
     });
+
+    it.each(['/join/x%00', '/api/groups/join?code=x%00'])('refuses %s: no real link has a null character, and the database fails on one', async (path) => {
+        const res = await visit(path);
+
+        expect(res.status).toBe(400);
+        expect(await res.json()).toMatchObject({ success: false, code: 'BAD_ADDRESS' });
+        expect(res.headers.get('x-content-type-options')).toBe('nosniff');
+    });
+
+    it('lets a written-out %00 through, which is ordinary text', async () => {
+        expect((await visit('/join/x%2500')).headers.get('x-middleware-next')).toBe('1');
+    });
 });
