@@ -9,6 +9,7 @@ import { groupBalances, ME } from '~/data/ledger';
 import { useLedger } from '~/data/LedgerProvider';
 import { thisMonth } from '~/data/personal';
 import { useLook } from '~/theme/ThemeProvider';
+import { rowWords, rowWraps } from '~/theme/type';
 import { Appear } from '~/ui/Appear';
 import { AvatarStack } from '~/ui/Avatar';
 import { EmptyState } from '~/ui/EmptyState';
@@ -33,7 +34,7 @@ export default function Groups() {
                 <Text variant="eyebrow" tone="secondary" onLiquid>
                     Shared spaces
                 </Text>
-                <Text variant="display" onLiquid>
+                <Text variant="display" accessibilityRole="header" onLiquid>
                     Your groups
                 </Text>
                 <Text variant="label" tone="secondary" onLiquid tabular>
@@ -51,7 +52,7 @@ export default function Groups() {
                         <GlassButton kind="reg" radius={24} contentStyle={{ padding: 16, gap: 14, alignItems: 'stretch' }} onPress={() => router.push(`/group/${group.id}`)}>
                             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                                 <GroupBadge group={group} size={48} />
-                                <View style={{ flex: 1, gap: 2 }}>
+                                <View style={{ ...rowWords(), gap: 2 }}>
                                     <Text variant="heading" align="left">
                                         {group.name}
                                     </Text>
@@ -77,12 +78,12 @@ export default function Groups() {
                 );
             })}
             <Appear delay={60 + ledger.groups.length * 70}>
-                <GlassButton kind="thin" radius={24} contentStyle={{ padding: 16, alignItems: 'stretch' }} accessibilityLabel="Personal: money that's only yours" onPress={() => router.push('/personal')}>
-                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+                <GlassButton kind="thin" radius={24} contentStyle={{ padding: 16, alignItems: 'stretch' }} onPress={() => router.push('/personal')}>
+                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12, ...rowWraps() }}>
                         <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: tokens.chip, alignItems: 'center', justifyContent: 'center' }}>
-                            <Text style={{ fontSize: 24, lineHeight: 30 }}>👤</Text>
+                            <Text maxFontSizeMultiplier={1} style={{ fontSize: 24, lineHeight: 30 }}>👤</Text>
                         </View>
-                        <View style={{ flex: 1, gap: 2 }}>
+                        <View style={{ ...rowWords(), gap: 2 }}>
                             <Text variant="heading" align="left">
                                 Personal
                             </Text>
@@ -104,12 +105,12 @@ export default function Groups() {
             </Appear>
             {real ? (
                 <Appear delay={120 + ledger.groups.length * 70}>
-                    <GlassButton kind="thin" radius={24} contentStyle={{ padding: 16, alignItems: 'stretch' }} accessibilityLabel="Recurring: rent, Wi-Fi and subscriptions, added on their day" onPress={() => router.push('/recurring')}>
+                    <GlassButton kind="thin" radius={24} contentStyle={{ padding: 16, alignItems: 'stretch' }} onPress={() => router.push('/recurring')}>
                         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                             <View style={{ width: 48, height: 48, borderRadius: 24, backgroundColor: tokens.chip, alignItems: 'center', justifyContent: 'center' }}>
-                                <Text style={{ fontSize: 24, lineHeight: 30 }}>🔁</Text>
+                                <Text maxFontSizeMultiplier={1} style={{ fontSize: 24, lineHeight: 30 }}>🔁</Text>
                             </View>
-                            <View style={{ flex: 1, gap: 2 }}>
+                            <View style={{ ...rowWords(), gap: 2 }}>
                                 <Text variant="heading" align="left">
                                     Recurring
                                 </Text>

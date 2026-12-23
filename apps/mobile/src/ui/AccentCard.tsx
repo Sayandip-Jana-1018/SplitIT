@@ -36,8 +36,8 @@ export function AccentCard({ children, radius = 30, contentStyle }: { children: 
                                 <Stop offset="0" stopColor={pool} stopOpacity={0.55} />
                                 <Stop offset="1" stopColor={pool} stopOpacity={0} />
                             </RadialGradient>
-                            <RadialGradient id={`${id}-light`} cx="8%" cy="0%" rx="70%" ry="90%" fx="8%" fy="0%">
-                                <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.26} />
+                            <RadialGradient id={`${id}-light`} cx="8%" cy="0%" rx="52%" ry="80%" fx="8%" fy="0%">
+                                <Stop offset="0" stopColor="#FFFFFF" stopOpacity={0.24} />
                                 <Stop offset="1" stopColor="#FFFFFF" stopOpacity={0} />
                             </RadialGradient>
                         </Defs>
@@ -55,5 +55,8 @@ export function AccentCard({ children, radius = 30, contentStyle }: { children: 
     );
 }
 
-/** A button's ground on the card: a lighter wash under white words, a darker one under dark words. */
-export const onCard = (ink: string, pressed = false) => (ink === '#ffffff' ? `rgba(255,255,255,${pressed ? 0.3 : 0.2})` : `rgba(0,0,0,${pressed ? 0.16 : 0.1})`);
+/**
+ * A button's ground on the card: a wash away from its words, dark under white ones and light under
+ * dark ones, so they read better on it than on the card itself (the website's --hero-wash).
+ */
+export const onCard = (ink: string, pressed = false) => (ink === '#ffffff' ? `rgba(0,0,0,${pressed ? 0.24 : 0.14})` : `rgba(255,255,255,${pressed ? 0.34 : 0.22})`);

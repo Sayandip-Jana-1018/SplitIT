@@ -5,7 +5,7 @@
  */
 import { TextInput, View } from 'react-native';
 import { useLook } from '~/theme/ThemeProvider';
-import { FONT } from '~/theme/type';
+import { FONT, largeText } from '~/theme/type';
 import { GlassSurface } from '~/glass/GlassSurface';
 import { Avatar } from './Avatar';
 import { rupees } from './money';
@@ -53,7 +53,7 @@ export function SeveralPayers({
                         <Text variant="label" align="left" numberOfLines={1} style={{ flex: 1 }}>
                             {person.label}
                         </Text>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, width: 128, height: 40, paddingHorizontal: 12, borderRadius: 14, backgroundColor: tokens.chip }}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, width: largeText() ? 172 : 128, minHeight: 40, paddingHorizontal: 12, borderRadius: 14, backgroundColor: tokens.chip }}>
                             <Text variant="label" tone="secondary">
                                 ₹
                             </Text>
@@ -65,6 +65,7 @@ export function SeveralPayers({
                                 placeholderTextColor={tokens.muted}
                                 accessibilityLabel={`What ${person.label === 'You' ? 'you' : person.label} paid, in rupees`}
                                 maxLength={10}
+                                maxFontSizeMultiplier={1.6}
                                 style={{ flex: 1, minWidth: 0, color: tokens.fg, fontFamily: FONT.semibold, fontSize: 15, textAlign: 'right', fontVariant: ['tabular-nums'], padding: 0 }}
                             />
                         </View>

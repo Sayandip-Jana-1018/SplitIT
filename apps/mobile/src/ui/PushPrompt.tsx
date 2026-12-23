@@ -34,7 +34,7 @@ export function PushPrompt() {
             <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: tokens.chip, alignItems: 'center', justifyContent: 'center' }}>
                 <BellRing size={22} color={tokens.accentText} strokeWidth={2.2} />
             </View>
-            <Text variant="heading">Know the moment it happens</Text>
+            <Text variant="heading" accessibilityRole="header">Know the moment it happens</Text>
             <Text variant="caption" tone="secondary" style={{ maxWidth: 290 }}>
                 A notification when friends add an expense, pay you back, or remind you. Nothing else.
             </Text>

@@ -78,7 +78,7 @@ export default function Onboarding() {
                         <Animated.View key={page} entering={calm ? undefined : FadeIn.duration(420)} exiting={calm ? undefined : FadeOut.duration(200)} style={{ position: 'absolute', top: 0, left: 0, right: 0, bottom: 0, alignItems: 'center', justifyContent: 'center', gap: 18 }}>
                             <Coin kind={kind} size={coin} />
                             <View style={{ alignItems: 'center', gap: 10, paddingHorizontal: 8 }}>
-                                <Text variant="hero" onLiquid>
+                                <Text variant="hero" accessibilityRole="header" onLiquid>
                                     {title}
                                 </Text>
                                 <Text variant="body" tone="secondary" onLiquid style={{ maxWidth: 320 }}>

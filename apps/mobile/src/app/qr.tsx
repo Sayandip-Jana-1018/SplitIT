@@ -127,7 +127,7 @@ function Pay({ qr, onOpened, onAgain }: { qr: UpiQr; onOpened: (amount: number, 
                 <Text variant="eyebrow" tone="secondary">
                     {qr.merchant ? 'Paying a shop' : 'Paying'}
                 </Text>
-                <Text variant="title" numberOfLines={2}>
+                <Text variant="title" accessibilityRole="header" numberOfLines={2}>
                     {qr.payeeName ?? qr.upiId}
                 </Text>
                 <Text variant="caption" tone="secondary">
@@ -166,7 +166,7 @@ function DidItGo({ stage, onNo }: { stage: { qr: UpiQr; amount: number; title: s
     return (
         <>
             <GlassSurface kind="thick" style={{ paddingVertical: 24, paddingHorizontal: 18, gap: 8, alignItems: 'center' }}>
-                <Text variant="heading">Did the payment go through?</Text>
+                <Text variant="heading" accessibilityRole="header">Did the payment go through?</Text>
                 <Text variant="label" tone="secondary">
                     {`${rupees(stage.amount)} to ${stage.qr.payeeName ?? stage.qr.upiId}. SplitIT can’t see your UPI app, so it asks.`}
                 </Text>

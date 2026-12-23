@@ -20,8 +20,9 @@ export function CodeInput({ value, onChange, onComplete, autoFocus = true }: { v
         return () => clearTimeout(timer);
     }, [autoFocus]);
     return (
-        <Pressable accessibilityLabel="Six-digit code" onPress={() => input.current?.focus()} style={{ alignSelf: 'center' }}>
-            <View style={{ flexDirection: 'row', gap: 8 }}>
+        <Pressable accessible={false} onPress={() => input.current?.focus()} style={{ alignSelf: 'center' }}>
+            {/* The field below says the code; its boxes would only repeat it, digit by digit. */}
+            <View aria-hidden style={{ flexDirection: 'row', gap: 8 }}>
                 {Array.from({ length: LENGTH }, (_, index) => {
                     const digit = value[index] ?? '';
                     const current = index === Math.min(value.length, LENGTH - 1);
@@ -30,7 +31,7 @@ export function CodeInput({ value, onChange, onComplete, autoFocus = true }: { v
                             key={index}
                             style={{
                                 width: 46,
-                                height: 58,
+                                minHeight: 58,
                                 borderRadius: 16,
                                 alignItems: 'center',
                                 justifyContent: 'center',
@@ -39,13 +40,14 @@ export function CodeInput({ value, onChange, onComplete, autoFocus = true }: { v
                                 borderColor: current ? tokens.accentText : tokens.border,
                             }}
                         >
-                            <Text style={{ fontFamily: FONT.bold, fontSize: 26, lineHeight: 32 }}>{digit}</Text>
+                            <Text maxFontSizeMultiplier={1.3} style={{ fontFamily: FONT.bold, fontSize: 26, lineHeight: 32 }}>{digit}</Text>
                         </View>
                     );
                 })}
             </View>
             <TextInput
                 ref={input}
+                accessibilityLabel="Six-digit code"
                 value={value}
                 onChangeText={(text) => {
                     const next = text.replace(/\D/g, '').slice(0, LENGTH);

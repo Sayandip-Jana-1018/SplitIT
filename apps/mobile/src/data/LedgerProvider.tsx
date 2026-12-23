@@ -396,7 +396,7 @@ export function LedgerProvider({ children }: { children: ReactNode }) {
         const synced = accountLedger(mine.groups, userId);
         const withMessages = { ...synced, messages: chats.userId === userId ? Object.values(chats.byGroup).flat() : [], personal: mine.personal.map(personalItem).sort(newestFirst) };
         const view = withChanges(withMessages, mine.changes);
-        // Receipt photos stay on this phone until Phase 3 uploads them.
+        // A receipt photo attached here stays on this phone; it isn't uploaded.
         return { ...view, expenses: view.expenses.map((expense) => (mine.receipts[expense.id] ? { ...expense, receipt: mine.receipts[expense.id] } : expense)) };
     }, [mine, userId, chats]);
     const ledger = real ? accountView : demo;

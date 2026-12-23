@@ -50,7 +50,7 @@ export default function Activity() {
                 <Text variant="eyebrow" tone="secondary" onLiquid>
                     Every rupee, accounted for
                 </Text>
-                <Text variant="display" onLiquid>
+                <Text variant="display" accessibilityRole="header" onLiquid>
                     Activity
                 </Text>
             </View>

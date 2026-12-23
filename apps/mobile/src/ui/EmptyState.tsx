@@ -28,12 +28,14 @@ export function EmptyState({ emoji, title, hint, action }: { emoji: string; titl
     return (
         <GlassSurface style={{ paddingVertical: 26, paddingHorizontal: 20, gap: 10, alignItems: 'center' }}>
             {/* Static: the emoji sits on a soft circle of the accent. */}
-            <View style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: solid ? tokens.accentSoft : tokens.chip, borderWidth: solid ? 0 : 1, borderColor: tokens.border, alignItems: 'center', justifyContent: 'center', marginBottom: 2 }}>
+            <View aria-hidden style={{ width: 72, height: 72, borderRadius: 36, backgroundColor: solid ? tokens.accentSoft : tokens.chip, borderWidth: solid ? 0 : 1, borderColor: tokens.border, alignItems: 'center', justifyContent: 'center', marginBottom: 2 }}>
                 <Animated.View style={float}>
-                    <Text style={{ fontSize: 34, lineHeight: 42 }}>{emoji}</Text>
+                    <Text maxFontSizeMultiplier={1.2} style={{ fontSize: 34, lineHeight: 42 }}>{emoji}</Text>
                 </Animated.View>
             </View>
-            <Text variant="heading">{title}</Text>
+            <Text variant="heading" accessibilityRole="header">
+                {title}
+            </Text>
             <Text variant="caption" tone="secondary" style={{ maxWidth: 280 }}>
                 {hint}
             </Text>

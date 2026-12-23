@@ -11,7 +11,7 @@ import { Text } from './Text';
 
 export function EmojiTile({ emoji, colour, size }: { emoji: string; colour: string; size: number }) {
     const { tokens, solid } = useLook();
-    const glyph = <Text style={{ fontSize: Math.round(size * 0.48), lineHeight: Math.round(size * 0.62) }}>{emoji}</Text>;
+    const glyph = <Text maxFontSizeMultiplier={1} style={{ fontSize: Math.round(size * 0.48), lineHeight: Math.round(size * 0.62) }}>{emoji}</Text>;
     if (!solid) return <View style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: tokens.chip, alignItems: 'center', justifyContent: 'center' }}>{glyph}</View>;
     return <View style={{ width: size, height: size, borderRadius: Math.round(size * 0.32), backgroundColor: withAlpha(colour, tokens.mode === 'dark' ? 0.24 : 0.16), alignItems: 'center', justifyContent: 'center' }}>{glyph}</View>;
 }

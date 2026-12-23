@@ -9,6 +9,7 @@ import { PlusJakartaSans_500Medium } from '@expo-google-fonts/plus-jakarta-sans/
 import { PlusJakartaSans_600SemiBold } from '@expo-google-fonts/plus-jakarta-sans/600SemiBold';
 import { PlusJakartaSans_700Bold } from '@expo-google-fonts/plus-jakarta-sans/700Bold';
 import { PlusJakartaSans_800ExtraBold } from '@expo-google-fonts/plus-jakarta-sans/800ExtraBold';
+import { PixelRatio, type ViewStyle } from 'react-native';
 
 export const FONT_FILES = {
     PlusJakartaSans_400Regular,
@@ -47,6 +48,24 @@ export const TYPE = {
 } as const;
 
 export type Variant = keyof typeof TYPE;
+
+/**
+ * How far each size may grow when the phone asks for larger text. Small words double, as Android's
+ * largest setting asks; the bigger a size already is the less it grows, as in Android's own curve,
+ * so a title is still a title and an amount still fits its line.
+ */
+export const GROWS: Record<Variant, number> = { hero: 1.2, display: 1.3, title: 1.45, heading: 1.7, body: 2, label: 2, caption: 2, eyebrow: 2 };
+
+/** Whether words are large enough that rows and one-line names need another line. */
+export const largeText = () => PixelRatio.getFontScale() > 1.2;
+
+/**
+ * A list row with its amount (or button) beside its words. With large text the words take the line
+ * and the amount goes under them, instead of squeezing them to a few letters: `rowWraps` is for the
+ * row's style, `rowWords` for the words' column.
+ */
+export const rowWraps = (): ViewStyle | null => (largeText() ? { flexWrap: 'wrap', justifyContent: 'flex-end', rowGap: 6 } : null);
+export const rowWords = (): ViewStyle => (largeText() ? { flex: 1, minWidth: '70%' } : { flex: 1 });
 
 // On Android a short label shrunk to its own width lost its last word ("You get back" drew as "You get")
 // while its letter spacing was exactly 0; the scale above never uses 0. Labels in a right-hand column

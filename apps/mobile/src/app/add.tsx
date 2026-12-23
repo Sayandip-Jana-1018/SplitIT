@@ -31,7 +31,7 @@
 import * as Clipboard from 'expo-clipboard';
 import { Redirect, router, useLocalSearchParams } from 'expo-router';
 import { Check, ChevronDown, ClipboardPaste, Minus, Plus, X } from '~/ui/icons';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import type { ParsedVoice } from '@/lib/contract/v1';
 import { isRepeat, REPEATS, type Repeat } from '@/lib/recurring';
 import { payeeOf, readPaymentAlert } from '@/lib/payments/alert';
@@ -46,7 +46,7 @@ import { ME, type Expense, type Group, type PersonalItem } from '~/data/ledger';
 import { useLedger } from '~/data/LedgerProvider';
 import { GlassSurface } from '~/glass/GlassSurface';
 import { useLook } from '~/theme/ThemeProvider';
-import { FONT } from '~/theme/type';
+import { FONT, largeText } from '~/theme/type';
 import { CATEGORY_IDS, categoryEmoji, categoryLabel, knownCategory } from '~/ui/category';
 import { Chips } from '~/ui/Chips';
 import { EmptyState } from '~/ui/EmptyState';
@@ -62,7 +62,7 @@ import { SeveralPayers } from '~/ui/SeveralPayers';
 import { Segmented } from '~/ui/Segmented';
 import { Text } from '~/ui/Text';
 import { useToast } from '~/ui/Toast';
-import { VoiceButton } from '~/ui/VoiceEntry';
+import { VoiceButton, VoiceEntry, type VoiceHandle } from '~/ui/VoiceEntry';
 
 type Share = { userId: string; amount: number };
 
@@ -423,334 +423,340 @@ function ExpenseForm({ original, originalPersonal, startGroup, scanned, startRep
 
     const shown = amount ? Number(amount.endsWith('.') ? amount.slice(0, -1) : amount).toLocaleString('en-IN', { maximumFractionDigits: 2 }) + (amount.endsWith('.') ? '.' : '') : '0';
 
+    const voice = useRef<VoiceHandle>(null);
+
     return (
-        <Screen tabBar={false}>
-            <Header
-                title={edited ? 'Edit expense' : 'New expense'}
-                eyebrow={personal ? '👤 Just you' : `${group.emoji} ${group.name}`}
-                close
-                right={
-                    original ? undefined : (
-                        <VoiceButton
-                            enabled={auth.status === 'signed_in'}
-                            group={{ groupName: group.name, memberNames: group.memberIds.map((id) => personOf(id).name), speakerName: personOf(ME).name }}
-                            onHeard={heard}
-                        />
-                    )
-                }
-            />
-
-            <View style={{ alignItems: 'center', paddingTop: 4 }}>
-                <Text onLiquid tabular numberOfLines={1} adjustsFontSizeToFit accessibilityLabel={`Amount ${rupees(paise)}`} style={{ fontSize: 64, lineHeight: 74, letterSpacing: -2.4, fontFamily: FONT.medium }}>
-                    <Text tone="secondary" style={{ fontSize: 40, lineHeight: 74, fontFamily: FONT.medium }}>
-                        ₹
-                    </Text>
-                    {shown}
-                </Text>
-            </View>
-
-            <Keypad value={amount} onChange={setAmount} />
-
-            {original ? null : (
-                <GlassButton kind="thin" style={{ alignSelf: 'center' }} contentStyle={{ height: 40, paddingHorizontal: 18, flexDirection: 'row', gap: 8 }} accessibilityLabel="Paste a payment message you copied" onPress={() => void paste()}>
-                    <ClipboardPaste size={16} color={tokens.fg} strokeWidth={2.2} />
-                    <Text variant="caption" weight="bold">
-                        Paste a payment message
-                    </Text>
-                </GlassButton>
-            )}
-
-            <Field label="What was it for?" value={title} onChangeText={setTitle} returnKeyType="done" />
-
-            <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Category ${categoryLabel(category)}. Change`}
-                onPress={() => {
-                    tap();
-                    setChoosingCategory((open) => !open);
-                }}
-                style={{ alignSelf: 'center' }}
-            >
-                <GlassSurface kind="thin" radius={999} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 9, paddingHorizontal: 16 }}>
-                    <Text style={{ fontSize: 16, lineHeight: 20 }}>{categoryEmoji(category)}</Text>
-                    <Text variant="label">{categoryLabel(category)}</Text>
-                    <Text variant="caption" tone="muted">
-                        {picked ? '· your pick' : guessed ? '· guessed' : '· change'}
-                    </Text>
-                </GlassSurface>
-            </Pressable>
-            {choosingCategory ? (
-                <Chips
-                    label="Category"
-                    options={CATEGORY_IDS.map((id) => ({ id, label: categoryLabel(id), emoji: categoryEmoji(id) }))}
-                    value={category}
-                    onChange={(id) => {
-                        setPicked(id);
-                        setChoosingCategory(false);
-                    }}
+        <>
+            <Screen tabBar={false}>
+                <Header
+                    title={edited ? 'Edit expense' : 'New expense'}
+                    eyebrow={personal ? '👤 Just you' : `${group.emoji} ${group.name}`}
+                    close
+                    right={original ? undefined : <VoiceButton onPress={() => voice.current?.open()} />}
                 />
-            ) : null}
 
-            {edited ? null : (
+                <View style={{ alignItems: 'center', paddingTop: 4 }}>
+                    <Text onLiquid tabular numberOfLines={1} adjustsFontSizeToFit maxFontSizeMultiplier={1.15} accessibilityLiveRegion="polite" accessibilityLabel={`Amount ${rupees(paise)}`} style={{ fontSize: 64, lineHeight: 74, letterSpacing: -2.4, fontFamily: FONT.medium }}>
+                        <Text tone="secondary" maxFontSizeMultiplier={1.15} style={{ fontSize: 40, lineHeight: 74, fontFamily: FONT.medium }}>
+                            ₹
+                        </Text>
+                        {shown}
+                    </Text>
+                </View>
+
+                <Keypad value={amount} onChange={setAmount} />
+
+                {original ? null : (
+                    <GlassButton kind="thin" style={{ alignSelf: 'center' }} contentStyle={{ height: 40, paddingHorizontal: 18, flexDirection: 'row', gap: 8 }} accessibilityLabel="Paste a payment message you copied" onPress={() => void paste()}>
+                        <ClipboardPaste size={16} color={tokens.fg} strokeWidth={2.2} />
+                        <Text variant="caption" weight="bold">
+                            Paste a payment message
+                        </Text>
+                    </GlassButton>
+                )}
+
+                <Field label="What was it for?" value={title} onChangeText={setTitle} returnKeyType="done" />
+
+                <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Category ${categoryLabel(category)}. Change`}
+                    onPress={() => {
+                        tap();
+                        setChoosingCategory((open) => !open);
+                    }}
+                    style={{ alignSelf: 'center' }}
+                >
+                    <GlassSurface kind="thin" radius={999} style={{ flexDirection: 'row', alignItems: 'center', gap: 8, paddingVertical: 9, paddingHorizontal: 16 }}>
+                        <Text style={{ fontSize: 16, lineHeight: 20 }}>{categoryEmoji(category)}</Text>
+                        <Text variant="label">{categoryLabel(category)}</Text>
+                        <Text variant="caption" tone="muted">
+                            {picked ? '· your pick' : guessed ? '· guessed' : '· change'}
+                        </Text>
+                    </GlassSurface>
+                </Pressable>
+                {choosingCategory ? (
+                    <Chips
+                        label="Category"
+                        options={CATEGORY_IDS.map((id) => ({ id, label: categoryLabel(id), emoji: categoryEmoji(id) }))}
+                        value={category}
+                        onChange={(id) => {
+                            setPicked(id);
+                            setChoosingCategory(false);
+                        }}
+                    />
+                ) : null}
+
+                {edited ? null : (
+                    <View style={{ gap: 10 }}>
+                        <Text variant="eyebrow" accessibilityRole="header" tone="secondary" onLiquid>
+                            Group
+                        </Text>
+                        <Chips
+                            label="Group"
+                            options={[{ id: PERSONAL, label: 'Personal', emoji: '👤' }, ...ledger.groups.map((candidate) => ({ id: candidate.id, label: candidate.name, emoji: candidate.emoji }))]}
+                            value={personal ? PERSONAL : group.id}
+                            onChange={chooseGroup}
+                        />
+                    </View>
+                )}
+
+                {personal ? (
+                    <Text variant="caption" tone="secondary" onLiquid style={{ maxWidth: 300, alignSelf: 'center' }}>
+                        Only you see this. It stays out of your groups and their balances, and shows in Insights.
+                    </Text>
+                ) : (
+                <>
                 <View style={{ gap: 10 }}>
-                    <Text variant="eyebrow" tone="secondary" onLiquid>
-                        Group
+                    <Text variant="eyebrow" accessibilityRole="header" tone="secondary" onLiquid>
+                        Paid by
                     </Text>
                     <Chips
-                        label="Group"
-                        options={[{ id: PERSONAL, label: 'Personal', emoji: '👤' }, ...ledger.groups.map((candidate) => ({ id: candidate.id, label: candidate.name, emoji: candidate.emoji }))]}
-                        value={personal ? PERSONAL : group.id}
-                        onChange={chooseGroup}
+                        label="Paid by"
+                        options={[...group.memberIds.map((id) => ({ id, label: firstName(id), person: personOf(id) })), ...(group.memberIds.length > 1 ? [{ id: SEVERAL, label: 'Several', emoji: '👥' }] : [])]}
+                        value={several ? SEVERAL : payerId}
+                        onChange={(id) => {
+                            if (id === SEVERAL) {
+                                // A start that already adds up: whoever was paying, the whole amount.
+                                if (!several) setPaidTyped(paise > 0 ? { [payerId]: typedAmount(paise) } : {});
+                                setSeveral(true);
+                                return;
+                            }
+                            setSeveral(false);
+                            setPayerId(id);
+                        }}
                     />
+                    {several ? (
+                        <SeveralPayers
+                            people={group.memberIds.map((id) => ({ id, label: firstName(id), name: personOf(id).name, image: personOf(id).image }))}
+                            typed={paidTyped}
+                            onType={(id, value) => setPaidTyped((current) => ({ ...current, [id]: value }))}
+                            total={paise}
+                            paid={paidTotal}
+                            problem={payersProblem}
+                        />
+                    ) : null}
                 </View>
-            )}
 
-            {personal ? (
-                <Text variant="caption" tone="secondary" onLiquid style={{ maxWidth: 300, alignSelf: 'center' }}>
-                    Only you see this. It stays out of your groups and their balances, and shows in Insights.
-                </Text>
-            ) : (
-            <>
-            <View style={{ gap: 10 }}>
-                <Text variant="eyebrow" tone="secondary" onLiquid>
-                    Paid by
-                </Text>
-                <Chips
-                    label="Paid by"
-                    options={[...group.memberIds.map((id) => ({ id, label: firstName(id), person: personOf(id) })), ...(group.memberIds.length > 1 ? [{ id: SEVERAL, label: 'Several', emoji: '👥' }] : [])]}
-                    value={several ? SEVERAL : payerId}
-                    onChange={(id) => {
-                        if (id === SEVERAL) {
-                            // A start that already adds up: whoever was paying, the whole amount.
-                            if (!several) setPaidTyped(paise > 0 ? { [payerId]: typedAmount(paise) } : {});
-                            setSeveral(true);
-                            return;
-                        }
-                        setSeveral(false);
-                        setPayerId(id);
-                    }}
-                />
-                {several ? (
-                    <SeveralPayers
-                        people={group.memberIds.map((id) => ({ id, label: firstName(id), name: personOf(id).name, image: personOf(id).image }))}
-                        typed={paidTyped}
-                        onType={(id, value) => setPaidTyped((current) => ({ ...current, [id]: value }))}
-                        total={paise}
-                        paid={paidTotal}
-                        problem={payersProblem}
-                    />
-                ) : null}
-            </View>
-
-            <View style={{ gap: 10 }}>
-                <Text variant="eyebrow" tone="secondary" onLiquid>
-                    {splitType === 'amounts' ? 'Who’s in' : 'Split'}
-                </Text>
-                {moreOptions ? (
-                    <Segmented<SplitMode>
-                        compact
-                        options={[
-                            { id: 'amounts', label: 'Amounts' },
-                            { id: 'percentage', label: 'Percent' },
-                            { id: 'shares', label: 'Shares' },
-                        ]}
-                        value={splitType}
-                        onChange={chooseSplit}
-                    />
-                ) : null}
-                <GlassSurface style={{ paddingHorizontal: 16, paddingVertical: 4 }}>
-                    {group.memberIds.map((id, index) => {
-                        const included = among.includes(id);
-                        const row = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 12, paddingVertical: 12, borderTopWidth: index === 0 ? 0 : 1, borderTopColor: tokens.border };
-                        const name = (
-                            <>
-                                <Avatar name={personOf(id).name} image={personOf(id).image} size={34} />
-                                <Text variant="label" align="left" style={{ flex: 1 }} numberOfLines={1}>
-                                    {firstName(id)}
-                                </Text>
-                            </>
-                        );
-                        if (splitType === 'amounts') {
-                            const fixed = locked[id] !== undefined;
-                            return (
-                                <View key={id} style={row}>
-                                    <Pressable
-                                        accessibilityRole="checkbox"
-                                        accessibilityState={{ checked: included }}
-                                        accessibilityLabel={`In the split: ${firstName(id)}`}
-                                        onPress={() => toggleIn(id)}
-                                        style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}
-                                    >
-                                        <View>
-                                            <Avatar name={personOf(id).name} image={personOf(id).image} size={34} />
-                                            {/* Out: dimmed by a veil, not made see-through, so the initials under a photo stay hidden. */}
-                                            {included ? null : <View style={{ position: 'absolute', top: 0, left: 0, width: 34, height: 34, borderRadius: 17, backgroundColor: tokens.bg, opacity: 0.6 }} />}
-                                            {included ? (
-                                                <View style={{ position: 'absolute', right: -4, bottom: -4, width: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: tokens.accent }}>
-                                                    <Check size={11} color={tokens.onAccent} strokeWidth={3.4} />
-                                                </View>
-                                            ) : null}
-                                        </View>
-                                        <Text variant="label" align="left" tone={included ? 'primary' : 'muted'} style={{ flex: 1 }} numberOfLines={1}>
-                                            {firstName(id)}
-                                        </Text>
-                                    </Pressable>
-                                    {included ? (
-                                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, width: 128, height: 40, paddingHorizontal: 12, borderRadius: 14, backgroundColor: tokens.chip, borderWidth: fixed ? 1.5 : 0, borderColor: tokens.accentText }}>
-                                            <Text variant="label" tone="secondary">
-                                                ₹
-                                            </Text>
-                                            <TextInput
-                                                value={locked[id] ?? ''}
-                                                onChangeText={(value) => typeFor(id, decimal(value))}
-                                                keyboardType="decimal-pad"
-                                                placeholder={paise > 0 ? typedAmount(shareOf(id)) : '0'}
-                                                placeholderTextColor={tokens.fg3}
-                                                accessibilityLabel={`${id === ME ? 'Your' : `${firstName(id)}’s`} amount in rupees; leave empty to share the rest`}
-                                                maxLength={10}
-                                                style={{ flex: 1, minWidth: 0, color: tokens.fg, fontFamily: FONT.semibold, fontSize: 15, textAlign: 'right', fontVariant: ['tabular-nums'], padding: 0 }}
-                                            />
-                                            {fixed ? (
-                                                <Pressable accessibilityRole="button" accessibilityLabel={`Let ${firstName(id)} share the rest again`} onPress={() => typeFor(id, '')} hitSlop={10}>
-                                                    <X size={14} color={tokens.fg2} strokeWidth={2.6} />
-                                                </Pressable>
-                                            ) : null}
-                                        </View>
-                                    ) : (
-                                        // The whole right side brings them back in, not just their name.
-                                        <Pressable accessibilityRole="button" accessibilityLabel={`Put ${firstName(id)} back in the split`} onPress={() => toggleIn(id)} hitSlop={8} style={{ minWidth: 112, height: 40, alignItems: 'flex-end', justifyContent: 'center' }}>
-                                            <Text variant="caption" tone="muted">
-                                                Not in it
+                <View style={{ gap: 10 }}>
+                    <Text variant="eyebrow" accessibilityRole="header" tone="secondary" onLiquid>
+                        {splitType === 'amounts' ? 'Who’s in' : 'Split'}
+                    </Text>
+                    {moreOptions ? (
+                        <Segmented<SplitMode>
+                            compact
+                            options={[
+                                { id: 'amounts', label: 'Amounts' },
+                                { id: 'percentage', label: 'Percent' },
+                                { id: 'shares', label: 'Shares' },
+                            ]}
+                            value={splitType}
+                            onChange={chooseSplit}
+                        />
+                    ) : null}
+                    <GlassSurface style={{ paddingHorizontal: 16, paddingVertical: 4 }}>
+                        {group.memberIds.map((id, index) => {
+                            const included = among.includes(id);
+                            const row = { flexDirection: 'row' as const, alignItems: 'center' as const, gap: 12, paddingVertical: 12, borderTopWidth: index === 0 ? 0 : 1, borderTopColor: tokens.border };
+                            const name = (
+                                <>
+                                    <Avatar name={personOf(id).name} image={personOf(id).image} size={34} />
+                                    <Text variant="label" align="left" style={{ flex: 1 }} numberOfLines={1}>
+                                        {firstName(id)}
+                                    </Text>
+                                </>
+                            );
+                            if (splitType === 'amounts') {
+                                const fixed = locked[id] !== undefined;
+                                return (
+                                    <View key={id} style={row}>
+                                        <Pressable
+                                            accessibilityRole="checkbox"
+                                            aria-checked={included}
+                                            accessibilityLabel={`In the split: ${firstName(id)}`}
+                                            onPress={() => toggleIn(id)}
+                                            style={{ flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 }}
+                                        >
+                                            <View>
+                                                <Avatar name={personOf(id).name} image={personOf(id).image} size={34} />
+                                                {/* Out: dimmed by a veil, not made see-through, so the initials under a photo stay hidden. */}
+                                                {included ? null : <View style={{ position: 'absolute', top: 0, left: 0, width: 34, height: 34, borderRadius: 17, backgroundColor: tokens.bg, opacity: 0.6 }} />}
+                                                {included ? (
+                                                    <View style={{ position: 'absolute', right: -4, bottom: -4, width: 18, height: 18, borderRadius: 9, alignItems: 'center', justifyContent: 'center', backgroundColor: tokens.accent }}>
+                                                        <Check size={11} color={tokens.onAccent} strokeWidth={3.4} />
+                                                    </View>
+                                                ) : null}
+                                            </View>
+                                            <Text variant="label" align="left" tone={included ? 'primary' : 'muted'} style={{ flex: 1 }} numberOfLines={1}>
+                                                {firstName(id)}
                                             </Text>
                                         </Pressable>
-                                    )}
-                                </View>
-                            );
-                        }
-                        if (splitType === 'shares') {
-                            const count = Number(typed[id] || 0);
-                            const step = (by: number) => {
-                                tap();
-                                setTyped((current) => ({ ...current, [id]: String(Math.max(0, Math.min(99, Number(current[id] || 0) + by))) }));
-                            };
-                            const round = { width: 34, height: 34, borderRadius: 17, alignItems: 'center' as const, justifyContent: 'center' as const, backgroundColor: tokens.chip };
+                                        {included ? (
+                                            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, width: largeText() ? 172 : 128, minHeight: 40, paddingHorizontal: 12, borderRadius: 14, backgroundColor: tokens.chip, borderWidth: fixed ? 1.5 : 0, borderColor: tokens.accentText }}>
+                                                <Text variant="label" tone="secondary">
+                                                    ₹
+                                                </Text>
+                                                <TextInput
+                                                    value={locked[id] ?? ''}
+                                                    onChangeText={(value) => typeFor(id, decimal(value))}
+                                                    keyboardType="decimal-pad"
+                                                    placeholder={paise > 0 ? typedAmount(shareOf(id)) : '0'}
+                                                    placeholderTextColor={tokens.fg3}
+                                                    accessibilityLabel={`${id === ME ? 'Your' : `${firstName(id)}’s`} amount in rupees; leave empty to share the rest`}
+                                                    maxLength={10}
+                                                    maxFontSizeMultiplier={1.6}
+                                                    style={{ flex: 1, minWidth: 0, color: tokens.fg, fontFamily: FONT.semibold, fontSize: 15, textAlign: 'right', fontVariant: ['tabular-nums'], padding: 0 }}
+                                                />
+                                                {fixed ? (
+                                                    <Pressable accessibilityRole="button" accessibilityLabel={`Let ${firstName(id)} share the rest again`} onPress={() => typeFor(id, '')} hitSlop={10}>
+                                                        <X size={14} color={tokens.fg2} strokeWidth={2.6} />
+                                                    </Pressable>
+                                                ) : null}
+                                            </View>
+                                        ) : (
+                                            // The whole right side brings them back in, not just their name.
+                                            <Pressable accessibilityRole="button" accessibilityLabel={`Put ${firstName(id)} back in the split`} onPress={() => toggleIn(id)} hitSlop={8} style={{ minWidth: 112, minHeight: 40, alignItems: 'flex-end', justifyContent: 'center' }}>
+                                                <Text variant="caption" tone="muted">
+                                                    Not in it
+                                                </Text>
+                                            </Pressable>
+                                        )}
+                                    </View>
+                                );
+                            }
+                            if (splitType === 'shares') {
+                                const count = Number(typed[id] || 0);
+                                const step = (by: number) => {
+                                    tap();
+                                    setTyped((current) => ({ ...current, [id]: String(Math.max(0, Math.min(99, Number(current[id] || 0) + by))) }));
+                                };
+                                const round = { width: 34, height: 34, borderRadius: 17, alignItems: 'center' as const, justifyContent: 'center' as const, backgroundColor: tokens.chip };
+                                return (
+                                    <View key={id} style={row}>
+                                        {name}
+                                        <Text variant="caption" tone="secondary" tabular>
+                                            {rupees(shareOf(id))}
+                                        </Text>
+                                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                                            <Pressable accessibilityRole="button" accessibilityLabel={`One share less for ${firstName(id)}`} disabled={count === 0} onPress={() => step(-1)} style={[round, { opacity: count === 0 ? 0.4 : 1 }]}>
+                                                <Minus size={16} color={tokens.fg} strokeWidth={2.6} />
+                                            </Pressable>
+                                            <Text variant="heading" tabular style={{ minWidth: 24 }} accessibilityLabel={`${count} shares`}>
+                                                {count}
+                                            </Text>
+                                            <Pressable accessibilityRole="button" accessibilityLabel={`One share more for ${firstName(id)}`} onPress={() => step(1)} style={round}>
+                                                <Plus size={16} color={tokens.fg} strokeWidth={2.6} />
+                                            </Pressable>
+                                        </View>
+                                    </View>
+                                );
+                            }
                             return (
                                 <View key={id} style={row}>
                                     {name}
                                     <Text variant="caption" tone="secondary" tabular>
                                         {rupees(shareOf(id))}
                                     </Text>
-                                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-                                        <Pressable accessibilityRole="button" accessibilityLabel={`One share less for ${firstName(id)}`} disabled={count === 0} onPress={() => step(-1)} style={[round, { opacity: count === 0 ? 0.4 : 1 }]}>
-                                            <Minus size={16} color={tokens.fg} strokeWidth={2.6} />
-                                        </Pressable>
-                                        <Text variant="heading" tabular style={{ minWidth: 24 }} accessibilityLabel={`${count} shares`}>
-                                            {count}
+                                    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, width: largeText() ? 124 : 96, minHeight: 40, paddingHorizontal: 12, borderRadius: 14, backgroundColor: tokens.chip }}>
+                                        <TextInput
+                                            value={typed[id] ?? ''}
+                                            onChangeText={(text) => setTyped((current) => ({ ...current, [id]: decimal(text) }))}
+                                            keyboardType="decimal-pad"
+                                            placeholder="0"
+                                            placeholderTextColor={tokens.muted}
+                                            accessibilityLabel={`${id === ME ? 'Your' : `${firstName(id)}’s`} percentage`}
+                                            maxLength={6}
+                                            maxFontSizeMultiplier={1.6}
+                                            style={{ flex: 1, minWidth: 0, color: tokens.fg, fontFamily: FONT.semibold, fontSize: 15, textAlign: 'right', fontVariant: ['tabular-nums'], padding: 0 }}
+                                        />
+                                        <Text variant="label" tone="secondary">
+                                            %
                                         </Text>
-                                        <Pressable accessibilityRole="button" accessibilityLabel={`One share more for ${firstName(id)}`} onPress={() => step(1)} style={round}>
-                                            <Plus size={16} color={tokens.fg} strokeWidth={2.6} />
-                                        </Pressable>
                                     </View>
                                 </View>
                             );
-                        }
-                        return (
-                            <View key={id} style={row}>
-                                {name}
-                                <Text variant="caption" tone="secondary" tabular>
-                                    {rupees(shareOf(id))}
-                                </Text>
-                                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, width: 96, height: 40, paddingHorizontal: 12, borderRadius: 14, backgroundColor: tokens.chip }}>
-                                    <TextInput
-                                        value={typed[id] ?? ''}
-                                        onChangeText={(text) => setTyped((current) => ({ ...current, [id]: decimal(text) }))}
-                                        keyboardType="decimal-pad"
-                                        placeholder="0"
-                                        placeholderTextColor={tokens.muted}
-                                        accessibilityLabel={`${id === ME ? 'Your' : `${firstName(id)}’s`} percentage`}
-                                        maxLength={6}
-                                        style={{ flex: 1, minWidth: 0, color: tokens.fg, fontFamily: FONT.semibold, fontSize: 15, textAlign: 'right', fontVariant: ['tabular-nums'], padding: 0 }}
-                                    />
-                                    <Text variant="label" tone="secondary">
-                                        %
-                                    </Text>
-                                </View>
-                            </View>
-                        );
-                    })}
-                </GlassSurface>
-                <Text variant="caption" tone={split.ok ? 'in' : 'secondary'} onLiquid accessibilityLiveRegion="polite">
-                    {split.note}
-                </Text>
-                {splitType === 'amounts' && fixFor && plan.problem?.kind === 'unplaced' ? (
-                    <GlassButton
-                        kind="thin"
-                        style={{ alignSelf: 'center' }}
-                        contentStyle={{ height: 40, paddingHorizontal: 18 }}
-                        accessibilityLabel={`Give the ${rupees(plan.problem.left)} left to ${firstName(fixFor)}`}
+                        })}
+                    </GlassSurface>
+                    <Text variant="caption" tone={split.ok ? 'in' : 'secondary'} onLiquid accessibilityLiveRegion="polite">
+                        {split.note}
+                    </Text>
+                    {splitType === 'amounts' && fixFor && plan.problem?.kind === 'unplaced' ? (
+                        <GlassButton
+                            kind="thin"
+                            style={{ alignSelf: 'center' }}
+                            contentStyle={{ height: 40, paddingHorizontal: 18 }}
+                            accessibilityLabel={`Give the ${rupees(plan.problem.left)} left to ${firstName(fixFor)}`}
+                            onPress={() => {
+                                const next = settleRestOn(lockedPaise, plan, fixFor);
+                                setLocked((current) => ({ ...current, [fixFor]: typedAmount(next[fixFor]) }));
+                            }}
+                        >
+                            <Text variant="caption" weight="bold">
+                                Give {rupees(plan.problem.left)} to {firstName(fixFor)}
+                            </Text>
+                        </GlassButton>
+                    ) : null}
+                </View>
+                </>
+                )}
+
+                {moreOptions || !moreHolds ? null : (
+                    <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={moreHolds}
                         onPress={() => {
-                            const next = settleRestOn(lockedPaise, plan, fixFor);
-                            setLocked((current) => ({ ...current, [fixFor]: typedAmount(next[fixFor]) }));
+                            tap();
+                            setMoreOptions(true);
                         }}
+                        hitSlop={8}
+                        style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, alignSelf: 'center', paddingVertical: 6 }}
                     >
-                        <Text variant="caption" weight="bold">
-                            Give {rupees(plan.problem.left)} to {firstName(fixFor)}
+                        <Text variant="caption" weight="bold" tone="secondary" onLiquid>
+                            {moreHolds}
+                        </Text>
+                        <ChevronDown size={14} color={tokens.fg2} strokeWidth={2.6} />
+                    </Pressable>
+                )}
+
+                {moreOptions && canRepeat ? (
+                    <View style={{ gap: 10 }}>
+                        <Text variant="eyebrow" accessibilityRole="header" tone="secondary" onLiquid>
+                            Repeat
+                        </Text>
+                        <Chips
+                            label="Repeat"
+                            options={[{ id: 'never' as const, label: 'Never' }, ...REPEATS.map((id) => ({ id, label: REPEAT_CHIP[id], emoji: '🔁' }))]}
+                            value={repeat}
+                            onChange={setRepeat}
+                        />
+                        {repeating ? (
+                            <Text variant="caption" tone="secondary" onLiquid style={{ maxWidth: 300, alignSelf: 'center' }}>
+                                {personal ? 'Added to Personal' : `Added to ${group.name}, paid and split as now,`} {REPEAT_WORD[repeating]} from today. Pause or stop it in Recurring.
+                            </Text>
+                        ) : null}
+                    </View>
+                ) : null}
+
+                <GlassButton kind="accent" contentStyle={{ height: 58 }} disabled={personal ? paise <= 0 : !split.ok || Boolean(payersProblem)} onPress={save} accessibilityLabel={edited ? 'Save changes' : 'Save expense'}>
+                    <Text variant="heading" tone="onAccent">
+                        {edited ? 'Save changes' : paise > 0 ? `Save ${rupees(paise)}` : 'Save expense'}
+                    </Text>
+                </GlassButton>
+                {originalPersonal ? (
+                    <GlassButton kind="thin" contentStyle={{ height: 50 }} onPress={removePersonal} accessibilityLabel="Delete this expense">
+                        <Text variant="label" weight="bold" tone="danger">
+                            Delete
                         </Text>
                     </GlassButton>
                 ) : null}
-            </View>
-            </>
+            </Screen>
+            {original ? null : (
+                <VoiceEntry
+                    ref={voice}
+                    enabled={auth.status === 'signed_in'}
+                    group={{ groupName: group.name, memberNames: group.memberIds.map((id) => personOf(id).name), speakerName: personOf(ME).name }}
+                    onHeard={heard}
+                />
             )}
-
-            {moreOptions || !moreHolds ? null : (
-                <Pressable
-                    accessibilityRole="button"
-                    accessibilityLabel={moreHolds}
-                    onPress={() => {
-                        tap();
-                        setMoreOptions(true);
-                    }}
-                    hitSlop={8}
-                    style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, alignSelf: 'center', paddingVertical: 6 }}
-                >
-                    <Text variant="caption" weight="bold" tone="secondary" onLiquid>
-                        {moreHolds}
-                    </Text>
-                    <ChevronDown size={14} color={tokens.fg2} strokeWidth={2.6} />
-                </Pressable>
-            )}
-
-            {moreOptions && canRepeat ? (
-                <View style={{ gap: 10 }}>
-                    <Text variant="eyebrow" tone="secondary" onLiquid>
-                        Repeat
-                    </Text>
-                    <Chips
-                        label="Repeat"
-                        options={[{ id: 'never' as const, label: 'Never' }, ...REPEATS.map((id) => ({ id, label: REPEAT_CHIP[id], emoji: '🔁' }))]}
-                        value={repeat}
-                        onChange={setRepeat}
-                    />
-                    {repeating ? (
-                        <Text variant="caption" tone="secondary" onLiquid style={{ maxWidth: 300, alignSelf: 'center' }}>
-                            {personal ? 'Added to Personal' : `Added to ${group.name}, paid and split as now,`} {REPEAT_WORD[repeating]} from today. Pause or stop it in Recurring.
-                        </Text>
-                    ) : null}
-                </View>
-            ) : null}
-
-            <GlassButton kind="accent" contentStyle={{ height: 58 }} disabled={personal ? paise <= 0 : !split.ok || Boolean(payersProblem)} onPress={save} accessibilityLabel={edited ? 'Save changes' : 'Save expense'}>
-                <Text variant="heading" tone="onAccent">
-                    {edited ? 'Save changes' : paise > 0 ? `Save ${rupees(paise)}` : 'Save expense'}
-                </Text>
-            </GlassButton>
-            {originalPersonal ? (
-                <GlassButton kind="thin" contentStyle={{ height: 50 }} onPress={removePersonal} accessibilityLabel="Delete this expense">
-                    <Text variant="label" weight="bold" tone="danger">
-                        Delete
-                    </Text>
-                </GlassButton>
-            ) : null}
-        </Screen>
+        </>
     );
 }

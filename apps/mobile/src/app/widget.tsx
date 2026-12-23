@@ -112,7 +112,7 @@ function Preview({ snapshot, hidden }: { snapshot: WidgetSnapshot; hidden: boole
                     <EyeIcon size={18} color={ink} strokeWidth={2} />
                 </View>
             ) : null}
-            <Text variant="label" style={{ color: ink, opacity: 0.85 }}>
+            <Text variant="label" style={{ color: ink, opacity: 0.94 }}>
                 {covered ? 'Balance hidden' : snapshot.label}
             </Text>
             {snapshot.amount !== null ? (
@@ -121,12 +121,12 @@ function Preview({ snapshot, hidden }: { snapshot: WidgetSnapshot; hidden: boole
                 </Text>
             ) : null}
             {snapshot.checked ? (
-                <Text variant="caption" style={{ color: ink, opacity: 0.8 }}>
+                <Text variant="caption" style={{ color: ink, opacity: 0.92 }}>
                     {`Updated ${snapshot.checked}`}
                 </Text>
             ) : null}
             {snapshot.add ? (
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6, height: 40, borderRadius: 20, paddingLeft: 16, paddingRight: 18, backgroundColor: onCard(ink) }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 6, minHeight: 40, borderRadius: 20, paddingLeft: 16, paddingRight: 18, backgroundColor: onCard(ink) }}>
                     <Plus size={16} color={ink} strokeWidth={2.6} />
                     <Text variant="label" weight="bold" tone="onAccent">
                         Add expense
@@ -145,7 +145,7 @@ function Part({ icon: Icon, title, body, children }: { icon: LucideIcon; title: 
                 <View style={{ width: 44, height: 44, borderRadius: 22, backgroundColor: tokens.chip, alignItems: 'center', justifyContent: 'center' }}>
                     <Icon size={20} color={tokens.accentText} strokeWidth={2.2} />
                 </View>
-                <Text variant="heading">{title}</Text>
+                <Text variant="heading" accessibilityRole="header">{title}</Text>
                 <Text variant="caption" tone="secondary" style={{ maxWidth: 300 }}>
                     {body}
                 </Text>
@@ -170,7 +170,7 @@ function Switch({ icon: Icon, label, on, onPress }: { icon: LucideIcon; label: s
     return (
         <Pressable
             accessibilityRole="switch"
-            accessibilityState={{ checked: on }}
+            aria-checked={on}
             accessibilityLabel={label}
             onPress={onPress}
             style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, borderTopWidth: 1, borderTopColor: tokens.border, paddingTop: 14, opacity: pressed ? 0.7 : 1 })}

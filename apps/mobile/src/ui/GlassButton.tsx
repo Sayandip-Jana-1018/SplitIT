@@ -2,6 +2,7 @@
  * A control on glass (or, in Static, a solid card): it gives a little under the thumb, lights up
  * while held so a tap never feels unsure, and answers with a tap you can feel: a firmer one for a
  * filled (main) button. A small one is easier to hit than it looks: its touch area reaches 48 points.
+ * A button of words is as tall as its `height` says, or taller when the phone's text is large.
  */
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, type StyleProp, type ViewStyle } from 'react-native';
@@ -27,6 +28,13 @@ const SPRING = { damping: 16, stiffness: 420, mass: 0.6 };
 
 /** Room around a small button so a thumb finds it: 48 points across, at least. */
 const REACH = 6;
+
+/** An icon's button keeps the size it is given; one with words in it takes its height as the least it may be. */
+function roomFor(contentStyle: StyleProp<ViewStyle>): StyleProp<ViewStyle> {
+    const { height, ...rest } = StyleSheet.flatten(contentStyle) ?? {};
+    if (height === undefined || rest.width !== undefined) return contentStyle;
+    return { paddingVertical: 6, paddingHorizontal: 10, ...rest, minHeight: height };
+}
 
 /** The light tap of choosing something. */
 export function tap() {
@@ -62,7 +70,7 @@ export function GlassButton({ kind = 'thin', radius = 999, onPress, accessibilit
                     onPress?.();
                 }}
             >
-                <GlassSurface kind={kind} radius={radius} scale={scale} dimmed={disabled} style={[{ alignItems: 'center', justifyContent: 'center' }, contentStyle]}>
+                <GlassSurface kind={kind} radius={radius} scale={scale} dimmed={disabled} style={[{ alignItems: 'center', justifyContent: 'center' }, roomFor(contentStyle)]}>
                     <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, { borderRadius: radius, backgroundColor: held }, glow]} />
                     {children}
                 </GlassSurface>

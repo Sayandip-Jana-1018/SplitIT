@@ -17,6 +17,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GlassSurface } from '~/glass/GlassSurface';
 import { GlassLayer } from '~/glass/layer';
 import { useLook } from '~/theme/ThemeProvider';
+import { useCovered } from '~/ui/covered';
 import { GlassButton, tap } from '~/ui/GlassButton';
 import { Text } from '~/ui/Text';
 
@@ -32,6 +33,7 @@ export function GlassTabBar({ children }: ViewProps & { children?: ReactNode }) 
     const width = useSharedValue(0);
     const stretch = useSharedValue(1);
     const placed = useRef(false);
+    const covered = useCovered();
 
     const moveTo = useCallback(
         (nextX: number, nextWidth: number) => {
@@ -55,7 +57,7 @@ export function GlassTabBar({ children }: ViewProps & { children?: ReactNode }) 
     const lensLook = solid ? { backgroundColor: tokens.accentSoft } : { backgroundColor: tokens.chip, borderWidth: 1, borderColor: tokens.border };
 
     return (
-        <View pointerEvents="box-none" style={{ position: 'absolute', left: 0, right: 0, bottom: Math.max(insets.bottom, 12) + 4, alignItems: 'center' }}>
+        <View pointerEvents="box-none" aria-hidden={covered} style={{ position: 'absolute', left: 0, right: 0, bottom: Math.max(insets.bottom, 12) + 4, alignItems: 'center' }}>
             <GlassLayer style={{ width: '92%', maxWidth: 440 }}>
                 <GlassSurface kind="thick" radius={999} style={{ flexDirection: 'row', alignItems: 'center', padding: 6 }}>
                     <Animated.View
@@ -114,7 +116,8 @@ export function TabButton({ icon: Icon, label, isFocused, onPress, ref: _ref, ..
             <Animated.View style={icon}>
                 <Icon size={21} color={color} fill={fill} strokeWidth={isFocused ? 2.4 : 2} />
             </Animated.View>
-            <Text variant="caption" weight={isFocused ? 'bold' : 'semibold'} style={labelStyle}>
+            {/* Five places share the bar's width, so their names grow a little and no further. */}
+            <Text variant="caption" weight={isFocused ? 'bold' : 'semibold'} style={labelStyle} numberOfLines={1} maxFontSizeMultiplier={1.3}>
                 {label}
             </Text>
         </Pressable>

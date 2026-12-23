@@ -57,7 +57,8 @@ function useSurfaceLook(kind: GlassKind, glassStyle?: GlassStyleId): SurfaceLook
             uAcc: pal.acc,
             uAcc2: pal.acc2,
             uRefract: look.refract,
-            uRim: look.rim,
+            // A filled button's words sit close to its edge, so that edge shines a little less.
+            uRim: kind === 'accent' ? look.rim * 0.6 : look.rim,
             uWobble: look.wobble,
             uLight: pal.light,
             uRimC: pal.rim,

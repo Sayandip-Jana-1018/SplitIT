@@ -17,9 +17,9 @@ export function Wordmark({ size = 'label' }: { size?: 'label' | 'heading' }) {
     return (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
             <Image source={require('../../assets/logo.png')} style={{ width: logo, height: logo, borderRadius: logo / 2 }} />
-            <Text variant={size === 'heading' ? 'title' : 'heading'} weight="heavy">
+            <Text variant={size === 'heading' ? 'title' : 'heading'} weight="heavy" onLiquid>
                 Split
-                <Text variant={size === 'heading' ? 'title' : 'heading'} weight="heavy" tone="accent">
+                <Text variant={size === 'heading' ? 'title' : 'heading'} weight="heavy" tone="accent" onLiquid>
                     IT
                 </Text>
             </Text>
@@ -60,7 +60,7 @@ export function TopBar() {
                     <Bell size={19} color={tokens.fg} strokeWidth={2.2} />
                     {unread > 0 ? (
                         <View style={{ position: 'absolute', top: 5, right: 4, minWidth: 17, height: 17, borderRadius: 9, paddingHorizontal: 4, backgroundColor: tokens.accent, alignItems: 'center', justifyContent: 'center' }}>
-                            <Text tone="onAccent" weight="bold" style={{ fontSize: 10, lineHeight: 13 }}>
+                            <Text tone="onAccent" weight="bold" maxFontSizeMultiplier={1.2} style={{ fontSize: 10, lineHeight: 13 }}>
                                 {unread > 9 ? '9+' : unread}
                             </Text>
                         </View>

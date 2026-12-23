@@ -47,7 +47,7 @@ export function Chips<T extends string>({ options, value, onChange, label, rail 
             >
                 <Pressable
                     accessibilityRole="radio"
-                    accessibilityState={{ selected }}
+                    aria-checked={selected}
                     onPress={() => {
                         tap();
                         onChange(option.id);
@@ -55,7 +55,7 @@ export function Chips<T extends string>({ options, value, onChange, label, rail 
                         const x = spots.current.get(option.id);
                         if (rail && x !== undefined) scroller.current?.scrollTo({ x: Math.max(0, x - 48), animated: true });
                     }}
-                    style={{ flexDirection: 'row', alignItems: 'center', gap: option.person ? 8 : 6, height: 40, paddingLeft: option.person ? 5 : 16, paddingRight: 16 }}
+                    style={{ flexDirection: 'row', alignItems: 'center', gap: option.person ? 8 : 6, minHeight: 40, paddingVertical: 4, paddingLeft: option.person ? 5 : 16, paddingRight: 16 }}
                 >
                     {option.person ? <Avatar name={option.person.name} image={option.person.image} size={30} /> : null}
                     {option.emoji ? <Text style={{ fontSize: 15, lineHeight: 20 }}>{option.emoji}</Text> : null}

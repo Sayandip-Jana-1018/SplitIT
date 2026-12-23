@@ -19,6 +19,7 @@ import { activity, type ActivityItem } from '~/data/ledger';
 import { useLedger } from '~/data/LedgerProvider';
 import { GlassSurface } from '~/glass/GlassSurface';
 import { useLook } from '~/theme/ThemeProvider';
+import { rowWords, rowWraps } from '~/theme/type';
 import { categoryEmoji } from '~/ui/category';
 import { EmptyState } from '~/ui/EmptyState';
 import { tap } from '~/ui/GlassButton';
@@ -241,7 +242,7 @@ export default function Journey() {
                         </View>
                     </GlassSurface>
 
-                    <Text variant="eyebrow" tone="secondary" onLiquid>
+                    <Text variant="eyebrow" accessibilityRole="header" tone="secondary" onLiquid>
                         Every step, newest first
                     </Text>
                     <Segmented
@@ -262,9 +263,9 @@ export default function Journey() {
                             .slice()
                             .reverse()
                             .map((entry, index) => (
-                                <View key={entry.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, borderTopWidth: index === 0 ? 0 : 1, borderTopColor: tokens.border }}>
+                                <View key={entry.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, borderTopWidth: index === 0 ? 0 : 1, borderTopColor: tokens.border, ...rowWraps() }}>
                                     <CategoryTile category={entry.category} size={38} />
-                                    <View style={{ flex: 1, gap: 2 }}>
+                                    <View style={{ ...rowWords(), gap: 2 }}>
                                         <Text variant="label" align="left" numberOfLines={1}>
                                             {entry.title}
                                         </Text>

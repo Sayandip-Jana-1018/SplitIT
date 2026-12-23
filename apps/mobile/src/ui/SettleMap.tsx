@@ -167,6 +167,7 @@ export function SettleMap({ people, payments }: { people: MapPerson[]; payments:
                             <View
                                 key={`amount-${index}`}
                                 pointerEvents="none"
+                                aria-hidden
                                 style={{
                                     position: 'absolute',
                                     left: label.x - label.width / 2,
@@ -180,7 +181,7 @@ export function SettleMap({ people, payments }: { people: MapPerson[]; payments:
                                     opacity: involves(label.arrow.settlement) ? 1 : 0.25,
                                 }}
                             >
-                                <Text variant="caption" weight="bold" tone="onAccent" tabular numberOfLines={1}>
+                                <Text variant="caption" weight="bold" tone="onAccent" tabular numberOfLines={1} maxFontSizeMultiplier={1}>
                                     {label.text}
                                 </Text>
                             </View>
@@ -201,7 +202,7 @@ export function SettleMap({ people, payments }: { people: MapPerson[]; payments:
                                     style={{ position: 'absolute', left: node.x - 44, top: node.y - AVATAR / 2, width: 88, alignItems: 'center', gap: 4, opacity: quiet ? 0.35 : 1 }}
                                 >
                                     <Avatar name={name} image={imageOf.get(node.name)} size={AVATAR} ring={isFocus} />
-                                    <Text variant="caption" weight="semibold" numberOfLines={1}>
+                                    <Text variant="caption" weight="semibold" numberOfLines={1} maxFontSizeMultiplier={1.3}>
                                         {firstName(name)}
                                     </Text>
                                 </Pressable>
@@ -212,7 +213,7 @@ export function SettleMap({ people, payments }: { people: MapPerson[]; payments:
             </View>
 
             {/* What the map says, in words: everyone's payments, or the tapped person's. */}
-            <View style={{ gap: 4, minHeight: 20 }}>
+            <View accessibilityLiveRegion="polite" style={{ gap: 4, minHeight: 20 }}>
                 {shown ? (
                     theirs.map((payment, index) => (
                         <Text key={index} variant="caption" tone="secondary" tabular>
@@ -220,7 +221,8 @@ export function SettleMap({ people, payments }: { people: MapPerson[]; payments:
                         </Text>
                     ))
                 ) : (
-                    <Text variant="caption" tone="secondary">
+                    // The arrows, for someone who can't see them.
+                    <Text variant="caption" tone="secondary" accessibilityLabel={payments.map((payment) => sentence(firstName(nameOf.get(payment.from) ?? ''), firstName(nameOf.get(payment.to) ?? ''), payment.amount)).join('. ')}>
                         {payments.length === 1 ? 'One payment clears this group.' : `${payments.length} payments clear this group.`} Tap someone for theirs.
                     </Text>
                 )}

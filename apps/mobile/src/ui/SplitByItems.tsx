@@ -18,6 +18,7 @@ import { ME } from '~/data/ledger';
 import { useLedger } from '~/data/LedgerProvider';
 import { GlassSurface } from '~/glass/GlassSurface';
 import { useLook } from '~/theme/ThemeProvider';
+import { rowWords, rowWraps } from '~/theme/type';
 import { Avatar } from './Avatar';
 import { knownCategory } from './category';
 import { Chips } from './Chips';
@@ -93,25 +94,25 @@ export function SplitByItems({ scan, receipt }: { scan: ReceiptScan; receipt: st
     return (
         <>
             <View style={{ gap: 10 }}>
-                <Text variant="eyebrow" tone="secondary" onLiquid>
+                <Text variant="eyebrow" accessibilityRole="header" tone="secondary" onLiquid>
                     Group
                 </Text>
                 <Chips label="Group" value={group.id} onChange={chooseGroup} options={ledger.groups.map((candidate) => ({ id: candidate.id, label: candidate.name, emoji: candidate.emoji }))} />
             </View>
             <View style={{ gap: 10 }}>
-                <Text variant="eyebrow" tone="secondary" onLiquid>
+                <Text variant="eyebrow" accessibilityRole="header" tone="secondary" onLiquid>
                     Paid by
                 </Text>
                 <Chips label="Paid by" value={payerId} onChange={setPayerId} options={group.memberIds.map((id) => ({ id, label: firstName(id), person: personOf(id) }))} />
             </View>
 
-            <Text variant="eyebrow" tone="secondary" onLiquid>
+            <Text variant="eyebrow" accessibilityRole="header" tone="secondary" onLiquid>
                 Who had what
             </Text>
             {scan.items.map((item, index) => (
                 <GlassSurface key={`${index}-${item.name}`} style={{ paddingVertical: 12, paddingHorizontal: 14, gap: 10 }}>
-                    <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10 }}>
-                        <Text variant="label" align="left" style={{ flex: 1 }}>
+                    <View style={{ flexDirection: 'row', alignItems: 'baseline', gap: 10, ...rowWraps() }}>
+                        <Text variant="label" align="left" style={rowWords()}>
                             {item.quantity > 1 ? `${item.name} × ${item.quantity}` : item.name}
                         </Text>
                         <Text variant="label" tabular>
@@ -132,7 +133,7 @@ export function SplitByItems({ scan, receipt }: { scan: ReceiptScan; receipt: st
                                         flexDirection: 'row',
                                         alignItems: 'center',
                                         gap: 6,
-                                        height: 36,
+                                        minHeight: 36,
                                         paddingLeft: 4,
                                         paddingRight: 12,
                                         borderRadius: 999,
@@ -155,14 +156,14 @@ export function SplitByItems({ scan, receipt }: { scan: ReceiptScan; receipt: st
             ))}
 
             <GlassSurface kind="thick" style={{ paddingVertical: 14, paddingHorizontal: 18, gap: 4 }}>
-                <Text variant="eyebrow" tone="secondary">
+                <Text variant="eyebrow" accessibilityRole="header" tone="secondary">
                     Each share, taxes included
                 </Text>
                 {split ? (
                     split.shares.map((share) => (
-                        <View key={share.userId} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 4 }}>
+                        <View key={share.userId} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 4, ...rowWraps() }}>
                             <Avatar name={personOf(share.userId).name} image={personOf(share.userId).image} size={28} />
-                            <Text variant="label" align="left" style={{ flex: 1 }}>
+                            <Text variant="label" align="left" style={rowWords()}>
                                 {firstName(share.userId)}
                             </Text>
                             <Text variant="label" weight="bold" tabular>

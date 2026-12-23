@@ -10,6 +10,7 @@ const loadable = (image?: string | null): image is string => Boolean(image && /^
 /**
  * A person: their profile photo (Google, GitHub, or one they uploaded on the website) on a disc,
  * or their initials on a disc of the palette's colour when they have none, or it won't load.
+ * Their name is always written beside it, so a screen reader passes over it.
  */
 export function Avatar({ name, image, size = 34, ring }: { name: string; image?: string | null; size?: number; ring?: boolean }) {
     const { tokens, solid } = useLook();
@@ -26,7 +27,7 @@ export function Avatar({ name, image, size = 34, ring }: { name: string; image?:
     const photo = loadable(image) && !failed;
     return (
         <View
-            accessibilityLabel={name}
+            aria-hidden
             style={{
                 width: size,
                 height: size,
@@ -39,7 +40,7 @@ export function Avatar({ name, image, size = 34, ring }: { name: string; image?:
                 overflow: 'hidden',
             }}
         >
-            <Text variant="caption" weight="bold" style={{ color: letters, fontSize: size * 0.36, lineHeight: size * 0.44 }}>
+            <Text variant="caption" weight="bold" maxFontSizeMultiplier={1} style={{ color: letters, fontSize: size * 0.36, lineHeight: size * 0.44 }}>
                 {initials}
             </Text>
             {photo ? (

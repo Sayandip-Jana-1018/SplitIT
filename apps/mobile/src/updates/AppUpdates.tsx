@@ -242,7 +242,7 @@ function ReadyCard({ onLater, onRestart }: { onLater: () => void; onRestart: () 
                         <View style={{ width: 44, height: 44, borderRadius: 22, alignItems: 'center', justifyContent: 'center', backgroundColor: tokens.accent, marginBottom: 4 }}>
                             <Sparkles size={20} color={tokens.onAccent} strokeWidth={2.4} />
                         </View>
-                        <Text variant="heading">A new version is ready</Text>
+                        <Text variant="heading" accessibilityRole="header">A new version is ready</Text>
                         <Text variant="caption" tone="secondary" style={{ maxWidth: 280 }}>
                             Restart SplitIT to start using it. It takes a second, and nothing you were doing is lost.
                         </Text>

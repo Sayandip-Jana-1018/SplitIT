@@ -66,7 +66,7 @@ export default function Privacy() {
             <Header title="Privacy and data" />
 
             <GlassSurface style={{ padding: 18, gap: 12, alignItems: 'center' }}>
-                <Text variant="heading">How SplitIT uses it</Text>
+                <Text variant="heading" accessibilityRole="header">How SplitIT uses it</Text>
                 <Text variant="caption" tone="secondary" style={{ maxWidth: 300 }}>
                     What it keeps and why, who else handles it, and who to ask.
                 </Text>
@@ -74,7 +74,7 @@ export default function Privacy() {
             </GlassSurface>
 
             <GlassSurface style={{ padding: 18, gap: 12, alignItems: 'center' }}>
-                <Text variant="heading">Your data</Text>
+                <Text variant="heading" accessibilityRole="header">Your data</Text>
                 <Text variant="caption" tone="secondary" style={{ maxWidth: 300 }}>
                     Everything SplitIT holds about you, as one file to keep or send. Receipt photos open from your expenses.
                 </Text>
@@ -85,7 +85,7 @@ export default function Privacy() {
             </GlassSurface>
 
             <GlassSurface style={{ padding: 18, gap: 12, alignItems: 'center' }}>
-                <Text variant="heading">Your phones</Text>
+                <Text variant="heading" accessibilityRole="header">Your phones</Text>
                 <Text variant="caption" tone="secondary" style={{ maxWidth: 300 }}>
                     Every phone signed in to your account. Sign out one you no longer use.
                 </Text>

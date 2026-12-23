@@ -15,7 +15,7 @@ export function BalanceHero({ net, label, arrow: Arrow }: { net: number; label: 
     const ink = tokens.onAccent;
     return (
         <AccentCard contentStyle={{ paddingVertical: 30, paddingHorizontal: 22, gap: 8 }}>
-            <Text variant="eyebrow" style={{ color: ink, opacity: 0.8 }}>
+            <Text variant="eyebrow" onLiquid style={{ color: ink, opacity: 0.95 }}>
                 {label}
             </Text>
             <RollingAmount paise={net} sign variant="hero" weight="heavy" tone="onAccent" numberOfLines={1} adjustsFontSizeToFit />

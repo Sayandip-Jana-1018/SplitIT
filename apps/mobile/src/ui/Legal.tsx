@@ -8,6 +8,7 @@ import { Linking, View } from 'react-native';
 import { MIN_AGE, type LegalPath } from '@/lib/legal';
 import { API_URL } from '~/api';
 import { useLook } from '~/theme/ThemeProvider';
+import { largeText } from '~/theme/type';
 import { GlassButton } from './GlassButton';
 import { Text } from './Text';
 
@@ -46,9 +47,9 @@ const PAGES = [
 export function LegalLinks() {
     const { tokens } = useLook();
     return (
-        <View style={{ flexDirection: 'row', gap: 8, alignSelf: 'stretch' }}>
+        <View style={{ flexDirection: largeText() ? 'column' : 'row', gap: 8, alignSelf: 'stretch' }}>
             {PAGES.map(({ path, label, icon: Icon }) => (
-                <GlassButton key={path} kind="thin" style={{ flex: 1 }} contentStyle={{ minHeight: 64, gap: 4, paddingVertical: 8 }} accessibilityLabel={`Open ${label}`} onPress={() => openPage(path)}>
+                <GlassButton key={path} kind="thin" style={largeText() ? null : { flex: 1 }} contentStyle={{ minHeight: 64, gap: 4, paddingVertical: 8 }} accessibilityLabel={`Open ${label}`} onPress={() => openPage(path)}>
                     <Icon size={18} color={tokens.fg} strokeWidth={2.2} />
                     <Text variant="caption" weight="bold">
                         {label}

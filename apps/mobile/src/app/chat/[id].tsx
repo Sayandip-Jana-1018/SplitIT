@@ -6,7 +6,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { SendHorizontal } from '~/ui/icons';
 import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import { KeyboardAvoidingView, Pressable, ScrollView, TextInput, View } from 'react-native';
+import { AccessibilityInfo, KeyboardAvoidingView, Pressable, ScrollView, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ME } from '~/data/ledger';
 import { useLedger } from '~/data/LedgerProvider';
@@ -18,6 +18,7 @@ import { Avatar } from '~/ui/Avatar';
 import { categoryEmoji } from '~/ui/category';
 import { tap } from '~/ui/GlassButton';
 import { Header } from '~/ui/Header';
+import { PressRow } from '~/ui/PressRow';
 import { rupees } from '~/ui/money';
 import { Text } from '~/ui/Text';
 
@@ -69,6 +70,15 @@ export default function Chat() {
         return all.sort((a, b) => a.at.getTime() - b.at.getTime());
     }, [ledger, group, personOf]);
 
+    // A message that arrives while the chat is open is said aloud to someone using a screen reader.
+    const heard = useRef<string | null>(null);
+    const latest = entries.at(-1);
+    useEffect(() => {
+        if (!latest) return;
+        if (heard.current && heard.current !== latest.id && latest.kind === 'message' && latest.fromId !== ME) AccessibilityInfo.announceForAccessibility(`${personOf(latest.fromId).first}: ${latest.text}`);
+        heard.current = latest.id;
+    }, [latest, personOf]);
+
     const send = () => {
         const text = draft.trim();
         if (!text || !group) return;
@@ -91,7 +101,7 @@ export default function Chat() {
                         const newDay = !before || dayOf(before.at) !== dayOf(entry.at);
                         const day = newDay ? (
                             <View key={`${entry.id}-day`} style={{ alignItems: 'center', paddingTop: index === 0 ? 0 : 14, paddingBottom: 6 }}>
-                                <Text variant="eyebrow" tone="secondary" onLiquid>
+                                <Text variant="eyebrow" accessibilityRole="header" tone="secondary" onLiquid>
                                     {dayLabel(entry.at)}
                                 </Text>
                             </View>
@@ -101,17 +111,16 @@ export default function Chat() {
                             return (
                                 <View key={entry.id}>
                                     {day}
-                                    <Pressable
-                                        disabled={entry.kind !== 'expense'}
-                                        accessibilityRole={entry.kind === 'expense' ? 'button' : undefined}
-                                        onPress={() => router.push(`/expense/${entry.id}`)}
-                                        style={({ pressed }) => ({ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '88%', paddingVertical: 7, paddingHorizontal: 12, borderRadius: 999, backgroundColor: pressed ? tokens.borderStrong : tokens.chip, borderWidth: 1, borderColor: tokens.border, marginVertical: 4 })}
+                                    <PressRow
+                                        accessibilityLabel={entry.text}
+                                        onPress={entry.kind === 'expense' ? () => router.push(`/expense/${entry.id}`) : undefined}
+                                        style={(pressed) => ({ alignSelf: 'center', flexDirection: 'row', alignItems: 'center', gap: 6, maxWidth: '88%', paddingVertical: 7, paddingHorizontal: 12, borderRadius: 999, backgroundColor: pressed ? tokens.borderStrong : tokens.bubble, borderWidth: 1, borderColor: tokens.border, marginVertical: 4 })}
                                     >
                                         <Text style={{ fontSize: 14, lineHeight: 18 }}>{entry.kind === 'expense' ? entry.emoji : '✅'}</Text>
                                         <Text variant="caption" weight="semibold" numberOfLines={2} style={{ flexShrink: 1 }}>
                                             {entry.text}
                                         </Text>
-                                    </Pressable>
+                                    </PressRow>
                                 </View>
                             );
                         }
@@ -133,7 +142,7 @@ export default function Chat() {
                                             borderRadius: 20,
                                             borderBottomRightRadius: mine && !sameAsAfter ? 6 : 20,
                                             borderBottomLeftRadius: !mine && !sameAsAfter ? 6 : 20,
-                                            backgroundColor: mine ? tokens.accent : tokens.chip,
+                                            backgroundColor: mine ? tokens.accent : tokens.bubble,
                                             borderWidth: mine ? 0 : 1,
                                             borderColor: tokens.border,
                                             gap: 2,
@@ -147,7 +156,7 @@ export default function Chat() {
                                         <Text variant="body" align="left" tone={mine ? 'onAccent' : 'primary'}>
                                             {entry.text}
                                         </Text>
-                                        <Text variant="caption" align="right" tone={mine ? 'onAccent' : 'muted'} style={{ opacity: mine ? 0.75 : 1, fontSize: 11 }}>
+                                        <Text variant="caption" align="right" tone={mine ? 'onAccent' : 'muted'} style={{ fontSize: 11 }}>
                                             {clock(entry.at)}
                                         </Text>
                                     </View>

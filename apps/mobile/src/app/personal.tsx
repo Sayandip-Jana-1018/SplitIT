@@ -12,6 +12,7 @@ import { useLedger } from '~/data/LedgerProvider';
 import { byMonth, thisMonth } from '~/data/personal';
 import { GlassSurface } from '~/glass/GlassSurface';
 import { useLook } from '~/theme/ThemeProvider';
+import { rowWords, rowWraps } from '~/theme/type';
 import { Appear } from '~/ui/Appear';
 import { categoryLabel } from '~/ui/category';
 import { EmptyState } from '~/ui/EmptyState';
@@ -66,7 +67,7 @@ export default function Personal() {
             ) : (
                 months.map((month, monthIndex) => (
                     <Appear key={month.key} delay={Math.min(monthIndex, 4) * 60} style={{ gap: 10 }}>
-                        <Text variant="eyebrow" tone="secondary" onLiquid>
+                        <Text variant="eyebrow" accessibilityRole="header" tone="secondary" onLiquid>
                             {month.label} · {rupees(month.total)}
                         </Text>
                         <GlassSurface style={{ paddingHorizontal: 16, paddingVertical: 2 }}>
@@ -76,10 +77,10 @@ export default function Personal() {
                                     accessibilityRole="button"
                                     accessibilityLabel={`${item.title}, ${rupees(item.amount)}. Change or delete`}
                                     onPress={() => router.push({ pathname: '/add', params: { personal: item.id } })}
-                                    style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, marginHorizontal: -8, paddingHorizontal: 8, borderRadius: 14, backgroundColor: pressed ? tokens.chip : 'transparent', borderTopWidth: index === 0 ? 0 : 1, borderTopColor: tokens.border })}
+                                    style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, marginHorizontal: -8, paddingHorizontal: 8, borderRadius: 14, backgroundColor: pressed ? tokens.chip : 'transparent', borderTopWidth: index === 0 ? 0 : 1, borderTopColor: tokens.border, ...rowWraps() })}
                                 >
                                     <CategoryTile category={item.category} />
-                                    <View style={{ flex: 1, gap: 2 }}>
+                                    <View style={{ ...rowWords(), gap: 2 }}>
                                         <Text variant="label" align="left" numberOfLines={1}>
                                             {item.title}
                                         </Text>

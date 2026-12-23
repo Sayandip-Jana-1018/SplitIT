@@ -60,7 +60,7 @@ export default function SignIn() {
 
             <View style={{ alignItems: 'center', gap: 8 }}>
                 <Coin kind="coin" size={92} />
-                <Text variant="display" onLiquid>
+                <Text variant="display" accessibilityRole="header" onLiquid>
                     Welcome back
                 </Text>
                 <Text variant="body" tone="secondary" onLiquid style={{ maxWidth: 300 }}>

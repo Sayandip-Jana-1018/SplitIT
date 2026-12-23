@@ -195,7 +195,7 @@ function Choose({ onPick }: { onPick: (from: 'camera' | 'photos') => void }) {
         <>
             <GlassSurface kind="thick" style={{ paddingVertical: 26, paddingHorizontal: 22, gap: 10, alignItems: 'center' }}>
                 <Text style={{ fontSize: 44, lineHeight: 52 }}>🧾</Text>
-                <Text variant="heading">Photograph the whole bill</Text>
+                <Text variant="heading" accessibilityRole="header">Photograph the whole bill</Text>
                 <Text variant="label" tone="secondary">
                     Flat, in good light, with the total in the photo. SplitIT reads every item, the taxes and the total.
                 </Text>
@@ -286,7 +286,7 @@ function Result({ uri, scan, onAdd, onSplit, onAgain }: { uri: string; scan: Rec
         <>
             <GlassSurface kind="thick" style={{ paddingVertical: 22, paddingHorizontal: 18, gap: 6, alignItems: 'center' }}>
                 <Text style={{ fontSize: 34, lineHeight: 42 }}>{categoryEmoji(knownCategory(scan.category))}</Text>
-                <Text variant="title" numberOfLines={2}>
+                <Text variant="title" accessibilityRole="header" numberOfLines={2}>
                     {scan.merchant ? readableName(scan.merchant) : 'Your bill'}
                 </Text>
                 {when ? (

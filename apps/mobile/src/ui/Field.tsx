@@ -32,7 +32,7 @@ export function Field({ label, style, ref, onFocus, onBlur, ...rest }: TextInput
                     onBlur?.(event);
                 }}
                 {...rest}
-                style={[{ height: 54, color: tokens.fg, fontFamily: FONT.semibold, fontSize: 16, textAlign: 'center' }, style]}
+                style={[{ minHeight: 54, color: tokens.fg, fontFamily: FONT.semibold, fontSize: 16, textAlign: 'center' }, style]}
             />
         </GlassSurface>
     );

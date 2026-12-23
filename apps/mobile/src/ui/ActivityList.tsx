@@ -4,14 +4,16 @@
  * just its time.
  */
 import { router } from 'expo-router';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import type { ActivityItem } from '~/data/ledger';
 import { useLedger } from '~/data/LedgerProvider';
 import { GlassSurface } from '~/glass/GlassSurface';
 import { useLook } from '~/theme/ThemeProvider';
+import { rowWords, rowWraps } from '~/theme/type';
 import { Appear } from './Appear';
 import { EmptyState } from './EmptyState';
 import { rupees } from './money';
+import { PressRow } from './PressRow';
 import { Text } from './Text';
 import { CategoryTile } from './Tile';
 import { clock, dayHeading, when } from './time';
@@ -31,7 +33,7 @@ export function ActivityList({ items, showGroup = true, byDay = false }: { items
         <View style={{ gap: 18 }}>
             {days.map((day) => (
                 <View key={day.heading} style={{ gap: 10 }}>
-                    <Text variant="eyebrow" tone="secondary" onLiquid>
+                    <Text variant="eyebrow" accessibilityRole="header" tone="secondary" onLiquid>
                         {day.heading}
                     </Text>
                     <Sheet items={day.items} showGroup={showGroup} timeOnly />
@@ -50,14 +52,12 @@ function Sheet({ items, showGroup, timeOnly = false }: { items: ActivityItem[]; 
             {items.map((item, index) => (
                 // The first rows come in one after another; the rest are there already.
                 <Appear key={item.id} delay={Math.min(index, 8) * 45} duration={320} rise={index < 8 ? 10 : 0}>
-                <Pressable
-                    disabled={item.kind !== 'expense'}
-                    accessibilityRole={item.kind === 'expense' ? 'button' : undefined}
-                    onPress={() => router.push(`/expense/${item.id}`)}
-                    style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, marginHorizontal: -8, paddingHorizontal: 8, borderRadius: 14, backgroundColor: pressed ? tokens.chip : 'transparent', borderTopWidth: index === 0 ? 0 : 1, borderTopColor: tokens.border })}
+                <PressRow
+                    onPress={item.kind === 'expense' ? () => router.push(`/expense/${item.id}`) : undefined}
+                    style={(pressed) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, marginHorizontal: -8, paddingHorizontal: 8, borderRadius: 14, backgroundColor: pressed ? tokens.chip : 'transparent', borderTopWidth: index === 0 ? 0 : 1, borderTopColor: tokens.border, ...rowWraps() })}
                 >
                     <CategoryTile category={item.category} />
-                    <View style={{ flex: 1, gap: 2 }}>
+                    <View style={{ ...rowWords(), gap: 2 }}>
                         <Text variant="label" align="left" numberOfLines={1}>
                             {item.title}
                         </Text>
@@ -74,7 +74,7 @@ function Sheet({ items, showGroup, timeOnly = false }: { items: ActivityItem[]; 
                             {timeOnly ? clock(item.at) : when(item.at)}
                         </Text>
                     </View>
-                </Pressable>
+                </PressRow>
                 </Appear>
             ))}
         </GlassSurface>

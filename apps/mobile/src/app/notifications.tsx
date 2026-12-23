@@ -18,6 +18,7 @@ import { screenFor } from '~/notifications/links';
 import { notificationDay, notificationTime, readableNotification } from '~/notifications/text';
 import { GlassSurface } from '~/glass/GlassSurface';
 import { useLook } from '~/theme/ThemeProvider';
+import { rowWords, rowWraps } from '~/theme/type';
 import { EmptyState } from '~/ui/EmptyState';
 import { GlassButton } from '~/ui/GlassButton';
 import { Header } from '~/ui/Header';
@@ -91,7 +92,7 @@ export default function Notifications() {
             ) : (
                 days.map(({ day, items }) => (
                     <View key={day} style={{ gap: 10 }}>
-                        <Text variant="eyebrow" tone="secondary" onLiquid>
+                        <Text variant="eyebrow" accessibilityRole="header" tone="secondary" onLiquid>
                             {day}
                         </Text>
                         <GlassSurface style={{ paddingHorizontal: 14, paddingVertical: 2 }}>
@@ -125,8 +126,8 @@ function Row({ notification, first, now, onPress }: { notification: AppNotificat
                 {mark(unread ? tokens.onAccent : tokens.fg2)}
             </View>
             <View style={{ flex: 1, gap: 3 }}>
-                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-                    <Text variant="label" align="left" weight={unread ? 'bold' : 'semibold'} numberOfLines={1} style={{ flex: 1 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, ...rowWraps() }}>
+                    <Text variant="label" align="left" weight={unread ? 'bold' : 'semibold'} numberOfLines={1} style={rowWords()}>
                         {title}
                     </Text>
                     <Text variant="caption" tone="muted" tabular>

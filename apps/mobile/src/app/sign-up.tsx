@@ -40,7 +40,7 @@ export default function SignUp() {
             <Header title="Create account" />
 
             <View style={{ alignItems: 'center', gap: 6 }}>
-                <Text variant="display" onLiquid>
+                <Text variant="display" accessibilityRole="header" onLiquid>
                     Join SplitIT
                 </Text>
                 <Text variant="body" tone="secondary" onLiquid style={{ maxWidth: 300 }}>

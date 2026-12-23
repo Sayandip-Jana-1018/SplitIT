@@ -21,6 +21,11 @@ export interface Tokens {
     borderStrong: string;
     /** Words and icons that should read as the palette's colour. */
     accentText: string;
+    /** Quiet words, and words in your colour, that sit straight on the liquid: strong enough for its colours to pass under them. */
+    onLiquid: string;
+    accentOnLiquid: string;
+    /** A chat bubble's ground: the liquid flows right behind it, with no pane of glass between. */
+    bubble: string;
     /** A filled button's colour, and the words on it. */
     accent: string;
     /** Where a filled button's colour runs to: the accent itself, or a blend's second hue. */
@@ -100,21 +105,24 @@ export function tokensFor(paletteId: PaletteId, mode: GlassMode): Tokens {
             mode,
             bg: ok(0.13, 0.04),
             fg: '#ffffff',
-            fg2: 'rgba(255,255,255,0.8)',
-            fg3: 'rgba(255,255,255,0.66)',
-            muted: 'rgba(255,255,255,0.58)',
+            fg2: 'rgba(255,255,255,0.86)',
+            fg3: 'rgba(255,255,255,0.82)',
+            muted: 'rgba(255,255,255,0.78)',
             border: 'rgba(255,255,255,0.14)',
             borderStrong: 'rgba(255,255,255,0.24)',
-            accentText: ok(0.82, 0.13),
+            accentText: ok(0.86, 0.1),
+            onLiquid: '#ffffff',
+            accentOnLiquid: ok(0.985, 0.014),
+            bubble: ok(0.19, 0.055, 0.78),
             accent: rgbString(fill),
             accent2,
             onAccent,
             moneyIn: ok(0.92, 0.09),
-            moneyOut: 'rgba(255,255,255,0.82)',
+            moneyOut: 'rgba(255,255,255,0.88)',
             // Lighter than the website's rose, so it still reads on violet glass.
             danger: 'rgb(255,128,148)',
             chip: 'rgba(255,255,255,0.08)',
-            inkShadow: 'rgba(0,0,0,0.28)',
+            inkShadow: 'rgba(0,0,0,0.6)',
             swatch,
             swatchStops,
             swatchInk,
@@ -126,11 +134,14 @@ export function tokensFor(paletteId: PaletteId, mode: GlassMode): Tokens {
         bg: ok(0.955, 0.022),
         fg: ok(0.2, 0.05),
         fg2: ok(0.28, 0.05, 0.9),
-        fg3: ok(0.34, 0.05, 0.82),
-        muted: ok(0.38, 0.05, 0.76),
+        fg3: ok(0.29, 0.05, 0.9),
+        muted: ok(0.31, 0.05, 0.88),
         border: ok(0.25, 0.04, 0.16),
         borderStrong: ok(0.25, 0.04, 0.26),
-        accentText: ok(0.45, 0.2),
+        accentText: ok(0.42, 0.19),
+        onLiquid: ok(0.22, 0.05),
+        accentOnLiquid: ok(0.27, 0.14),
+        bubble: 'rgba(255,255,255,0.66)',
         accent: rgbString(fill),
         accent2,
         onAccent,
@@ -170,6 +181,9 @@ export function staticTokensFor(paletteId: PaletteId, mode: GlassMode): Tokens {
         moneyOut: n.moneyOut,
         danger: n.danger,
         chip: n.inset,
+        onLiquid: n.fg2,
+        accentOnLiquid: liquid.accentText,
+        bubble: n.inset,
         inkShadow: 'transparent',
         card: n.card,
         raised: n.raised,

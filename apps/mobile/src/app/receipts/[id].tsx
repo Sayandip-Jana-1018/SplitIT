@@ -78,7 +78,7 @@ export default function Receipts() {
                                                 />
                                             ) : (
                                                 <View style={{ alignItems: 'center', gap: 4, paddingHorizontal: 6 }}>
-                                                    <Text style={{ fontSize: 24, lineHeight: 30 }}>{categoryEmoji(expense.category)}</Text>
+                                                    <Text maxFontSizeMultiplier={1} style={{ fontSize: 24, lineHeight: 30 }}>{categoryEmoji(expense.category)}</Text>
                                                     <Text variant="caption" tone="muted" numberOfLines={2}>
                                                         {uri ? 'Can’t open' : 'Online to see'}
                                                     </Text>

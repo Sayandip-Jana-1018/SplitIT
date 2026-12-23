@@ -7,7 +7,8 @@ export default defineConfig({
     // where the app's own packages are installed (the laptop, not CI).
     tsconfig: './tsconfig.json',
     resolve: {
-        alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) },
+        // '@shared' is what the phone app calls src/lib, so its own pure files can be tested here too.
+        alias: { '@': fileURLToPath(new URL('./src', import.meta.url)), '@shared': fileURLToPath(new URL('./src/lib', import.meta.url)) },
     },
     test: {
         environment: 'node',

@@ -23,6 +23,7 @@ import { authErrorMessage, useAuth } from '~/auth/AuthProvider';
 import { useLedger } from '~/data/LedgerProvider';
 import { GlassSurface } from '~/glass/GlassSurface';
 import { useLook } from '~/theme/ThemeProvider';
+import { rowWords, rowWraps } from '~/theme/type';
 import { Appear } from '~/ui/Appear';
 import { categoryLabel } from '~/ui/category';
 import { EmptyState } from '~/ui/EmptyState';
@@ -167,16 +168,16 @@ export default function RecurringScreen() {
 
                     {data.suggestions.length > 0 ? (
                         <Appear style={{ gap: 10 }}>
-                            <Text variant="eyebrow" tone="secondary" onLiquid>
+                            <Text variant="eyebrow" accessibilityRole="header" tone="secondary" onLiquid>
                                 Looks like it repeats
                             </Text>
                             <GlassSurface style={{ paddingHorizontal: 16, paddingVertical: 2 }}>
                                 {data.suggestions.map((suggestion, index) => {
                                     const key = `${suggestion.groupId ?? ''}:${suggestion.title}`;
                                     return (
-                                        <View key={key} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, borderTopWidth: index === 0 ? 0 : 1, borderTopColor: tokens.border }}>
+                                        <View key={key} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, borderTopWidth: index === 0 ? 0 : 1, borderTopColor: tokens.border, ...rowWraps() }}>
                                             <CategoryTile category={suggestion.category} />
-                                            <View style={{ flex: 1, gap: 2 }}>
+                                            <View style={{ ...rowWords(), gap: 2 }}>
                                                 <Text variant="label" align="left" numberOfLines={1}>
                                                     {suggestion.title} · {rupees(suggestion.amount)}
                                                 </Text>
@@ -200,7 +201,7 @@ export default function RecurringScreen() {
                         <EmptyState emoji="🔁" title="Nothing repeating yet" hint="Rent, Wi-Fi, a subscription: on a new expense, choose Repeat, and it's added again on its day, paid and split the same way." />
                     ) : (
                         <Appear delay={60} style={{ gap: 10 }}>
-                            <Text variant="eyebrow" tone="secondary" onLiquid>
+                            <Text variant="eyebrow" accessibilityRole="header" tone="secondary" onLiquid>
                                 {rules.length === 1 ? '1 repeat' : `${rules.length} repeats`}
                             </Text>
                             <GlassSurface style={{ paddingHorizontal: 16, paddingVertical: 2 }}>
@@ -210,10 +211,10 @@ export default function RecurringScreen() {
                                         accessibilityRole="button"
                                         accessibilityLabel={`${rule.title}, ${rupees(rule.amount)} ${REPEAT_LABEL[rule.every].toLowerCase()}. ${rule.paused ? 'Paused' : `Next ${dayOf(rule.nextOn)}`}`}
                                         onPress={() => setOpen(rule)}
-                                        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, marginHorizontal: -8, paddingHorizontal: 8, borderRadius: 14, backgroundColor: pressed ? tokens.chip : 'transparent', borderTopWidth: index === 0 ? 0 : 1, borderTopColor: tokens.border, opacity: rule.paused ? 0.72 : 1 })}
+                                        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, marginHorizontal: -8, paddingHorizontal: 8, borderRadius: 14, backgroundColor: pressed ? tokens.chip : 'transparent', borderTopWidth: index === 0 ? 0 : 1, borderTopColor: tokens.border, ...rowWraps(), opacity: rule.paused ? 0.72 : 1 })}
                                     >
                                         <CategoryTile category={rule.category} />
-                                        <View style={{ flex: 1, gap: 2 }}>
+                                        <View style={{ ...rowWords(), gap: 2 }}>
                                             <Text variant="label" align="left" numberOfLines={1}>
                                                 {rule.title}
                                             </Text>

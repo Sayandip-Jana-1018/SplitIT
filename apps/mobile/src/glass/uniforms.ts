@@ -1,12 +1,24 @@
 /** What every shader needs to draw the liquid at one moment. Runs on the UI thread. */
 import { floatBlobs, lightBase } from '@shared/glass/liquid';
-import type { GlassPalette } from '@shared/glass/palette';
+import type { GlassPalette, Rgb } from '@shared/glass/palette';
 
 /** How long a touch's waves take to spread and settle, in seconds: slower than the website's 0.85, for a calmer, wider ripple. */
 export const TOUCH_S = 1.6;
 
 /** How far the waves travel from the finger, in points. */
 const TOUCH_REACH = 360;
+
+/** How brightly the dark liquid's edge shines, next to the website's: words cross it on a phone, where it fills the screen. */
+const SHINE = 0.45;
+
+/**
+ * The liquid's two colours as the phone draws them: a touch deeper in dark, a touch paler in light,
+ * so the words that sit straight on it read in every palette (tests/unit/mobileTokens.test.ts).
+ */
+export function readable([r, g, b]: Rgb, light: number): Rgb {
+    'worklet';
+    return light ? [r + (1 - r) * 0.14, g + (1 - g) * 0.14, b + (1 - b) * 0.14] : [r * 0.87, g * 0.87, b * 0.87];
+}
 
 /** How long a new colour takes to spread across the screen, as on the website (RIPPLE_MS). */
 export const RIPPLE_S = 1.1;
@@ -33,12 +45,12 @@ export function liquidUniforms(t: number, width: number, height: number, pal: Gl
         uView: [width, height],
         uL: [lx / length, ly / length],
         uT: t,
-        uGloss: 1,
+        uGloss: pal.light ? 1 : SHINE,
         uA0: pal.a0,
         uA1: pal.a1,
-        uC1: pal.c1,
-        uC2: pal.c2,
-        uGlow: pal.glow,
+        uC1: readable(pal.c1, pal.light),
+        uC2: readable(pal.c2, pal.light),
+        uGlow: pal.light ? pal.glow : [pal.glow[0] * SHINE, pal.glow[1] * SHINE, pal.glow[2] * SHINE],
         uBl: blobs,
         // The front eases out (fast, then gliding to a stop); the waves fade in over the first
         // tenth of a second rather than popping, then die away as they spread.
@@ -47,7 +59,7 @@ export function liquidUniforms(t: number, width: number, height: number, pal: Gl
         uRip: [rip[0], rip[1], rippling ? (1 - (1 - rp) ** 3) * reach : -1],
         uA0p: before.a0,
         uA1p: before.a1,
-        uC1p: before.c1,
-        uC2p: before.c2,
+        uC1p: readable(before.c1, before.light),
+        uC2p: readable(before.c2, before.light),
     };
 }

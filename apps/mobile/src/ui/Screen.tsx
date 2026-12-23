@@ -10,6 +10,8 @@ import { KeyboardAvoidingView, RefreshControl, View, type StyleProp, type ViewSt
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { GlassScrollView } from '~/glass/GlassScroll';
 import { useLook } from '~/theme/ThemeProvider';
+import { largeText } from '~/theme/type';
+import { useCovered } from './covered';
 
 /** The floating tab bar's height, with the gap above it. */
 export const TAB_BAR_ROOM = 112;
@@ -27,6 +29,7 @@ export function Screen({ children, tabBar = true, contentStyle, onRefresh }: Pro
     const insets = useSafeAreaInsets();
     const { tokens } = useLook();
     const [pulling, setPulling] = useState(false);
+    const covered = useCovered();
     const pull = onRefresh
         ? () => {
               setPulling(true);
@@ -34,7 +37,7 @@ export function Screen({ children, tabBar = true, contentStyle, onRefresh }: Pro
           }
         : undefined;
     return (
-        <View style={{ flex: 1 }}>
+        <View aria-hidden={covered} style={{ flex: 1 }}>
             <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
             <GlassScrollView
                 style={{ flex: 1 }}
@@ -57,10 +60,14 @@ export function Screen({ children, tabBar = true, contentStyle, onRefresh }: Pro
 
 /** A section's title, centred, with an optional link beside it. */
 export function SectionTitle({ children, action }: { children: ReactNode; action?: ReactNode }) {
+    // With large text the link goes under the title, not over it.
+    const stacked = largeText();
     return (
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginBottom: -8 }}>
-            {children}
-            {action ? <View style={{ position: 'absolute', right: 0 }}>{action}</View> : null}
+        <View style={{ flexDirection: stacked ? 'column' : 'row', alignItems: 'center', justifyContent: 'center', marginBottom: -8 }}>
+            <View accessible accessibilityRole="header">
+                {children}
+            </View>
+            {action ? <View style={stacked ? null : { position: 'absolute', right: 0 }}>{action}</View> : null}
         </View>
     );
 }

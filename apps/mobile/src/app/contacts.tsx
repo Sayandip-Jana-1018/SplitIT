@@ -272,7 +272,7 @@ function ContactSheet({
         <Sheet open={contact !== null} onClose={onClose} title={contact?.name ?? ''} hint={contact ? (contact.userId ? `On SplitIT · ${contact.email}` : `${contact.email}. Not on SplitIT yet.`) : undefined}>
             {groups.length > 0 ? (
                 <View style={{ gap: 8 }}>
-                    <Text variant="eyebrow" tone="secondary">
+                    <Text variant="eyebrow" accessibilityRole="header" tone="secondary">
                         Into a group
                     </Text>
                     <Chips label="Group" options={groups.map((group) => ({ id: group.id, label: group.name, emoji: group.emoji }))} value={chosen ?? ''} onChange={setGroupId} />

@@ -45,9 +45,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     return (
         <ToastContext.Provider value={show}>
             {children}
-            <View pointerEvents="none" style={{ position: 'absolute', top: insets.top + 8, left: 0, right: 0, alignItems: 'center' }}>
+            {/* Always here, even when empty: a screen reader says what appears in it, but not a message that arrives together with it. */}
+            <View pointerEvents="none" accessibilityLiveRegion="polite" style={{ position: 'absolute', top: insets.top + 8, left: 0, right: 0, alignItems: 'center' }}>
                 {message ? (
-                    <Animated.View key={message.id} entering={calm ? undefined : FadeInUp.springify().damping(16)} exiting={calm ? undefined : FadeOutUp.duration(220)} accessibilityLiveRegion="polite">
+                    <Animated.View key={message.id} entering={calm ? undefined : FadeInUp.springify().damping(16)} exiting={calm ? undefined : FadeOutUp.duration(220)}>
                         <GlassLayer always>
                             <GlassSurface
                                 kind="thick"

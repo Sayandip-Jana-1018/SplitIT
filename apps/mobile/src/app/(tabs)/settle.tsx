@@ -15,6 +15,7 @@ import { groupTransfers, ME, type Settlement } from '~/data/ledger';
 import { useLedger } from '~/data/LedgerProvider';
 import { GlassSurface } from '~/glass/GlassSurface';
 import { useLook } from '~/theme/ThemeProvider';
+import { rowWords, rowWraps } from '~/theme/type';
 import { Avatar } from '~/ui/Avatar';
 import { Chips } from '~/ui/Chips';
 import { EmptyState } from '~/ui/EmptyState';
@@ -146,7 +147,7 @@ export default function Settle() {
                 <Text variant="eyebrow" tone="secondary" onLiquid>
                     Fewest payments
                 </Text>
-                <Text variant="display" onLiquid>
+                <Text variant="display" accessibilityRole="header" onLiquid>
                     Settle up
                 </Text>
             </View>
@@ -172,7 +173,7 @@ export default function Settle() {
 
             {map && active ? (
                 <GlassSurface style={{ paddingTop: 18, paddingBottom: 16, paddingHorizontal: 12, gap: 4 }}>
-                    <Text variant="heading">Money flow</Text>
+                    <Text variant="heading" accessibilityRole="header">Money flow</Text>
                     <Text variant="caption" tone="secondary" numberOfLines={1}>
                         {active.emoji} {active.name}
                     </Text>
@@ -202,9 +203,9 @@ export default function Settle() {
                             const sent = youPay && transfer.open && isAwaitingReceiverApproval(transfer.open.status) ? transfer.open : null;
                             const toConfirm = !youPay && transfer.open && !transfer.open.pending && isAwaitingReceiverApproval(transfer.open.status) ? transfer.open : null;
                             return (
-                                <View key={`${transfer.groupId}-${transfer.from}-${transfer.to}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, borderTopWidth: index === 0 ? 0 : 1, borderTopColor: tokens.border }}>
+                                <View key={`${transfer.groupId}-${transfer.from}-${transfer.to}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, borderTopWidth: index === 0 ? 0 : 1, borderTopColor: tokens.border, ...rowWraps() }}>
                                     <Avatar name={other} image={otherImage} size={42} />
-                                    <View style={{ flex: 1, gap: 2 }}>
+                                    <View style={{ ...rowWords(), gap: 2 }}>
                                         <Text variant="label" align="left" numberOfLines={1}>
                                             {youPay ? `You pay ${first}` : `${first} pays you`}
                                         </Text>
@@ -216,7 +217,7 @@ export default function Settle() {
                                         </Text>
                                     </View>
                                     {sent ? (
-                                        <GlassSurface kind="clear" radius={999} style={{ height: 36, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                                        <GlassSurface kind="clear" radius={999} style={{ minHeight: 36, paddingHorizontal: 14, flexDirection: 'row', alignItems: 'center', gap: 4 }}>
                                             <Check size={14} color={tokens.muted} strokeWidth={2.6} />
                                             <Text variant="caption" weight="bold" tone="muted">
                                                 Sent
@@ -260,9 +261,9 @@ export default function Settle() {
                         const other = otherPerson.name;
                         const group = ledger.groups.find((candidate) => candidate.id === s.groupId);
                         return (
-                            <View key={s.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, borderTopWidth: index === 0 ? 0 : 1, borderTopColor: tokens.border }}>
+                            <View key={s.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, borderTopWidth: index === 0 ? 0 : 1, borderTopColor: tokens.border, ...rowWraps() }}>
                                 <Avatar name={other} image={otherPerson.image} size={38} />
-                                <View style={{ flex: 1, gap: 2 }}>
+                                <View style={{ ...rowWords(), gap: 2 }}>
                                     <Text variant="label" align="left" numberOfLines={1}>
                                         {youPaid ? `You paid ${firstName(other)}` : `${firstName(other)} paid you`}
                                     </Text>

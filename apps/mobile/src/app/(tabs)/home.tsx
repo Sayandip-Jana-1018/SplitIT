@@ -13,6 +13,7 @@ import { useLedger } from '~/data/LedgerProvider';
 import { Coin } from '~/glass/Coin';
 import { GlassScrollView } from '~/glass/GlassScroll';
 import { useLook } from '~/theme/ThemeProvider';
+import { largeText } from '~/theme/type';
 import { ActivityList } from '~/ui/ActivityList';
 import { Appear } from '~/ui/Appear';
 import { AvatarStack } from '~/ui/Avatar';
@@ -44,6 +45,7 @@ const ACTIONS: { label: string; icon: LucideIcon; kind: GlassKind; href: string 
 ];
 
 export default function Home() {
+    const large = largeText();
     const { tokens, solid } = useLook();
     const you = useYou();
     const { ledger, personOf, onRefresh } = useLedger();
@@ -90,7 +92,7 @@ export default function Home() {
                 <Text variant="label" tone="secondary" onLiquid>
                     {greeting()}
                 </Text>
-                <Text variant="display" onLiquid>
+                <Text variant="display" onLiquid accessibilityRole="header">
                     Hi,{' '}
                     {/* Static: your name is the title's one accent word. */}
                     <Text variant="display" tone={solid ? 'accent' : 'primary'} onLiquid>
@@ -129,7 +131,7 @@ export default function Home() {
                 )}
             </Appear>
 
-            <Appear delay={enter(2)} style={{ flexDirection: 'row', gap: 12 }}>
+            <Appear delay={enter(2)} style={{ flexDirection: large ? 'column' : 'row', gap: 12 }}>
                 {bothWays ? (
                     <>
                         <StatCard label="Owed to you" note={`from ${people(owedBy)}`} onPress={() => router.push('/settle')}>
@@ -157,9 +159,9 @@ export default function Home() {
                 )}
             </Appear>
 
-            <Appear delay={enter(3)} style={{ flexDirection: 'row', gap: 10 }}>
+            <Appear delay={enter(3)} style={{ flexDirection: 'row', flexWrap: large ? 'wrap' : undefined, gap: 10 }}>
                 {ACTIONS.map(({ label, icon: Icon, kind, href }) => (
-                    <GlassButton key={label} kind={kind} radius={22} style={{ flex: 1 }} contentStyle={{ height: solid ? 86 : 78, gap: 6 }} onPress={() => router.push(href as never)}>
+                    <GlassButton key={label} kind={kind} radius={22} style={{ flex: 1, minWidth: large ? '45%' : undefined }} contentStyle={{ height: solid ? 86 : 78, gap: 6 }} onPress={() => router.push(href as never)}>
                         {/* Static: each icon sits on a soft tile of your colour. */}
                         {solid && kind !== 'accent' ? (
                             <View style={{ width: 34, height: 34, borderRadius: 11, backgroundColor: tokens.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
@@ -178,8 +180,8 @@ export default function Home() {
             <Appear delay={enter(4)} style={{ gap: 14 }}>
                 <SectionTitle
                     action={
-                        <Pressable onPress={() => router.push('/groups')} hitSlop={12}>
-                            <Text variant="label" tone="accent">
+                        <Pressable accessibilityRole="button" accessibilityLabel="See all your groups" onPress={() => router.push('/groups')} hitSlop={14}>
+                            <Text variant="label" tone="accent" onLiquid>
                                 See all
                             </Text>
                         </Pressable>
@@ -203,7 +205,7 @@ export default function Home() {
                         const mine = groupBalances(ledger, group.id)[ME] ?? 0;
                         const spent = ledger.expenses.filter((expense) => expense.groupId === group.id).reduce((total, expense) => total + expense.amount, 0);
                         return (
-                            <GlassButton key={group.id} kind="reg" radius={24} contentStyle={{ width: 196, paddingVertical: 18, paddingHorizontal: 12, gap: 8 }} onPress={() => router.push(`/group/${group.id}`)}>
+                            <GlassButton key={group.id} kind="reg" radius={24} contentStyle={{ width: large ? 262 : 196, paddingVertical: 18, paddingHorizontal: 12, gap: 8 }} onPress={() => router.push(`/group/${group.id}`)}>
                                 <GroupBadge group={group} />
                                 <Text variant="heading" numberOfLines={1}>
                                     {group.name}
@@ -241,7 +243,7 @@ const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 
  */
 function StatCard({ label, note, onPress, children }: { label: string; note: string; onPress: () => void; children: ReactNode }) {
     return (
-        <GlassButton radius={24} style={{ flex: 1 }} contentStyle={{ paddingVertical: 16, paddingHorizontal: 12, gap: 4, minHeight: 104 }} accessibilityLabel={`${label}. ${note}`} onPress={onPress}>
+        <GlassButton radius={24} style={largeText() ? null : { flex: 1 }} contentStyle={{ paddingVertical: 16, paddingHorizontal: 12, gap: 4, minHeight: 104 }} onPress={onPress}>
             <Text variant="caption" tone="secondary" numberOfLines={1}>
                 {label}
             </Text>

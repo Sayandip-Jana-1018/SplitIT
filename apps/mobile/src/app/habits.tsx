@@ -19,6 +19,7 @@ import { api } from '~/api';
 import { authErrorMessage, useAuth } from '~/auth/AuthProvider';
 import { GlassSurface } from '~/glass/GlassSurface';
 import { useLook } from '~/theme/ThemeProvider';
+import { rowWords, rowWraps } from '~/theme/type';
 import { Appear } from '~/ui/Appear';
 import { BadgeMedal } from '~/ui/BadgeMedal';
 import { EmptyState } from '~/ui/EmptyState';
@@ -26,6 +27,7 @@ import { GlassButton, tap } from '~/ui/GlassButton';
 import { Header } from '~/ui/Header';
 import { FinishCoin, LevelCoin, type CoinSide } from '~/ui/LevelCoin';
 import { rupees } from '~/ui/money';
+import { PressRow } from '~/ui/PressRow';
 import { Screen } from '~/ui/Screen';
 import { Segmented } from '~/ui/Segmented';
 import { Skeleton } from '~/ui/Skeleton';
@@ -191,7 +193,7 @@ function Standing({ habits, progress, change, saving, onOff }: { habits: Habits;
                             disabled={choosing !== null}
                             onPress={() => void choose(opened.id)}
                             hitSlop={6}
-                            style={({ pressed }) => ({ height: 36, paddingHorizontal: 18, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: tokens.accent, opacity: pressed || choosing ? 0.7 : 1 })}
+                            style={({ pressed }) => ({ minHeight: 36, paddingVertical: 4, paddingHorizontal: 18, borderRadius: 999, alignItems: 'center', justifyContent: 'center', backgroundColor: tokens.accent, opacity: pressed || choosing ? 0.7 : 1 })}
                         >
                             <Text variant="label" weight="bold" tone="onAccent">
                                 Use it
@@ -252,7 +254,7 @@ function Owing({ rows }: { rows: Habits['owing'] }) {
                 <Row
                     key={row.group.id}
                     first={index === 0}
-                    leading={<Text style={{ fontSize: 22, lineHeight: 28 }}>{row.group.emoji}</Text>}
+                    leading={<Text maxFontSizeMultiplier={1} style={{ fontSize: 22, lineHeight: 28 }}>{row.group.emoji}</Text>}
                     title={row.group.name}
                     hint={dueLine(row)}
                     late={row.overdue}
@@ -313,7 +315,8 @@ function Badges({ progress, change }: { progress: Progress; change: Change }) {
             </View>
             <Pressable
                 accessibilityRole="switch"
-                accessibilityState={{ checked: shown, busy: showing !== null }}
+                aria-checked={shown}
+                aria-busy={showing !== null}
                 accessibilityLabel="Show my badges in my groups"
                 disabled={showing !== null}
                 onPress={() => void show()}
@@ -352,7 +355,8 @@ function Finishes({ level, worn, choosing, onChoose }: { level: number; worn: Fi
                             <Pressable
                                 key={finish.id}
                                 accessibilityRole="radio"
-                                accessibilityState={{ selected: wearing, disabled: !opened }}
+                                aria-checked={wearing}
+                                accessibilityState={{ disabled: !opened }}
                                 accessibilityLabel={opened ? `${finish.name}. ${line}` : `${finish.name}. Opens at level ${finish.level}`}
                                 disabled={!opened || choosing !== null}
                                 onPress={() => onChoose(finish.id)}
@@ -448,7 +452,7 @@ function Bar({ share, width, height }: { share: number; width?: number; height: 
 function Block({ title, delay, children }: { title: string; delay: number; children: ReactNode }) {
     return (
         <Appear delay={delay} style={{ gap: 10 }}>
-            <Text variant="eyebrow" tone="secondary" onLiquid>
+            <Text variant="eyebrow" accessibilityRole="header" tone="secondary" onLiquid>
                 {title}
             </Text>
             <GlassSurface style={{ paddingHorizontal: 16, paddingVertical: 2 }}>{children}</GlassSurface>
@@ -473,15 +477,13 @@ function Row({ first, leading, title, hint, late, share, end, done, onPress }: R
     const { tokens } = useLook();
     return (
         <View style={{ borderTopWidth: first ? 0 : 1, borderTopColor: tokens.border }}>
-            <Pressable
-                accessibilityRole={onPress ? 'button' : undefined}
+            <PressRow
                 accessibilityLabel={[title, hint, end].filter(Boolean).join(', ')}
-                disabled={!onPress}
                 onPress={onPress}
-                style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, marginHorizontal: -8, paddingHorizontal: 8, borderRadius: 14, backgroundColor: pressed ? tokens.chip : 'transparent' })}
+                style={(pressed) => ({ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, marginHorizontal: -8, paddingHorizontal: 8, borderRadius: 14, backgroundColor: pressed ? tokens.chip : 'transparent', ...rowWraps() })}
             >
                 <View style={{ width: 38, height: 38, borderRadius: 19, backgroundColor: tokens.chip, alignItems: 'center', justifyContent: 'center' }}>{leading}</View>
-                <View style={{ flex: 1, gap: 2 }}>
+                <View style={{ ...rowWords(), gap: 2 }}>
                     <Text variant="label" align="left" numberOfLines={2}>
                         {title}
                     </Text>
@@ -496,7 +498,7 @@ function Row({ first, leading, title, hint, late, share, end, done, onPress }: R
                 <Text variant="label" align="right" tabular tone={done ? 'accent' : 'primary'}>
                     {end}
                 </Text>
-            </Pressable>
+            </PressRow>
         </View>
     );
 }

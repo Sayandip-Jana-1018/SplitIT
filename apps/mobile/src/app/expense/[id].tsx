@@ -1,17 +1,18 @@
 /**
  * One expense: what it was, who paid, what it meant for you, each person's share and how it was
- * split, its receipt, and a way to delete it. Editing arrives with accounts in Phase 3.
+ * split, its receipt, and a way to delete it.
  */
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { Camera, Image as ImageIcon, Pencil, Receipt, Trash2 } from '~/ui/icons';
 import { useState } from 'react';
-import { Image, View } from 'react-native';
+import { Image, View, type ViewStyle } from 'react-native';
 import { ME, type Expense } from '~/data/ledger';
 import { useLedger } from '~/data/LedgerProvider';
 import { onPhone, useReceiptLinks } from '~/data/receipts';
 import { GlassSurface } from '~/glass/GlassSurface';
 import { useLook } from '~/theme/ThemeProvider';
+import { largeText, rowWords, rowWraps } from '~/theme/type';
 import { Avatar } from '~/ui/Avatar';
 import { categoryLabel } from '~/ui/category';
 import { EmptyState } from '~/ui/EmptyState';
@@ -37,6 +38,8 @@ function howSplit(expense: Expense, members: number): string {
 export default function ExpenseScreen() {
     const { id } = useLocalSearchParams<{ id: string }>();
     const { tokens } = useLook();
+    const large = largeText();
+    const third: ViewStyle = large ? { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 10 } : { flex: 1, gap: 2 };
     const { ledger, personOf, deleteExpense, setReceipt } = useLedger();
     const toast = useToast();
     const [asking, setAsking] = useState<'delete' | 'receipt' | null>(null);
@@ -102,7 +105,7 @@ export default function ExpenseScreen() {
 
                 <GlassSurface kind="thick" style={{ paddingVertical: 22, paddingHorizontal: 18, gap: 8, alignItems: 'center' }}>
                     <CategoryTile category={expense.category} size={64} />
-                    <Text variant="title">{expense.title}</Text>
+                    <Text variant="title" accessibilityRole="header">{expense.title}</Text>
                     <Text variant="display" weight="semibold" tabular>
                         {rupees(expense.amount)}
                     </Text>
@@ -111,36 +114,37 @@ export default function ExpenseScreen() {
                     </Text>
                 </GlassSurface>
 
-                <GlassSurface style={{ flexDirection: 'row', paddingVertical: 16 }}>
-                    <View style={{ flex: 1, gap: 2 }}>
+                {/* Side by side; with large text, one under the other, so no amount has to shrink. */}
+                <GlassSurface style={large ? { paddingVertical: 6, paddingHorizontal: 16 } : { flexDirection: 'row', paddingVertical: 16 }}>
+                    <View style={third}>
                         <Text variant="caption" tone="secondary">
                             You paid
                         </Text>
-                        <Text variant="heading" tabular numberOfLines={1} adjustsFontSizeToFit style={{ paddingHorizontal: 6 }}>
+                        <Text variant="heading" tabular numberOfLines={1} adjustsFontSizeToFit style={{ paddingHorizontal: large ? 0 : 6 }}>
                             {rupees(paid)}
                         </Text>
                     </View>
-                    <View style={{ width: 1, backgroundColor: tokens.border }} />
-                    <View style={{ flex: 1, gap: 2 }}>
+                    <View style={large ? { height: 1, backgroundColor: tokens.border } : { width: 1, backgroundColor: tokens.border }} />
+                    <View style={third}>
                         <Text variant="caption" tone="secondary">
                             Your share
                         </Text>
-                        <Text variant="heading" tabular numberOfLines={1} adjustsFontSizeToFit style={{ paddingHorizontal: 6 }}>
+                        <Text variant="heading" tabular numberOfLines={1} adjustsFontSizeToFit style={{ paddingHorizontal: large ? 0 : 6 }}>
                             {rupees(share)}
                         </Text>
                     </View>
-                    <View style={{ width: 1, backgroundColor: tokens.border }} />
-                    <View style={{ flex: 1, gap: 2 }}>
+                    <View style={large ? { height: 1, backgroundColor: tokens.border } : { width: 1, backgroundColor: tokens.border }} />
+                    <View style={third}>
                         <Text variant="caption" tone="secondary">
                             {effect > 0 ? 'You lent' : effect < 0 ? 'You borrowed' : 'Your balance'}
                         </Text>
-                        <Text variant="heading" tabular numberOfLines={1} adjustsFontSizeToFit style={{ paddingHorizontal: 6 }} tone={effect > 0 ? 'in' : effect < 0 ? 'out' : 'secondary'}>
+                        <Text variant="heading" tabular numberOfLines={1} adjustsFontSizeToFit style={{ paddingHorizontal: large ? 0 : 6 }} tone={effect > 0 ? 'in' : effect < 0 ? 'out' : 'secondary'}>
                             {effect === 0 ? 'No change' : rupees(Math.abs(effect))}
                         </Text>
                     </View>
                 </GlassSurface>
 
-                <Text variant="eyebrow" tone="secondary" onLiquid>
+                <Text variant="eyebrow" accessibilityRole="header" tone="secondary" onLiquid>
                     Split {howSplit(expense, group?.memberIds.length ?? 0)}
                 </Text>
                 <GlassSurface style={{ paddingHorizontal: 16, paddingVertical: 4 }}>
@@ -148,9 +152,9 @@ export default function ExpenseScreen() {
                         const person = personOf(split.userId);
                         const weight = expense.weights?.[split.userId];
                         return (
-                            <View key={split.userId} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, borderTopWidth: index === 0 ? 0 : 1, borderTopColor: tokens.border }}>
+                            <View key={split.userId} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 13, borderTopWidth: index === 0 ? 0 : 1, borderTopColor: tokens.border, ...rowWraps() }}>
                                 <Avatar name={person.name} image={person.image} size={36} />
-                                <View style={{ flex: 1, gap: 2 }}>
+                                <View style={{ ...rowWords(), gap: 2 }}>
                                     <Text variant="label" align="left">
                                         {split.userId === ME ? 'You' : person.first}
                                     </Text>
@@ -168,7 +172,7 @@ export default function ExpenseScreen() {
                     })}
                 </GlassSurface>
 
-                <Text variant="eyebrow" tone="secondary" onLiquid>
+                <Text variant="eyebrow" accessibilityRole="header" tone="secondary" onLiquid>
                     Receipt
                 </Text>
                 {expense.receipt ? (
@@ -236,7 +240,7 @@ export default function ExpenseScreen() {
                 )}
             </Screen>
 
-            <Sheet open={asking === 'receipt'} onClose={() => setAsking(null)} title="Add a receipt" hint="It stays on this phone until accounts arrive in Phase 3.">
+            <Sheet open={asking === 'receipt'} onClose={() => setAsking(null)} title="Add a receipt" hint="The photo stays on this phone.">
                 <GlassButton kind="reg" contentStyle={{ height: 54, flexDirection: 'row', gap: 10 }} onPress={() => pick('camera')}>
                     <Camera size={19} color={tokens.fg} strokeWidth={2.2} />
                     <Text variant="label">Take a photo</Text>

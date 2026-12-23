@@ -160,7 +160,7 @@ function Intro({ onTurnOn }: { onTurnOn: () => void }) {
                     <View style={{ width: 60, height: 60, borderRadius: 30, backgroundColor: tokens.accent, alignItems: 'center', justifyContent: 'center' }}>
                         <BellRing size={28} color={tokens.onAccent} strokeWidth={2.2} />
                     </View>
-                    <Text variant="heading">Notice payments as they happen</Text>
+                    <Text variant="heading" accessibilityRole="header">Notice payments as they happen</Text>
                     <Text variant="caption" tone="secondary" style={{ maxWidth: 300 }}>
                         When your UPI app or bank tells you money moved, SplitIT can notice it, so splitting it takes a tap.
                     </Text>
@@ -173,7 +173,7 @@ function Intro({ onTurnOn }: { onTurnOn: () => void }) {
             </GlassSurface>
 
             <GlassSurface kind="thin" style={{ paddingHorizontal: 20, paddingVertical: 16, gap: 6, alignItems: 'center' }}>
-                <Text variant="eyebrow" tone="accent">
+                <Text variant="eyebrow" accessibilityRole="header" tone="accent" onLiquid>
                     How it works
                 </Text>
                 <Text variant="caption" tone="secondary">
@@ -266,7 +266,7 @@ function Health({ status, payments, skipped, now, onChange }: { status: CaptureS
                     {/* Its own notification when a payment is noticed, on unless you turn it off. */}
                     <Pressable
                         accessibilityRole="switch"
-                        accessibilityState={{ checked: status.notify }}
+                        aria-checked={status.notify}
                         onPress={toggleNotify}
                         style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 10, borderTopWidth: 1, borderTopColor: tokens.border, paddingTop: 12, opacity: pressed ? 0.7 : 1 })}
                     >

@@ -14,6 +14,7 @@ import { meshColours, staticNeutrals } from '@shared/static/look';
 import { useGlass } from '~/glass/GlassProvider';
 import { GlassSurface } from '~/glass/GlassSurface';
 import { useLook, type Engine, type ModePreference } from '~/theme/ThemeProvider';
+import { largeText } from '~/theme/type';
 import { staticTokensFor, tokensFor } from '~/theme/tokens';
 import { GlassButton, tap } from '~/ui/GlassButton';
 import { useReveal } from '~/ui/Reveal';
@@ -78,15 +79,15 @@ function Palettes({ ids }: { ids: PaletteId[] }) {
                         key={id}
                         accessibilityRole="radio"
                         accessibilityLabel={PALETTE_NAMES[id]}
-                        accessibilityState={{ selected }}
+                        aria-checked={selected}
                         onPress={() => {
                             tap();
                             look.setPalette(id);
                         }}
-                        style={{ width: '25%', alignItems: 'center', gap: 6 }}
+                        style={{ width: largeText() ? '33%' : '25%', alignItems: 'center', gap: 6 }}
                     >
                         <Swatch id={id} selected={selected} />
-                        <Text variant="caption" weight={selected ? 'bold' : 'medium'} tone={selected ? 'primary' : 'secondary'} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ paddingHorizontal: 2 }}>
+                        <Text variant="caption" weight={selected ? 'bold' : 'medium'} tone={selected ? 'primary' : 'secondary'} numberOfLines={1} maxFontSizeMultiplier={1.5} adjustsFontSizeToFit minimumFontScale={0.75} style={{ paddingHorizontal: 2 }}>
                             {PALETTE_NAMES[id]}
                         </Text>
                     </Pressable>
@@ -203,7 +204,7 @@ function EngineCard({ engine, onChoose }: { engine: (typeof ENGINES)[number]; on
         <Pressable
             accessibilityRole="radio"
             accessibilityLabel={`${engine.name}: ${engine.hint}`}
-            accessibilityState={{ selected }}
+            aria-checked={selected}
             onPress={(event) => onChoose(engine.id, event)}
             style={{ flex: 1 }}
         >
@@ -260,7 +261,7 @@ export default function Appearance() {
             </View>
 
             <View style={{ gap: 10 }}>
-                <Text variant="eyebrow" tone="secondary" onLiquid>
+                <Text variant="eyebrow" accessibilityRole="header" tone="secondary" onLiquid>
                     Look
                 </Text>
                 <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', gap: 12 }}>
@@ -271,14 +272,14 @@ export default function Appearance() {
             </View>
 
             <View style={{ gap: 10 }}>
-                <Text variant="eyebrow" tone="secondary" onLiquid>
+                <Text variant="eyebrow" accessibilityRole="header" tone="secondary" onLiquid>
                     Mode
                 </Text>
                 <Segmented options={MODES} value={look.preference} onChange={look.setPreference} />
             </View>
 
             <View style={{ gap: 10 }}>
-                <Text variant="eyebrow" tone="secondary" onLiquid>
+                <Text variant="eyebrow" accessibilityRole="header" tone="secondary" onLiquid>
                     Colour
                 </Text>
                 <Palettes ids={palettes.filter((id) => !isBlend(id))} />
@@ -288,7 +289,7 @@ export default function Appearance() {
             </View>
 
             <View style={{ gap: 10 }}>
-                <Text variant="eyebrow" tone="secondary" onLiquid>
+                <Text variant="eyebrow" accessibilityRole="header" tone="secondary" onLiquid>
                     Blends
                 </Text>
                 <Text variant="caption" tone="secondary" onLiquid style={{ maxWidth: 300, alignSelf: 'center' }}>
@@ -300,7 +301,7 @@ export default function Appearance() {
             {look.solid ? null : (
                 <>
                     <View style={{ gap: 10 }}>
-                        <Text variant="eyebrow" tone="secondary" onLiquid>
+                        <Text variant="eyebrow" accessibilityRole="header" tone="secondary" onLiquid>
                             Glass
                         </Text>
                         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10, justifyContent: 'center' }}>
@@ -310,7 +311,7 @@ export default function Appearance() {
                                     <Pressable
                                         key={id}
                                         accessibilityRole="radio"
-                                        accessibilityState={{ selected }}
+                                        aria-checked={selected}
                                         onPress={() => {
                                             tap();
                                             look.setGlassStyle(id);

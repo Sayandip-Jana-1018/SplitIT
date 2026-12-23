@@ -18,14 +18,14 @@ export function Header({ title, eyebrow, close, right }: { title: string; eyebro
                     <Icon size={20} color={tokens.fg} strokeWidth={2.2} />
                 </GlassButton>
             </View>
-            <View style={{ alignItems: 'center', paddingHorizontal: 56 }}>
+            <View style={{ alignItems: 'center', paddingHorizontal: 56, flexShrink: 1 }}>
                 {eyebrow ? (
                     <Text variant="eyebrow" tone="secondary" onLiquid>
                         {eyebrow}
                     </Text>
                 ) : null}
                 {/* A long name shrinks to fit rather than losing its end. */}
-                <Text variant="title" onLiquid numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
+                <Text variant="title" accessibilityRole="header" onLiquid numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7}>
                     {title}
                 </Text>
             </View>

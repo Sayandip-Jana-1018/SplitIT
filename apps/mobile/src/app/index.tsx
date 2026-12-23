@@ -44,7 +44,7 @@ export default function Welcome() {
                     <Coin kind="split" size={coin} />
                 </Appear>
                 <Appear delay={150} duration={420} style={{ alignItems: 'center', gap: 6, paddingHorizontal: 12 }}>
-                    <Text variant="hero" onLiquid>
+                    <Text variant="hero" accessibilityRole="header" onLiquid>
                         Split expenses
                     </Text>
                     <Text variant="hero" tone="accent" onLiquid>

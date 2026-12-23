@@ -71,7 +71,7 @@ export default function Search() {
     const disc = (children: React.ReactNode) => <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: tokens.chip, alignItems: 'center', justifyContent: 'center' }}>{children}</View>;
     const titled = (title: string, children: React.ReactNode) => (
         <View style={{ gap: 10 }}>
-            <Text variant="eyebrow" tone="secondary" onLiquid>
+            <Text variant="eyebrow" accessibilityRole="header" tone="secondary" onLiquid>
                 {title}
             </Text>
             {children}
@@ -101,7 +101,7 @@ export default function Search() {
                         ? titled(
                               'Groups',
                               <GlassSurface style={{ paddingHorizontal: 16, paddingVertical: 4 }}>
-                                  {groups.map((group, index) => row(group.id, () => router.push(`/group/${group.id}`), disc(<Text style={{ fontSize: 20, lineHeight: 26 }}>{group.emoji}</Text>), group.name, members(group.memberIds.length), index))}
+                                  {groups.map((group, index) => row(group.id, () => router.push(`/group/${group.id}`), disc(<Text maxFontSizeMultiplier={1} style={{ fontSize: 20, lineHeight: 26 }}>{group.emoji}</Text>), group.name, members(group.memberIds.length), index))}
                               </GlassSurface>,
                           )
                         : null}

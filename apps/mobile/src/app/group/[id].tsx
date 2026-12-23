@@ -23,6 +23,7 @@ import { activity, groupBalances, groupTransfers, ME } from "~/data/ledger";
 import { useLedger } from "~/data/LedgerProvider";
 import { GlassSurface } from "~/glass/GlassSurface";
 import { useLook } from "~/theme/ThemeProvider";
+import { rowWords, rowWraps } from "~/theme/type";
 import { ActivityList } from "~/ui/ActivityList";
 import { AddByName, claimMessage } from "~/ui/AddByName";
 import { Avatar, AvatarStack } from "~/ui/Avatar";
@@ -236,7 +237,7 @@ export default function GroupScreen() {
                 justifyContent: "center",
               }}
             >
-              <Text style={{ fontSize: 34, lineHeight: 42 }}>
+              <Text maxFontSizeMultiplier={1} style={{ fontSize: 34, lineHeight: 42 }}>
                 {group.emoji}
               </Text>
             </View>
@@ -388,6 +389,7 @@ export default function GroupScreen() {
                     paddingVertical: 14,
                     borderTopWidth: index === 0 ? 0 : 1,
                     borderTopColor: tokens.border,
+                    ...rowWraps(),
                   }}
                 >
                   {/* The other person in it (the payer when it isn't you), as on Settle up. */}
@@ -402,7 +404,7 @@ export default function GroupScreen() {
                     }
                     size={40}
                   />
-                  <View style={{ flex: 1 }}>
+                  <View style={rowWords()}>
                     <Text variant="label" align="left" numberOfLines={1}>
                       {transfer.from === ME
                         ? `You pay ${transfer.toName.split(" ")[0]}`
@@ -453,10 +455,11 @@ export default function GroupScreen() {
                     paddingVertical: 14,
                     borderTopWidth: index === 0 ? 0 : 1,
                     borderTopColor: tokens.border,
+                    ...rowWraps(),
                   }}
                 >
                   <Avatar name={person.name} image={person.image} size={40} />
-                  <View style={{ flex: 1, gap: 2 }}>
+                  <View style={{ ...rowWords(), gap: 2 }}>
                     <Text variant="label" align="left">
                       {memberId === ME ? `${person.name} (you)` : person.name}
                     </Text>

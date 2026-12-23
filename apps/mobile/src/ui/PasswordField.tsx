@@ -23,7 +23,7 @@ export function PasswordField({ label, ref, ...rest }: TextInputProps & { label:
                 autoCorrect={false}
                 maxLength={200}
                 {...rest}
-                style={{ flex: 1, height: 54, color: tokens.fg, fontFamily: FONT.semibold, fontSize: 16, textAlign: 'center' }}
+                style={{ flex: 1, minHeight: 54, color: tokens.fg, fontFamily: FONT.semibold, fontSize: 16, textAlign: 'center' }}
             />
             <View style={{ width: 44, alignItems: 'center' }}>
                 <Pressable

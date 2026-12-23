@@ -14,11 +14,13 @@ import { categoryColour, coverColour } from '@shared/static/look';
 import { useLedger } from '~/data/LedgerProvider';
 import { GlassSurface } from '~/glass/GlassSurface';
 import { useLook } from '~/theme/ThemeProvider';
+import { rowWords, rowWraps, largeText } from '~/theme/type';
 import { categoryEmoji, categoryLabel } from '~/ui/category';
 import { EmptyState } from '~/ui/EmptyState';
 import { Header } from '~/ui/Header';
 import { rupees } from '~/ui/money';
 import { RollingAmount } from '~/ui/RollingAmount';
+import { PressRow } from '~/ui/PressRow';
 import { Screen } from '~/ui/Screen';
 import { Segmented } from '~/ui/Segmented';
 import { Text } from '~/ui/Text';
@@ -83,16 +85,10 @@ export default function Insights() {
                 const fraction = total > 0 ? amount / total : 0;
                 const onPress = open?.(id);
                 return (
-                    <Pressable
-                        key={id}
-                        disabled={!onPress}
-                        accessibilityRole={onPress ? 'button' : undefined}
-                        onPress={onPress}
-                        style={{ gap: 8, paddingVertical: 12, borderTopWidth: index === 0 ? 0 : 1, borderTopColor: tokens.border }}
-                    >
-                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                    <PressRow key={id} onPress={onPress} style={() => ({ gap: 8, paddingVertical: 12, borderTopWidth: index === 0 ? 0 : 1, borderTopColor: tokens.border })}>
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, ...rowWraps() }}>
                             {solid ? <EmojiTile emoji={emoji} colour={colour} size={34} /> : <Text style={{ fontSize: 18, lineHeight: 22 }}>{emoji}</Text>}
-                            <Text variant="label" align="left" style={{ flex: 1 }} numberOfLines={1}>
+                            <Text variant="label" align="left" style={rowWords()} numberOfLines={1}>
                                 {label}
                             </Text>
                             <Text variant="caption" tone="muted" tabular>
@@ -104,7 +100,7 @@ export default function Insights() {
                             {onPress ? <ChevronRight size={16} color={tokens.muted} /> : null}
                         </View>
                         <Bar fraction={fraction} colour={colour} />
-                    </Pressable>
+                    </PressRow>
                 );
             })}
         </GlassSurface>
@@ -149,9 +145,9 @@ export default function Insights() {
                     <Text variant="eyebrow" tone="secondary">
                         {headline}
                     </Text>
-                    <Donut parts={byCategory.map(([id, amount]) => ({ id, fraction: amount / total, colour: categoryColour(id) }))}>
+                    <Donut parts={byCategory.map(([id, amount]) => ({ id, fraction: amount / total, colour: categoryColour(id) }))} size={largeText() ? 252 : undefined}>
                         <RollingAmount paise={total} variant="title" weight="heavy" numberOfLines={1} adjustsFontSizeToFit />
-                        <Text variant="caption" tone="secondary" numberOfLines={2}>
+                        <Text variant="caption" tone="secondary" numberOfLines={2} maxFontSizeMultiplier={1.6}>
                             {counted}
                         </Text>
                     </Donut>
@@ -176,13 +172,13 @@ export default function Insights() {
                 />
             ) : (
                 <>
-                    <Text variant="eyebrow" tone="secondary" onLiquid>
+                    <Text variant="eyebrow" accessibilityRole="header" tone="secondary" onLiquid>
                         By category
                     </Text>
                     {rows(byCategory, (id) => ({ emoji: categoryEmoji(id), label: categoryLabel(id), colour: categoryColour(id) }))}
                     {scope === 'personal' ? null : (
                         <>
-                            <Text variant="eyebrow" tone="secondary" onLiquid>
+                            <Text variant="eyebrow" accessibilityRole="header" tone="secondary" onLiquid>
                                 {scope === 'all' ? 'By where' : 'By group'}
                             </Text>
                             {rows(

@@ -97,7 +97,7 @@ export function ReviewList({ payments, reviewed, decide, now }: { payments: Capt
     return (
         <View style={{ gap: 16, marginTop: 6 }}>
             <View style={{ alignItems: 'center', gap: 2 }}>
-                <Text variant="heading" onLiquid>
+                <Text variant="heading" accessibilityRole="header" onLiquid>
                     To review
                 </Text>
                 <Text variant="caption" tone="secondary" onLiquid numberOfLines={1} style={{ alignSelf: 'stretch' }}>
@@ -147,7 +147,7 @@ export function DecidedList({ payments, reviewed, now }: { payments: CapturedPay
     return (
         <View style={{ gap: 14, marginTop: 6 }}>
             <View style={{ alignItems: 'center', gap: 2 }}>
-                <Text variant="heading" onLiquid>
+                <Text variant="heading" accessibilityRole="header" onLiquid>
                     Decided
                 </Text>
                 <Text variant="caption" tone="secondary" onLiquid numberOfLines={1} style={{ alignSelf: 'stretch' }}>
@@ -156,7 +156,7 @@ export function DecidedList({ payments, reviewed, now }: { payments: CapturedPay
             </View>
             {days.map(({ day, payments: onDay }) => (
                 <View key={day} style={{ gap: 8 }}>
-                    <Text variant="eyebrow" tone="secondary" onLiquid>
+                    <Text variant="eyebrow" accessibilityRole="header" tone="secondary" onLiquid>
                         {day}
                     </Text>
                     <GlassSurface style={{ paddingHorizontal: 16, paddingVertical: 2 }}>

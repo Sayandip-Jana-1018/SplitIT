@@ -11,6 +11,7 @@ import { api } from '~/api';
 import { authErrorMessage, useAuth } from '~/auth/AuthProvider';
 import { GlassSurface } from '~/glass/GlassSurface';
 import { useLook } from '~/theme/ThemeProvider';
+import { rowWords, rowWraps } from '~/theme/type';
 import { EmptyState } from '~/ui/EmptyState';
 import { GlassButton } from '~/ui/GlassButton';
 import { Header } from '~/ui/Header';
@@ -95,11 +96,11 @@ export default function Devices() {
             ) : (
                 <GlassSurface style={{ paddingHorizontal: 16, paddingVertical: 4 }}>
                     {devices.map((device, index) => (
-                        <View key={device.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, borderTopWidth: index === 0 ? 0 : 1, borderTopColor: tokens.border }}>
+                        <View key={device.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 14, borderTopWidth: index === 0 ? 0 : 1, borderTopColor: tokens.border, ...rowWraps() }}>
                             <View style={{ width: 40, height: 40, borderRadius: 20, backgroundColor: tokens.chip, alignItems: 'center', justifyContent: 'center' }}>
                                 <Smartphone size={19} color={tokens.fg} strokeWidth={2.2} />
                             </View>
-                            <View style={{ flex: 1, gap: 2 }}>
+                            <View style={{ ...rowWords(), gap: 2 }}>
                                 <Text variant="label" align="left" numberOfLines={1}>
                                     {device.name || platformName(device.platform)}
                                     {device.current ? ' · this phone' : ''}

@@ -591,7 +591,17 @@ The phone already keeps every group whole (people, expenses, settlements), so li
     - **The browser tests** now fail when any page sends an error report, even if the flow got through.
     - **Connected 23 December:** the reports go to the Sentry project `splitit-web`, and a real server error and a real page error from the live site arrived with the right file and line and nothing personal. Sentry's one free outage check opens `/api/health/live` every minute and reports the site as down after three failures in a row. It uses neither the database nor the request limiter.
     - Not covered: a function Vercel stops for running too long. No code of ours runs then.
-    - Found by the test, still open: a join link with an invisible null character in it answers 500 instead of "not found" (the database refuses the character). Harmless to people, but a bot trying odd addresses would cause a report.
+    - Found by the test: a join link with an invisible null character in it answered 500 (the database refuses the character). Fixed in step 5: such an address gets 400 before anything reads it.
+5. **Accessibility. Built 23 and 24 December** (no database change; over the air, the app's native parts are unchanged):
+    - **Screen readers, on both:** every page and screen says what it is (each web page has its own title, and one main heading), every control has a name, headings are marked, and a ticked box says it's ticked. Cards no longer hide their amounts from a screen reader, and the settle map reads out its payments. A toast, a new chat message and the amount being typed are read out by themselves.
+    - **Panels take the keyboard, keep it, and give it back** to the button that opened them, on the website; on the phone, what's behind an open sheet is hidden from the screen reader and its title is read first.
+    - **The keyboard on the website** reaches every control, nothing it lands on is hidden, and every field shows an outline while it's typed in. Four fields on New expense showed nothing before.
+    - **Text at twice the size, on the phone:** in a list, the amount moves under the words instead of squeezing them to a few letters; choices side by side stack; buttons grow. Big titles and the tab bar's names grow less than the rest, or they wouldn't fit.
+    - **Contrast:** in Static, every word is at least 4.5 to 1 against what's behind it, in light and dark and in all 30 colours. In Liquid the page moves: words that sit straight on it reach 4.5 to 1 on each colour it's made of, but its bright edge passing under small words can dip to about 3 to 1 for a moment. For the strongest contrast, use Static.
+    - **Colour is never the only sign:** what you owe and are owed carry a word or a sign, and the spending ring's data is listed under it.
+    - **A real bug, found this way:** the phone's voice sheet opened almost zero wide above the screen, so the microphone on New expense seemed to do nothing. It's a full sheet again, and waits for you to press start when a screen reader is on.
+    - **Kept by tests:** `tests/e2e/10-accessibility.spec.ts` checks 23 pages in light and dark with axe, the panels and the fields; `tests/unit/mobileTokens.test.ts` measures the app's words in every colour.
+    - Not tried: TalkBack on a real Android phone, VoiceOver on your iPhone, and recording by voice on a phone. The home-screen widget's own text wasn't changed.
 
 **Fixed between steps 2 and 3, 20 December,** after a bill failed to scan in a restaurant and the website kept distorting on an iPhone (no database change; over the air):
 
@@ -604,7 +614,7 @@ The phone already keeps every group whole (people, expenses, settlements), so li
 
 - **Security:** OWASP's mobile checklist as the review guide, token handling, dependency and secret scans.
 - **Privacy:** what's left is under step 2 above: retention, a notice to existing accounts and consent records, for India's DPDP rules, whose main duties start on 13 May 2027.
-- **Accessibility:** TalkBack, 200% font scale, colour-blind checks.
+- **Accessibility:** done in step 5, except trying TalkBack and VoiceOver on real phones.
 - **Failure drills:** no network, server down, slow network, expired session, app killed mid-sync.
 - **Moved here from the loose ends:** the APK's size (done in step 3: 36.6 MB), and error tracking for the website (done in step 4).
 - **Also:** English text finalised for translation.

@@ -41,7 +41,7 @@ export function SettledUp({ hint }: { hint: string }) {
                     : Array.from({ length: COINS }, (_, index) => <Spark key={index} index={index} progress={progress} colour={index % 3 === 0 ? tokens.accentText : tokens.accent} />)}
                 <Coin kind="rim" size={SIZE} />
             </View>
-            <Text variant="title">All settled up</Text>
+            <Text variant="title" accessibilityRole="header">All settled up</Text>
             <Text variant="caption" tone="secondary" style={{ maxWidth: 280 }}>
                 {hint}
             </Text>

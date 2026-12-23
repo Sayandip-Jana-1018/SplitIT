@@ -15,6 +15,7 @@ import { useLedger } from '~/data/LedgerProvider';
 import { usePush } from '~/notifications/PushProvider';
 import { GlassSurface } from '~/glass/GlassSurface';
 import { useLook } from '~/theme/ThemeProvider';
+import { largeText } from '~/theme/type';
 import { Avatar } from '~/ui/Avatar';
 import { GlassButton, tap } from '~/ui/GlassButton';
 import { Header } from '~/ui/Header';
@@ -47,6 +48,7 @@ function toWelcome() {
 
 export default function Profile() {
     const { tokens } = useLook();
+    const large = largeText();
     const auth = useAuth();
     const you = useYou();
     const { ledger, resetLedger } = useLedger();
@@ -103,7 +105,7 @@ export default function Profile() {
                 <View style={{ alignItems: 'center', gap: 10 }}>
                     <Avatar name={you.name} image={you.image} size={88} ring />
                     <View style={{ alignItems: 'center', gap: 2 }}>
-                        <Text variant="title" onLiquid>
+                        <Text variant="title" accessibilityRole="header" onLiquid>
                             {you.name}
                         </Text>
                         {signedIn && auth.me?.email ? (
@@ -116,15 +118,15 @@ export default function Profile() {
                         </Text>
                     </View>
                     <GlassSurface kind="thin" radius={999} style={{ paddingVertical: 6, paddingHorizontal: 14 }}>
-                        <Text variant="caption" weight="bold" tone="accent">
+                        <Text variant="caption" weight="bold" tone="accent" onLiquid>
                             {signedIn ? 'Signed in' : 'Demo · made-up people and money'}
                         </Text>
                     </GlassSurface>
                 </View>
 
                 {/* Two equal cards at the size of Home's, so the two screens read as one app. */}
-                <View style={{ flexDirection: 'row', gap: 12 }}>
-                    <GlassSurface style={{ flex: 1, paddingVertical: 16, paddingHorizontal: 10, gap: 4 }}>
+                <View style={{ flexDirection: large ? 'column' : 'row', gap: 12 }}>
+                    <GlassSurface style={{ flex: large ? undefined : 1, paddingVertical: 16, paddingHorizontal: 10, gap: 4 }}>
                         <Text variant="heading" tabular>
                             {ledger.groups.length}
                         </Text>
@@ -132,7 +134,7 @@ export default function Profile() {
                             {ledger.groups.length === 1 ? 'group' : 'groups'}
                         </Text>
                     </GlassSurface>
-                    <GlassSurface style={{ flex: 1, paddingVertical: 16, paddingHorizontal: 10, gap: 4 }}>
+                    <GlassSurface style={{ flex: large ? undefined : 1, paddingVertical: 16, paddingHorizontal: 10, gap: 4 }}>
                         <Text variant="heading" tabular numberOfLines={1} adjustsFontSizeToFit>
                             {rupees(paid)}
                         </Text>
