@@ -589,7 +589,9 @@ The phone already keeps every group whole (people, expenses, settlements), so li
     - **The free plan's 5,000 a month are protected:** the same error goes once in ten minutes with a count, at most 20 an hour from one server process, and 5 from one page.
     - **Source maps** are public for the pages, as the source on GitHub is, and Sentry reads them from the site: no upload and no new secret. The server's go with its functions, without their copies of the source (7 MB instead of 34; `scripts/lib/serverMaps.mjs`).
     - **The browser tests** now fail when any page sends an error report, even if the flow got through.
-    - Not covered: a function Vercel stops for running too long, and an outage of Vercel itself. No code of ours runs then.
+    - **Connected 23 December:** the reports go to the Sentry project `splitit-web`, and a real server error and a real page error from the live site arrived with the right file and line and nothing personal. Sentry's one free outage check opens `/api/health/live` every minute and reports the site as down after three failures in a row. It uses neither the database nor the request limiter.
+    - Not covered: a function Vercel stops for running too long. No code of ours runs then.
+    - Found by the test, still open: a join link with an invisible null character in it answers 500 instead of "not found" (the database refuses the character). Harmless to people, but a bot trying odd addresses would cause a report.
 
 **Fixed between steps 2 and 3, 20 December,** after a bill failed to scan in a restaurant and the website kept distorting on an iPhone (no database change; over the air):
 
