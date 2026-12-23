@@ -40,9 +40,14 @@ export function MonthlyTrendChart({ data, height = 210 }: { data: TrendPoint[]; 
     const pastId = `trend-past-${uid}`;
 
     return (
-        <div className={styles.chart} style={{ height }}>
+        <div
+            className={styles.chart}
+            style={{ height }}
+            role="img"
+            aria-label={`Spending by month: ${data.map((point) => `${point.label} ${formatCompactRupees(point.amount)}`).join(', ')}`}
+        >
             <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-                <BarChart data={data} margin={{ top: 26, right: 0, bottom: 0, left: 0 }} barCategoryGap="24%">
+                <BarChart accessibilityLayer={false} data={data} margin={{ top: 26, right: 0, bottom: 0, left: 0 }} barCategoryGap="24%">
                     <defs>
                         <linearGradient id={currentId} x1="0" y1="0" x2="0" y2="1">
                             <stop offset="0%" style={{ stopColor: 'var(--accent-400)' }} />
@@ -84,8 +89,13 @@ export function CategoryDonut({
     size?: number;
 }) {
     return (
-        <div className={styles.donut} style={{ width: size, height: size }}>
-            <PieChart width={size} height={size}>
+        <div
+            className={styles.donut}
+            style={{ width: size, height: size }}
+            role="img"
+            aria-label={`${formatCompactRupees(total)}${caption ? ` ${caption}` : ''}: ${data.map((slice) => `${slice.label} ${formatCompactRupees(slice.value)}`).join(', ')}`}
+        >
+            <PieChart accessibilityLayer={false} width={size} height={size}>
                 <Pie
                     data={data}
                     dataKey="value"

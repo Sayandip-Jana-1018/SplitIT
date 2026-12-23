@@ -165,6 +165,11 @@
     font-variant-numeric: tabular-nums;
 }
 
+/* No box around the amount, so a line under it says it is being typed in. */
+.amountInput:focus {
+    background: linear-gradient(var(--accent-500), var(--accent-500)) center bottom / 100% 2px no-repeat;
+}
+
 .amountInput::placeholder {
     color: var(--fg-muted);
     opacity: 0.45;
@@ -222,11 +227,6 @@
     border: 1px solid var(--border-default);
     box-shadow: var(--shadow-xs), var(--surface-inset);
     transition: border-color var(--duration-fast) var(--ease-out), box-shadow var(--duration-normal) var(--ease-out);
-}
-
-.titleField:focus-within {
-    border-color: var(--accent-500);
-    box-shadow: 0 0 0 4px rgba(var(--accent-500-rgb), 0.14);
 }
 
 .titleInput {
@@ -501,10 +501,6 @@
     border: 1px solid var(--border-default);
     color: var(--fg-tertiary);
     font-weight: 600;
-}
-
-.customInputWrap:focus-within {
-    border-color: var(--accent-500);
 }
 
 .customInputLocked {

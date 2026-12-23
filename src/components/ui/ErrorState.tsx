@@ -60,9 +60,9 @@ export default function ErrorState({
                 <Icon size={26} />
             </motion.div>
 
-            <h3 style={{ fontSize: 16, fontWeight: 700, letterSpacing: '-0.02em', color: 'var(--fg-primary)' }}>
+            <h2 style={{ fontSize: 16, fontWeight: 700, letterSpacing: '-0.02em', color: 'var(--fg-primary)' }}>
                 {title}
-            </h3>
+            </h2>
 
             <p style={{ maxWidth: 300, fontSize: 13.5, lineHeight: 1.55, color: 'var(--fg-tertiary)' }}>
                 {message}

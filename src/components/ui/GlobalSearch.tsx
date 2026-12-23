@@ -16,6 +16,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowRightLeft, CornerDownLeft, Loader2, Plus, Repeat, ScanLine, Search, Sprout, User, Users, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import { formatCurrency } from '@/lib/utils';
+import { useDialogFocus } from '@/hooks/useDialogFocus';
 import { useIsClient } from '@/hooks/useMediaQuery';
 import { cn } from '@/lib/utils';
 import styles from './search.module.css';
@@ -107,21 +108,11 @@ function SearchPalette({ onClose }: { onClose: () => void }) {
     const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const requestRef = useRef(0);
 
-    useEffect(() => {
-        const frame = requestAnimationFrame(() => inputRef.current?.focus());
-        const previousOverflow = document.body.style.overflow;
-        document.body.style.overflow = 'hidden';
-        const onKey = (event: KeyboardEvent) => {
-            if (event.key === 'Escape') onClose();
-        };
-        window.addEventListener('keydown', onKey);
-        return () => {
-            cancelAnimationFrame(frame);
-            document.body.style.overflow = previousOverflow;
-            window.removeEventListener('keydown', onKey);
-            if (debounceRef.current) clearTimeout(debounceRef.current);
-        };
-    }, [onClose]);
+    const paletteRef = useDialogFocus(true, onClose, inputRef);
+
+    useEffect(() => () => {
+        if (debounceRef.current) clearTimeout(debounceRef.current);
+    }, []);
 
     const runSearch = useCallback(async (value: string) => {
         requestRef.current += 1;
@@ -204,9 +195,12 @@ function SearchPalette({ onClose }: { onClose: () => void }) {
             onClick={onClose}
         >
             <motion.div
+                ref={paletteRef}
                 role="dialog"
                 aria-modal="true"
                 aria-label="Search"
+                tabIndex={-1}
+                data-focus-dialog
                 className={styles.palette} data-glass="thick" data-glass-mode="css"
                 initial={{ opacity: 0, y: -14, scale: 0.98 }}
                 animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -235,6 +229,9 @@ function SearchPalette({ onClose }: { onClose: () => void }) {
                 </div>
 
                 <div className={styles.results}>
+                    <span className="sr-only" role="status">
+                        {query.trim().length >= 2 && !searching && (items.length === 1 ? '1 result' : `${items.length || 'No'} results`)}
+                    </span>
                     {showNoResults ? (
                         <div className={styles.empty}>No results for “{query.trim()}”</div>
                     ) : (
@@ -264,11 +261,11 @@ function SearchPalette({ onClose }: { onClose: () => void }) {
                     )}
                 </div>
 
-                <footer className={styles.footer}>
+                <div className={styles.footer} aria-hidden="true">
                     <span>↑↓ to navigate</span>
                     <span>↵ to open</span>
                     <span>esc to close</span>
-                </footer>
+                </div>
             </motion.div>
         </motion.div>
     );

@@ -41,8 +41,8 @@
     /* ── Text ── */
     --fg-primary: #ffffff;
     --fg-secondary: rgba(255, 255, 255, 0.8);
-    --fg-tertiary: rgba(255, 255, 255, 0.66);
-    --fg-muted: rgba(255, 255, 255, 0.58);
+    --fg-tertiary: rgba(255, 255, 255, 0.76);
+    --fg-muted: rgba(255, 255, 255, 0.7);
     --fg-inverse: oklch(0.15 calc(0.05 * var(--c)) var(--h));
     --fg-primary-rgb: 255, 255, 255;
 

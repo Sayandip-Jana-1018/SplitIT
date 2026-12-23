@@ -199,19 +199,19 @@ export default function SplitByItems({
                     }}>
                         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
                             <div>
-                                <h3 style={{
+                                <h2 style={{
                                     margin: 0, fontSize: '24px', fontWeight: 800,
                                     color: 'var(--fg-primary)', letterSpacing: '-0.02em',
                                     display: 'flex', alignItems: 'center', gap: 10,
                                 }}>
                                     Split Items<span style={{
-                                        fontSize: '12px', fontWeight: 600, color: 'var(--accent-500)',
+                                        fontSize: '12px', fontWeight: 600, color: 'var(--accent-strong)',
                                         background: 'rgba(var(--accent-500-rgb), 0.1)',
                                         padding: '2px 8px', borderRadius: '12px'
                                     }}>
                                         {items.length}
                                     </span>
-                                </h3>
+                                </h2>
                                 {merchant && (
                                     <p style={{
                                         margin: '4px 0 0', fontSize: '14px',
@@ -439,7 +439,7 @@ export default function SplitByItems({
                                                                         onClick={() => toggleAll(idx)}
                                                                         style={{
                                                                             background: 'none', border: 'none',
-                                                                            color: 'var(--accent-500)', fontSize: '13px', fontWeight: 600,
+                                                                            color: 'var(--accent-strong)', fontSize: '13px', fontWeight: 600,
                                                                             cursor: 'pointer', padding: '4px 8px'
                                                                         }}
                                                                     >

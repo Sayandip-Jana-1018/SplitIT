@@ -117,10 +117,14 @@
   --desktop-sticky-top: calc(var(--topbar-height) + 20px);
 
   /* ── Hero surface (deep accent "card") — readable in every theme ── */
-  --hero-gradient: linear-gradient(150deg, var(--accent-400) -30%, var(--accent-500) 40%, var(--accent-600) 100%);
+  /* The bright end stays in the corner: by the card's first words it is the fill itself, which its ink is set against. */
+  --hero-gradient: linear-gradient(150deg, var(--accent-400) -55%, var(--accent-500) 16%, var(--accent-600) 100%);
   --surface-hero: var(--hero-gradient);
   --hero-text: var(--on-accent);
-  --hero-muted: color-mix(in oklab, var(--on-accent) 78%, transparent);
+  /* 92%, not less: quieter words on the card's lighter end fall under 4.5:1 in the palettes with white ink. */
+  --hero-muted: color-mix(in oklab, var(--on-accent) 92%, transparent);
+  /* Behind a chip on the card: away from the ink, so the words on it read better than on the card, not worse. */
+  --hero-wash: oklch(from var(--on-accent) calc(1 - l) 0 h / 0.14);
   --hero-subtle: color-mix(in oklab, var(--on-accent) 14%, transparent);
   --hero-border: color-mix(in oklab, var(--on-accent) 20%, transparent);
   --hero-accent: var(--on-accent);

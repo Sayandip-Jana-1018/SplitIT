@@ -1,14 +1,11 @@
-'use client';
-
-import { useRouter } from 'next/navigation';
-import { ArrowLeft, House } from 'lucide-react';
-import Button from '@/components/ui/Button';
+import type { Metadata } from 'next';
 import { AuthCard, PublicShell } from '@/components/auth/AuthKit';
+import LostActions from '@/components/auth/LostActions';
 import styles from '@/components/auth/auth.module.css';
 
-export default function NotFound() {
-    const router = useRouter();
+export const metadata: Metadata = { title: 'Page not found' };
 
+export default function NotFound() {
     return (
         <PublicShell>
             <AuthCard
@@ -16,14 +13,7 @@ export default function NotFound() {
                 title="This page wandered off"
                 subtitle="The link may be broken, or the page has moved."
             >
-                <div className={styles.actions}>
-                    <Button fullWidth size="lg" leftIcon={<House size={18} />} onClick={() => router.push('/dashboard')}>
-                        Go to Home
-                    </Button>
-                    <Button fullWidth variant="ghost" leftIcon={<ArrowLeft size={16} />} onClick={() => router.back()}>
-                        Go back
-                    </Button>
-                </div>
+                <LostActions />
             </AuthCard>
         </PublicShell>
     );

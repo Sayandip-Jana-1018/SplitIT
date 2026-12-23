@@ -524,14 +524,14 @@
     padding: 30px 22px;
     border-radius: 30px;
     background:
-        radial-gradient(75% 90% at 10% 0%, rgba(255, 255, 255, 0.26), transparent 70%),
+        radial-gradient(52% 80% at 8% 0%, rgba(255, 255, 255, 0.24), transparent 70%),
         radial-gradient(70% 80% at 100% 0%, oklch(0.74 calc(0.15 * var(--c)) calc(var(--h) + 38) / 0.55), transparent 70%),
         radial-gradient(circle at 92% 14%, transparent 0 45px, color-mix(in oklab, var(--on-accent) 14%, transparent) 45px 46.5px, transparent 46.5px 83px, color-mix(in oklab, var(--on-accent) 11%, transparent) 83px 84.5px, transparent 84.5px 121px, color-mix(in oklab, var(--on-accent) 8%, transparent) 121px 122.5px, transparent 122.5px 159px, color-mix(in oklab, var(--on-accent) 5%, transparent) 159px 160.5px, transparent 160.5px),
         var(--hero-gradient);
     box-shadow: 0 18px 40px -14px rgba(var(--accent-500-rgb), 0.55);
     --fg-primary: var(--on-accent);
-    --fg-secondary: color-mix(in oklab, var(--on-accent) 80%, transparent);
-    --surface-secondary: color-mix(in oklab, var(--on-accent) 14%, transparent);
+    --fg-secondary: var(--hero-muted);
+    --surface-secondary: var(--hero-wash);
     color: var(--on-accent);
 }
 

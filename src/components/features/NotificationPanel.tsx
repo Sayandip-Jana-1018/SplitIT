@@ -7,6 +7,7 @@ import { Bell, BellRing, Check, CheckCheck, X, Receipt, Users, ArrowRightLeft, C
 import { useRouter } from 'next/navigation';
 import { isFeatureEnabled } from '@/lib/featureFlags';
 import { IconButton } from '@/components/ui/kit';
+import { useDialogFocus } from '@/hooks/useDialogFocus';
 import { useIsClient } from '@/hooks/useMediaQuery';
 import { cn, timeAgo } from '@/lib/utils';
 import styles from './notifications.module.css';
@@ -102,14 +103,7 @@ export default function NotificationPanel() {
         return () => clearInterval(interval);
     }, [mounted, fetchNotifications]);
 
-    useEffect(() => {
-        if (!open) return;
-        const onKey = (event: KeyboardEvent) => {
-            if (event.key === 'Escape') setOpen(false);
-        };
-        window.addEventListener('keydown', onKey);
-        return () => window.removeEventListener('keydown', onKey);
-    }, [open]);
+    const panelRef = useDialogFocus(open && mounted, () => setOpen(false));
 
     const markAllRead = async () => {
         try {
@@ -217,7 +211,7 @@ export default function NotificationPanel() {
                         </div>
                     )}
                 </div>
-                {!notif.read && !isPendingInvite && <span className={styles.unreadDot} aria-label="Unread" />}
+                {!notif.read && !isPendingInvite && <span className={styles.unreadDot}><span className="sr-only">Unread</span></span>}
             </motion.div>
         );
     };
@@ -226,7 +220,7 @@ export default function NotificationPanel() {
         <>
             <IconButton
                 icon={unreadCount > 0 ? <BellRing size={18} /> : <Bell size={18} />}
-                label="Notifications"
+                label={unreadCount > 0 ? `Notifications, ${unreadCount} unread` : 'Notifications'}
                 badge={unreadCount > 0 ? unreadCount : undefined}
                 onClick={openPanel}
             />
@@ -244,9 +238,12 @@ export default function NotificationPanel() {
                             onClick={() => setOpen(false)}
                         >
                             <motion.section
+                                ref={panelRef}
                                 role="dialog"
                                 aria-modal="true"
                                 aria-label="Notifications"
+                                tabIndex={-1}
+                                data-focus-dialog
                                 className={styles.panel} data-glass="thick" data-glass-mode="css"
                                 initial={{ opacity: 0, y: -12, scale: 0.97 }}
                                 animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -254,7 +251,7 @@ export default function NotificationPanel() {
                                 transition={{ type: 'spring', damping: 32, stiffness: 440 }}
                                 onClick={(event) => event.stopPropagation()}
                             >
-                                <header className={styles.header}>
+                                <div className={styles.header}>
                                     <div className={styles.headerTitle}>
                                         <h2>Notifications</h2>
                                         {unreadCount > 0 && <span className={styles.count}>{unreadCount}</span>}
@@ -270,7 +267,7 @@ export default function NotificationPanel() {
                                             <X size={16} />
                                         </button>
                                     </div>
-                                </header>
+                                </div>
 
                                 <div className={styles.list}>
                                     {notifications.length === 0 ? (

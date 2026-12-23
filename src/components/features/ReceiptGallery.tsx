@@ -1,11 +1,12 @@
 'use client';
 
-import { useEffect, useMemo } from 'react';
+import { useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
 import { AnimatePresence, motion } from 'framer-motion';
 import { CalendarDays, ExternalLink, ReceiptText, Tag as TagIcon, User, X } from 'lucide-react';
 import { CategoryTile, getCategoryConfig } from '@/components/ui/Icons';
+import { useDialogFocus } from '@/hooks/useDialogFocus';
 import { useIsClient } from '@/hooks/useMediaQuery';
 import { formatCurrency } from '@/lib/utils';
 import styles from './receipts.module.css';
@@ -51,7 +52,7 @@ export function ReceiptGrid({ receipts, onOpen }: { receipts: ReceiptView[]; onO
         <div className={styles.days}>
             {days.map(([label, list]) => (
                 <section key={label} className={styles.day}>
-                    <h3 className={styles.dayLabel}>{label}</h3>
+                    <h2 className={styles.dayLabel}>{label}</h2>
                     <div className={styles.grid}>
                         {list.map((receipt, index) => (
                             <motion.button
@@ -98,19 +99,7 @@ export function ReceiptGridSkeleton({ count = 4 }: { count?: number }) {
 export function ReceiptViewer({ receipt, onClose }: { receipt: ReceiptView | null; onClose: () => void }) {
     const isClient = useIsClient();
 
-    useEffect(() => {
-        if (!receipt) return;
-        const handleKey = (event: KeyboardEvent) => {
-            if (event.key === 'Escape') onClose();
-        };
-        const previousOverflow = document.body.style.overflow;
-        document.body.style.overflow = 'hidden';
-        window.addEventListener('keydown', handleKey);
-        return () => {
-            document.body.style.overflow = previousOverflow;
-            window.removeEventListener('keydown', handleKey);
-        };
-    }, [receipt, onClose]);
+    const viewerRef = useDialogFocus(isClient && receipt !== null, onClose);
 
     if (!isClient) return null;
 
@@ -119,9 +108,12 @@ export function ReceiptViewer({ receipt, onClose }: { receipt: ReceiptView | nul
             {receipt && (
                 <motion.div
                     key="receipt-viewer"
+                    ref={viewerRef}
                     className={styles.viewer}
                     role="dialog"
                     aria-modal="true"
+                    tabIndex={-1}
+                    data-focus-dialog
                     aria-label={receipt.title}
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}

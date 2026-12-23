@@ -325,7 +325,7 @@
     display: grid;
     place-items: center;
     min-height: 220px;
-    color: var(--accent-500);
+    color: var(--accent-strong);
 }
 
 .spin {

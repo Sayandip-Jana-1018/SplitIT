@@ -511,10 +511,10 @@ export function Notice({
    Progress
    ═══════════════════════════════════════════════════════════════ */
 
-export function Progress({ value, tone = 'accent', className }: { value: number; tone?: 'accent' | 'success' | 'danger'; className?: string }) {
+export function Progress({ value, label, tone = 'accent', className }: Readonly<{ value: number; /** What is filling up, for a screen reader. */ label: string; tone?: 'accent' | 'success' | 'danger'; className?: string }>) {
     const pct = Math.max(0, Math.min(100, value));
     return (
-        <div className={cn(styles.progress, tone !== 'accent' && styles[`progress_${tone}`], className)} role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
+        <div className={cn(styles.progress, tone !== 'accent' && styles[`progress_${tone}`], className)} role="progressbar" aria-label={label} aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100}>
             <motion.div
                 className={styles.progressFill}
                 initial={false}

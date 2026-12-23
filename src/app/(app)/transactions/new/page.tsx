@@ -1054,7 +1054,7 @@ function QuickAddContent() {
                         ))}
                     </div>
                     <div className={styles.allocation}>
-                        <Progress value={totalPaise > 0 ? Math.min(100, (paidTotal / totalPaise) * 100) : 0} tone={paidTotal > totalPaise ? 'danger' : payersProblem === null && totalPaise > 0 ? 'success' : 'accent'} />
+                        <Progress label="Paid so far" value={totalPaise > 0 ? Math.min(100, (paidTotal / totalPaise) * 100) : 0} tone={paidTotal > totalPaise ? 'danger' : payersProblem === null && totalPaise > 0 ? 'success' : 'accent'} />
                         <span className={styles.allocationText} style={{ color: payersProblem === null && totalPaise > 0 ? 'var(--color-success)' : 'var(--fg-secondary)' }}>
                             {totalPaise === 0
                                 ? 'Type the amount first'
@@ -1234,6 +1234,7 @@ function QuickAddContent() {
                             </div>
                             <div className={styles.allocation}>
                                 <Progress
+                                    label="Shared out"
                                     value={splitType === 'percentage' ? Math.min(100, weightPlan?.total ?? 0) : weightPlan?.ok ? 100 : 0}
                                     tone={weightPlan?.ok ? 'success' : (weightPlan?.total ?? 0) > 100 ? 'danger' : 'accent'}
                                 />

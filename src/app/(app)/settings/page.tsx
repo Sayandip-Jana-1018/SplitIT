@@ -277,7 +277,7 @@ export default function SettingsPage() {
                                         onChange={uploadAvatar}
                                     />
                                 </div>
-                                <h1 className={styles.name}>{user?.name || 'Your profile'}</h1>
+                                <h2 className={styles.name}>{user?.name || 'Your profile'}</h2>
                                 {user?.email && <p className={styles.email}>{user.email}</p>}
                                 <div className={styles.profileMeta}>
                                     {memberSince && <Tag>Since {memberSince}</Tag>}

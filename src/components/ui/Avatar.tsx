@@ -17,6 +17,7 @@ interface AvatarProps {
 
 const AVATAR_DEPTHS = [0.38, 0.44, 0.5, 0.56];
 
+/** A face or initials. The name is always written beside it, so a screen reader skips the picture. */
 export default function Avatar({ name, image, size = 'md', ring, className, style }: AvatarProps) {
     const [failedSrc, setFailedSrc] = useState<string | null>(null);
     const showImage = Boolean(image) && failedSrc !== image;
@@ -29,12 +30,13 @@ export default function Avatar({ name, image, size = 'md', ring, className, styl
             className={cn(styles.avatar, styles[size], ring && styles.ring, className)}
             style={showImage ? style : { background: fallbackBackground, ...style }}
             title={name}
+            aria-hidden="true"
         >
             {showImage ? (
                 /* eslint-disable-next-line @next/next/no-img-element */
                 <img
                     src={image as string}
-                    alt={name}
+                    alt=""
                     className={styles.image}
                     onError={() => setFailedSrc(image ?? null)}
                     referrerPolicy="no-referrer"

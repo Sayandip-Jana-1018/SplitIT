@@ -41,8 +41,8 @@
     /* ── Text ── */
     --fg-primary: oklch(0.2 calc(0.05 * var(--c)) var(--h));
     --fg-secondary: oklch(0.28 calc(0.05 * var(--c)) var(--h) / 0.9);
-    --fg-tertiary: oklch(0.34 calc(0.05 * var(--c)) var(--h) / 0.82);
-    --fg-muted: oklch(0.38 calc(0.05 * var(--c)) var(--h) / 0.76);
+    --fg-tertiary: oklch(0.29 calc(0.05 * var(--c)) var(--h) / 0.9);
+    --fg-muted: oklch(0.31 calc(0.05 * var(--c)) var(--h) / 0.88);
     --fg-inverse: #ffffff;
     --fg-primary-rgb: 30, 24, 54;
 

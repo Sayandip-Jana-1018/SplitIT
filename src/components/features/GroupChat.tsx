@@ -429,7 +429,7 @@ export default function GroupChat({ groupId, currentUserId, members, balances, o
                                                 <div style={{
                                                     fontSize: 11,
                                                     fontWeight: 700,
-                                                    color: 'var(--accent-500)',
+                                                    color: 'var(--accent-strong)',
                                                     marginBottom: 3,
                                                     marginLeft: 4,
                                                 }}>
@@ -453,6 +453,7 @@ export default function GroupChat({ groupId, currentUserId, members, balances, o
                                                     : '0 1px 4px rgba(0,0,0,0.04)',
                                                 border: isOwn ? 'none' : '1px solid var(--border-primary)',
                                             }}>
+                                                {(isOwn || !showAvatar) && <span className="sr-only">{isOwn ? 'You' : msg.sender.name}: </span>}
                                                 {msg.content}
                                             </div>
                                             {/* Timestamp — shown for last message in group */}
@@ -464,7 +465,6 @@ export default function GroupChat({ groupId, currentUserId, members, balances, o
                                                     textAlign: isOwn ? 'right' : 'left',
                                                     paddingLeft: isOwn ? 0 : 4,
                                                     paddingRight: isOwn ? 4 : 0,
-                                                    opacity: 0.7,
                                                 }}>
                                                     {timeAgo(msg.createdAt)}
                                                 </div>
@@ -637,6 +637,7 @@ export default function GroupChat({ groupId, currentUserId, members, balances, o
                         onChange={(e) => setInput(e.target.value)}
                         onKeyDown={handleKeyDown}
                         placeholder="Type a message…"
+                        aria-label="Message"
                         disabled={sending}
                         onFocus={() => setInputFocused(true)}
                         onBlur={() => setInputFocused(false)}
@@ -654,6 +655,8 @@ export default function GroupChat({ groupId, currentUserId, members, balances, o
 
                 {/* Send button */}
                 <motion.button
+                    type="button"
+                    aria-label="Send message"
                     onClick={() => sendMessage(input)}
                     disabled={!input.trim() || sending}
                     whileTap={{ scale: 0.88 }}

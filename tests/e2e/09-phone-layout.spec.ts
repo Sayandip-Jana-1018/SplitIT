@@ -95,7 +95,7 @@ async function faults(page: Page) {
                 if (over) break;
             }
         }
-        const title = document.querySelector('header h1')?.getBoundingClientRect();
+        const title = document.querySelector('header [class$="headerTitle"]')?.getBoundingClientRect();
         const under = title && title.width > 0
             ? [...document.querySelectorAll('header button')].filter((el) => {
                 const box = el.getBoundingClientRect();

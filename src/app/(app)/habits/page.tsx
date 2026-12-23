@@ -170,7 +170,7 @@ function Standing({ habits, progress, change, saving, onOff }: Readonly<{ habits
                                     wrap
                                     leading={<KindTile kind={quest.kind} icons={QUEST_ICONS} />}
                                     title={quest.title}
-                                    meta={<Bar value={(quest.have / quest.need) * 100} className={styles.questBar} />}
+                                    meta={<Bar label={quest.title} value={(quest.have / quest.need) * 100} className={styles.questBar} />}
                                     trailing={quest.have >= quest.need
                                         ? <span className={cn(styles.count, styles.done)}><Check size={15} strokeWidth={2.6} aria-hidden="true" /> Done</span>
                                         : <span className={styles.count}>{questLine(quest)}</span>}

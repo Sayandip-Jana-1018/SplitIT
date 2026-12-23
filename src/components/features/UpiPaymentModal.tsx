@@ -237,7 +237,7 @@ function UpiFlow({ amount, payeeName, settlementId, payeeUpiId: knownUpiId, onCl
                         {showQr && upiUrl && (
                             <div className={styles.qr}>
                                 <div className={styles.qrCard}>
-                                    <QRCodeSVG value={upiUrl} size={176} level="M" bgColor="#ffffff" fgColor="#0d0f14" />
+                                    <QRCodeSVG title="QR code to pay in any UPI app" value={upiUrl} size={176} level="M" bgColor="#ffffff" fgColor="#0d0f14" />
                                 </div>
                                 <span className={styles.hint}><Smartphone size={12} />Scan with any UPI app</span>
                             </div>

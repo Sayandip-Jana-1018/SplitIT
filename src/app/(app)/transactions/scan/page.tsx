@@ -23,6 +23,7 @@ import { PaymentTag } from '@/components/ui/Icons';
 import { IconTile, ListGroup, ListRow, Notice, Progress, Segmented, Spinner, Tag } from '@/components/ui/kit';
 import { useToast } from '@/components/ui/Toast';
 import SplitByItems from '@/components/features/SplitByItems';
+import { useDialogFocus } from '@/hooks/useDialogFocus';
 import { useIsClient, useMediaQuery } from '@/hooks/useMediaQuery';
 import { readOnDevice, readWithAi } from '@/lib/billScan';
 import type { ReceiptScan } from '@/lib/contract/v1';
@@ -242,6 +243,7 @@ function ScanReceipt() {
         stopStream();
         setCameraOpen(false);
     };
+    const cameraRef = useDialogFocus(cameraOpen, closeCamera);
 
     const captureFrame = () => {
         const video = videoRef.current;
@@ -430,7 +432,7 @@ function ScanReceipt() {
                             </p>
                             {readingBy === 'device' ? (
                                 <>
-                                    <div className={styles.progressWrap}><Progress value={progress} /></div>
+                                    <div className={styles.progressWrap}><Progress label="Reading the receipt" value={progress} /></div>
                                     <span className={styles.scanPct}>{progress}%</span>
                                 </>
                             ) : (
@@ -601,6 +603,9 @@ function ScanReceipt() {
                     {cameraOpen && (
                         <motion.div
                             key="camera"
+                            ref={cameraRef}
+                            tabIndex={-1}
+                            data-focus-dialog
                             className={styles.camera}
                             initial={{ opacity: 0 }}
                             animate={{ opacity: 1 }}

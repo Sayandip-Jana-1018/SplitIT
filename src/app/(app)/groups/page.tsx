@@ -356,7 +356,7 @@ function GroupsContent() {
                             </div>
 
                             <div className={styles.qr}>
-                                <QRCodeSVG value={createdGroup.inviteLink} size={148} level="M" bgColor="#ffffff" fgColor="#0d0f14" />
+                                <QRCodeSVG title="QR code to join this group" value={createdGroup.inviteLink} size={148} level="M" bgColor="#ffffff" fgColor="#0d0f14" />
                             </div>
 
                             <div className={styles.linkBox}>

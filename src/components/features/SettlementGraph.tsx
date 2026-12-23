@@ -443,7 +443,7 @@ export default function SettlementGraph({
                 }}
             >
                 <div style={{ ...topChipStyle, color: 'var(--fg-secondary)', fontSize: 11, fontWeight: 700 }}>
-                    <span style={{ color: 'var(--accent-500)' }}>{settlements.length} transfers</span>
+                    <span style={{ color: 'var(--accent-strong)' }}>{settlements.length} {settlements.length === 1 ? 'transfer' : 'transfers'}</span>
                 </div>
 
                 <div style={{ ...topChipStyle, color: 'var(--fg-secondary)', fontSize: 11, fontWeight: 700 }}>
@@ -757,7 +757,7 @@ export default function SettlementGraph({
                             justifyContent: 'center',
                             fontSize: 12.5,
                             fontWeight: 800,
-                            color: 'var(--accent-500)',
+                            color: 'var(--accent-strong)',
                             fontFamily: 'var(--font-display)',
                             pointerEvents: 'none',
                             zIndex: 26,

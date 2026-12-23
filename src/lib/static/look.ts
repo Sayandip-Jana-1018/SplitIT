@@ -75,8 +75,8 @@ export function staticNeutrals(paletteId: PaletteId, mode: StaticMode): StaticNe
         muted: tone('muted'),
         border: dark ? 'rgba(255,255,255,0.08)' : withAlpha(fg, 0.08),
         borderStrong: dark ? 'rgba(255,255,255,0.15)' : withAlpha(fg, 0.16),
-        moneyIn: dark ? '#3DD68C' : '#0E7A45',
-        moneyOut: dark ? '#FF7A85' : '#C2364A',
+        moneyIn: dark ? '#3DD68C' : '#0B6B3B',
+        moneyOut: dark ? '#FF7A85' : '#B52B40',
         danger: dark ? '#FF6B7D' : '#C8102E',
     };
 }

@@ -44,9 +44,9 @@ html[data-engine='static'][data-theme='light'] {
     --border-subtle: oklch(0.21 calc(0.03 * var(--c)) var(--h) / 0.07);
     --border-strong: oklch(0.21 calc(0.03 * var(--c)) var(--h) / 0.18);
 
-    --color-success: #0E7A45;
-    --money-in: #0E7A45;
-    --money-out: #C2364A;
+    --color-success: #0B6B3B;
+    --money-in: #0B6B3B;
+    --money-out: #B52B40;
     --color-error: #C8102E;
 
     --scrollbar-thumb: oklch(0.21 calc(0.03 * var(--c)) var(--h) / 0.18);
@@ -138,7 +138,7 @@ html[data-engine='static'] {
     --shadow-glow: 0 10px 24px -8px rgba(var(--accent-500-rgb), 0.5);
     --shadow-glow-sm: 0 6px 16px -6px rgba(var(--accent-500-rgb), 0.45);
     --shadow-glow-lg: 0 18px 40px -10px rgba(var(--accent-500-rgb), 0.55);
-    --hero-gradient: linear-gradient(150deg, var(--accent-400) -10%, var(--accent-500) 55%, var(--accent-600) 100%);
+    --hero-gradient: linear-gradient(150deg, var(--accent-400) -35%, var(--accent-500) 18%, var(--accent-600) 100%);
 
     --glass-bg: var(--surface-card);
     --glass-bg-strong: var(--surface-card);

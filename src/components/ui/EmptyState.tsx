@@ -110,7 +110,7 @@ export default function EmptyState({
                 {icon || <Inbox size={compact ? 22 : 26} />}
             </motion.div>
 
-            <h3 style={{
+            <h2 style={{
                 position: 'relative',
                 fontSize: compact ? 15 : 16,
                 fontWeight: 700,
@@ -118,7 +118,7 @@ export default function EmptyState({
                 color: 'var(--fg-primary)',
             }}>
                 {title}
-            </h3>
+            </h2>
 
             <p style={{
                 position: 'relative',

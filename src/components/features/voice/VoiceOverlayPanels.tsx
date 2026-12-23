@@ -91,7 +91,7 @@ export function ListeningPanel({ finalText, interimText, onDone }: ListeningPane
                     animate={{ opacity: [0.4, 1, 0.4] }}
                     transition={{ duration: 2.5, repeat: Infinity }}
                     style={{
-                        color: 'var(--accent-400)', fontSize: 13,
+                        color: 'var(--accent-strong)', fontSize: 13,
                         fontWeight: 700, letterSpacing: '0.15em',
                         textTransform: 'uppercase',
                         marginBottom: 6,
@@ -434,7 +434,7 @@ export function ResultPanel({ result, members, onRetry, onAccept }: ResultPanelP
                                 </span>
                                 {m.amount && m.amount > 0 && (
                                     <span style={{
-                                        color: 'var(--accent-500)', fontSize: 15, fontWeight: 700,
+                                        color: 'var(--accent-strong)', fontSize: 15, fontWeight: 700,
                                         fontFeatureSettings: "'tnum'",
                                     }}>
                                         {formatCurrency(toPaise(m.amount))}

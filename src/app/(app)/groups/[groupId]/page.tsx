@@ -813,7 +813,7 @@ export default function GroupDetailPage() {
                         <>
                             {inviteLink && (
                                 <div className={styles.qr}>
-                                    <QRCodeSVG value={inviteLink} size={156} level="M" bgColor="#ffffff" fgColor="#0d0f14" />
+                                    <QRCodeSVG title="QR code to join this group" value={inviteLink} size={156} level="M" bgColor="#ffffff" fgColor="#0d0f14" />
                                 </div>
                             )}
                             <div className={styles.linkBox}>

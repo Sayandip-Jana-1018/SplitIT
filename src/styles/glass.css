@@ -86,6 +86,14 @@ body {
     background: var(--glass-bg);
 }
 
+/* A field on glass shows its box's outline while it is typed in: its border and shadow belong to the glass. */
+[data-glass]:has(> input:focus, > textarea:focus),
+input[data-glass]:focus,
+textarea[data-glass]:focus {
+    outline: 2px solid var(--accent-500);
+    outline-offset: 1px;
+}
+
 [data-glass-mode='css'] {
     background: var(--glass-bg);
     -webkit-backdrop-filter: blur(24px) saturate(190%);
@@ -183,12 +191,12 @@ html[data-glass-all-blur] [data-glass]:not([data-glass='accent']) {
 
 /* Accent is the one surface every kind of glass keeps, and it is what the words on it are set against. */
 html [data-glass='accent'] {
-    background: oklch(var(--fill-l) calc(0.2 * var(--c)) var(--h) / 0.86);
+    background: oklch(var(--fill-l) calc(0.2 * var(--c)) var(--h) / 0.96);
     color: var(--on-accent);
     --fg-primary: var(--on-accent);
-    --fg-secondary: color-mix(in oklab, var(--on-accent) 86%, transparent);
-    --fg-tertiary: color-mix(in oklab, var(--on-accent) 76%, transparent);
-    --fg-muted: color-mix(in oklab, var(--on-accent) 70%, transparent);
+    --fg-secondary: color-mix(in oklab, var(--on-accent) 94%, transparent);
+    --fg-tertiary: color-mix(in oklab, var(--on-accent) 92%, transparent);
+    --fg-muted: color-mix(in oklab, var(--on-accent) 90%, transparent);
     --accent-strong: var(--on-accent);
     --money-in: var(--on-accent);
     --money-out: var(--on-accent);

@@ -17,6 +17,7 @@ import {
     Zap,
 } from 'lucide-react';
 import { isFeatureEnabled } from '@/lib/featureFlags';
+import { useDialogFocus } from '@/hooks/useDialogFocus';
 import { useIsClient, useMediaQuery } from '@/hooks/useMediaQuery';
 import { cn } from '@/lib/utils';
 import styles from './assistant.module.css';
@@ -100,21 +101,8 @@ export default function AIChatPanel({
         endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
     }, [messages, loading]);
 
-    useEffect(() => {
-        if (!open) return;
-        const previousOverflow = document.body.style.overflow;
-        document.body.style.overflow = 'hidden';
-        const focusTimer = isSheet ? 0 : window.setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 240);
-        const onKey = (event: KeyboardEvent) => {
-            if (event.key === 'Escape') close();
-        };
-        window.addEventListener('keydown', onKey);
-        return () => {
-            document.body.style.overflow = previousOverflow;
-            window.clearTimeout(focusTimer);
-            window.removeEventListener('keydown', onKey);
-        };
-    }, [open, close, isSheet]);
+    // On a phone the question box waits for a tap, so the keyboard doesn't cover the sheet.
+    const panelRef = useDialogFocus(open && mounted, close, isSheet ? undefined : inputRef);
 
     const sendMessage = useCallback(async (text: string) => {
         const trimmed = text.trim();
@@ -172,9 +160,12 @@ export default function AIChatPanel({
                     onClick={close}
                 >
                     <motion.section
+                        ref={panelRef}
                         role="dialog"
                         aria-modal="true"
                         aria-label="SplitIT AI assistant"
+                        tabIndex={-1}
+                        data-focus-dialog
                         className={cn(styles.panel, isSheet ? styles.panelSheet : styles.panelFloating)} data-glass="thick" data-glass-mode="css"
                         initial={isSheet ? { y: '100%' } : { opacity: 0, y: 24, scale: 0.97 }}
                         animate={isSheet ? { y: 0 } : { opacity: 1, y: 0, scale: 1 }}
@@ -194,7 +185,7 @@ export default function AIChatPanel({
                             </div>
                         )}
 
-                        <header className={styles.header} onPointerDown={startDrag}>
+                        <div className={styles.header} onPointerDown={startDrag}>
                             <span className={styles.botMark}><Sparkles size={18} /></span>
                             <div className={styles.headerText}>
                                 <h2 className={styles.title}>SplitIT AI</h2>
@@ -211,7 +202,7 @@ export default function AIChatPanel({
                             <button type="button" className={styles.headerBtn} onClick={close} aria-label="Close assistant">
                                 <X size={17} />
                             </button>
-                        </header>
+                        </div>
 
                         <div className={styles.body}>
                             {!hasMessages ? (
@@ -247,7 +238,7 @@ export default function AIChatPanel({
                                     </div>
                                 </div>
                             ) : (
-                                <div className={styles.thread}>
+                                <div className={styles.thread} role="log" aria-label="Conversation">
                                     {messages.map((message) => (
                                         <motion.div
                                             key={message.id}
@@ -270,7 +261,8 @@ export default function AIChatPanel({
                                         <div className={cn(styles.message, styles.messageBot)}>
                                             <span className={styles.msgAvatar}><Bot size={14} /></span>
                                             <div className={styles.bubble}>
-                                                <span className={styles.typing} aria-label="Assistant is typing">
+                                                <span className={styles.typing}>
+                                                    <span className="sr-only">SplitIT AI is typing</span>
                                                     {[0, 1, 2].map((dot) => (
                                                         <motion.span
                                                             key={dot}

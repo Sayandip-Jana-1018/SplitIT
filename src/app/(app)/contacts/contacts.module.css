@@ -87,7 +87,7 @@
     display: grid;
     place-items: center;
     padding: 36px 0;
-    color: var(--accent-500);
+    color: var(--accent-strong);
 }
 
 .shareGrid {

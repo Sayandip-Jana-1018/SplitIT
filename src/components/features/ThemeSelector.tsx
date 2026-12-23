@@ -111,7 +111,7 @@ export function AppearanceControls() {
     return (
         <div className={styles.stack}>
             <section className={styles.block}>
-                <h4 className={styles.stackLabel}>Look</h4>
+                <h3 className={styles.stackLabel}>Look</h3>
                 <div className={styles.engineRow} role="radiogroup" aria-label="Look">
                     {ENGINES.map((option) => {
                         const chosen = option.id === engine;
@@ -132,7 +132,7 @@ export function AppearanceControls() {
             </section>
 
             <section className={styles.block}>
-                <h4 className={styles.stackLabel}>Mode</h4>
+                <h3 className={styles.stackLabel}>Mode</h3>
                 <div className={styles.modeRow}>
                     <ThemeModeSwitch />
                 </div>
@@ -140,14 +140,14 @@ export function AppearanceControls() {
 
             {solid ? null : (
                 <section className={styles.block}>
-                    <h4 className={styles.stackLabel}>Kind of glass</h4>
+                    <h3 className={styles.stackLabel}>Kind of glass</h3>
                     <GlassPicker />
                     <p className={styles.stackHint}>{GLASS_LABELS[glass].hint}</p>
                 </section>
             )}
 
             <section className={styles.block}>
-                <h4 className={styles.stackLabel}>Your colour</h4>
+                <h3 className={styles.stackLabel}>Your colour</h3>
                 <div className={styles.paletteCard} data-glass="reg">
                     <PalettePicker value={palette} onChange={setPalette} />
                 </div>

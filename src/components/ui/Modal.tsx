@@ -96,7 +96,7 @@ export default function Modal({
                         {(title || showCloseButton) && (
                             <div className={styles.header} onPointerDown={startDrag}>
                                 <span className={styles.headerSpacer} />
-                                {title ? <h3 id={titleId} className={styles.title}>{title}</h3> : <span />}
+                                {title ? <h2 id={titleId} className={styles.title}>{title}</h2> : <span />}
                                 {showCloseButton ? (
                                     <button type="button" className={styles.closeBtn} onClick={onClose} aria-label="Close">
                                         <X size={17} />

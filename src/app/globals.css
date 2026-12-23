@@ -28,6 +28,9 @@ html {
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
     scroll-behavior: smooth;
+    /* What Tab moves to stops clear of the header and of whatever floats at the bottom. */
+    scroll-padding-top: calc(env(safe-area-inset-top, 0px) + var(--header-height) + 12px);
+    scroll-padding-bottom: var(--dock-clearance);
     min-height: 100%;
     /* clip (not hidden) so sticky headers keep working */
     overflow-x: clip;

@@ -91,6 +91,8 @@ interface RouteMeta {
     composer?: boolean;
     /** Desktop has no header bar: the page's own heading. Null when the page brings one. */
     heading?: DesktopHeading | null;
+    /** The page has its own h1 on a phone too, so the header's title is only a label. */
+    ownHeading?: boolean;
 }
 
 /** Header title + back behaviour for every route. `back: 'history'` = browser back. */
@@ -147,10 +149,10 @@ function getRouteMeta(pathname: string): RouteMeta {
                 heading: { title: 'Receipts', subtitle: 'Every scanned bill for this group', backLabel: 'Group' },
             };
         }
-        return { title: 'Group', back: '/groups', heading: { backLabel: 'All groups' } };
+        return { title: 'Group', back: '/groups', heading: { backLabel: 'All groups' }, ownHeading: true };
     }
 
-    if (pathname.startsWith('/groups')) return { title: 'Groups', heading: null };
+    if (pathname.startsWith('/groups')) return { title: 'Groups', heading: null, ownHeading: true };
     if (pathname.startsWith('/settlements')) {
         return { title: 'Settle up', heading: { title: 'Settle up', subtitle: 'The fewest payments that square everyone up' } };
     }
@@ -253,6 +255,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
     const meta = useMemo(() => getRouteMeta(pathname), [pathname]);
     const isPrintRoute = pathname.endsWith('/journey/print');
     const showChrome = !isPrintRoute;
+    const HeaderTitle = meta.ownHeading ? 'p' : 'h1';
     const showDock = showChrome && !meta.composer;
     const dockHidden = keyboardOpen && coarsePointer;
 
@@ -403,7 +406,7 @@ export default function AppLayout({ children }: { children: React.ReactNode }) {
                                     {meta.brand ? (
                                         <BrandMark size={28} />
                                     ) : (
-                                        <h1 className={styles.headerTitle}>{meta.title}</h1>
+                                        <HeaderTitle className={styles.headerTitle}>{meta.title}</HeaderTitle>
                                     )}
                                 </motion.div>
                             </div>
