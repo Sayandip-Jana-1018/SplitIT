@@ -20,7 +20,7 @@ import type { BrowserReport } from './browser';
  */
 
 /** Sentry's public client key, made to be seen: all it allows is sending a report. */
-const DSN = '';
+const DSN = 'https://6648178695319b28c4db321c1c3da926@o4511078216564736.ingest.us.sentry.io/4512649081257984';
 
 const SAME_AGAIN_MS = 10 * 60_000;
 /** Of 5,000 a month on the free plan. When the database is down every request fails, in every process. */
