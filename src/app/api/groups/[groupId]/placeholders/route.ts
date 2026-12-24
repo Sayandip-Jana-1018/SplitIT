@@ -18,7 +18,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ gro
         if (!parsed.success) return NextResponse.json({ error: parsed.error.issues[0]?.message ?? 'Give them a name' }, { status: 400 });
 
         const { groupId } = await params;
-        const added = await addPlaceholder(user, groupId, parsed.data.name);
+        const added = await addPlaceholder(user, groupId, parsed.data.name, parsed.data.clientId);
         if (!added.ok) return NextResponse.json({ error: added.error, code: added.code }, { status: added.status });
         return NextResponse.json({ userId: added.value.userId, name: added.value.name, url: claimUrl(new URL(request.url).origin, added.value.claimToken) }, { status: 201 });
     } catch (error) {

@@ -127,7 +127,8 @@ export async function transitionSettlement(params: {
             );
         }
         if (!rule.from.includes(before.status)) {
-            throw new TransitionRefused(refusalFor(before.status, params.action), 409);
+            // `already`: it is where this move would take it, so a move sent twice was done the first time.
+            throw new TransitionRefused(refusalFor(before.status, params.action), 409, before.status === rule.to ? 'already' : undefined);
         }
         params.guard?.(before);
 
@@ -150,7 +151,7 @@ export async function transitionSettlement(params: {
             data: { status: rule.to, ...paidAtAfter(params.action, before, new Date()), ...params.data },
         });
         if (written.count !== 1) {
-            throw new TransitionRefused('This payment changed at the same moment. Refresh and try again.', 409);
+            throw new TransitionRefused('This payment changed at the same moment. Refresh and try again.', 409, 'retry');
         }
 
         const after = await tx.settlement.findUniqueOrThrow({ where: { id: before.id }, include: settlementInclude });
@@ -164,7 +165,7 @@ export async function transitionSettlement(params: {
             : await prisma.$transaction(run);
     } catch (error) {
         if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034') {
-            throw new TransitionRefused('This group changed at the same moment. Please try again.', 409);
+            throw new TransitionRefused('This group changed at the same moment. Please try again.', 409, 'retry');
         }
         throw error;
     }

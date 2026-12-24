@@ -1,6 +1,7 @@
 import { Prisma } from '@prisma/client';
 import { createAuditLog } from '@/lib/auditLog';
 import { prisma } from '@/lib/db';
+import { keyedId } from '@/lib/keyedId';
 import { inviteExpiresAt, inviteIsLive, newInviteCode, replaceInviteCode } from '@/lib/groupInvite';
 import { balanceOf, isLedgerSettled, loadGroupLedger, pendingSettlementsOf } from '@/lib/ledger';
 import { pushToPhones } from '@/lib/notifications';
@@ -15,19 +16,38 @@ import { formatCurrency } from '@/lib/utils';
 
 export type GroupOutcome<T> = { ok: true; value: T } | { ok: false; status: number; error: string; code: string };
 
-/** A new group, with you as its admin and a first trip, so expenses can go in at once. */
-export async function createGroup(userId: string, input: { name: string; emoji: string }) {
-    const group = await prisma.group.create({
+/**
+ * A new group, with `userId` as its admin and a first trip, so expenses can go in at once.
+ * `clientId` is the asker's key for it: asked again after a lost answer, or twice at the same
+ * moment, the group already made is the answer.
+ */
+export async function createGroup(userId: string, input: { name: string; emoji: string; clientId?: string }) {
+    // Your own membership: the invite link says who sent it by this (src/lib/joinLink.ts).
+    const include = { members: { select: { id: true, userId: true } } } as const;
+    const id = input.clientId ? keyedId(userId, input.clientId) : undefined;
+    const sameOne = async () => (id ? prisma.group.findFirst({ where: { id, deletedAt: null }, include }) : null);
+    const before = await sameOne();
+    if (before) return before;
+
+    const making = prisma.group.create({
         data: {
+            ...(id ? { id } : {}),
             name: input.name,
             emoji: input.emoji,
             ownerId: userId,
             members: { create: { userId, role: 'admin' } },
             trips: { create: { title: input.name, isActive: true, currency: 'INR' } },
         },
-        // Your own membership: the invite link says who sent it by this (src/lib/joinLink.ts).
-        include: { members: { select: { id: true, userId: true } } },
+        include,
     });
+    let group: Awaited<typeof making>;
+    try {
+        group = await making;
+    } catch (error) {
+        const winner = error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002' ? await sameOne() : null;
+        if (winner) return winner;
+        throw error;
+    }
     await createAuditLog({
         userId,
         action: 'create',

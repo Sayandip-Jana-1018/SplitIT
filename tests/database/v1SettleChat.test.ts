@@ -141,3 +141,42 @@ describe('group chat', () => {
         expect(ErrorBody.parse(await reminder.json()).code).toBe('bad_target');
     });
 });
+
+describe('the same request twice, by the phone’s own key', () => {
+    const say = async (user: Who, groupId: string, body: object) => messagesRoute.POST(post(`/api/v1/groups/${groupId}/messages`, await headersFor(user), body), { params: Promise.resolve({ groupId }) });
+
+    it('two at the same moment make one payment, and later it is found wherever it has got to', async () => {
+        const { alice, bob, group } = await dinnerOwed();
+        const body = { clientId: randomUUID(), groupId: group.id, toUserId: alice.id, amount: 100 };
+        const answers = await Promise.all([ask(bob, body), ask(bob, body), ask(bob, body)]);
+        const ids = await Promise.all(answers.filter((answer) => answer.ok).map(async (answer) => SettlementSaved.parse(await answer.json()).settlement.id));
+        expect(new Set(ids).size).toBe(1);
+        expect(await prisma.settlement.count()).toBe(1);
+
+        await prisma.settlement.updateMany({ data: { status: 'completed', createdAt: new Date(Date.now() - 10 * 60_000) } });
+        expect(SettlementSaved.parse(await (await ask(bob, body)).json())).toMatchObject({ reused: true, settlement: { id: ids[0], status: 'completed' } });
+        // Without a key, as an older app asks, it is a new payment.
+        expect((await ask(bob, { ...body, clientId: undefined })).status).toBe(201);
+        expect(await prisma.settlement.count()).toBe(2);
+    });
+
+    it('somebody else’s key opens nothing of yours', async () => {
+        const { alice, bob, carol, group } = await dinnerOwed();
+        const clientId = randomUUID();
+        await ask(bob, { clientId, groupId: group.id, toUserId: alice.id, amount: 100 });
+        const hers = SettlementSaved.parse(await (await ask(carol, { clientId, groupId: group.id, toUserId: alice.id, amount: 100 })).json());
+        expect(hers).toMatchObject({ reused: false, settlement: { fromId: carol.id } });
+    });
+
+    it('a message and its reminder go out once, even past the limit on how fast you may write', async () => {
+        const { alice, bob, group } = await dinnerOwed();
+        const reminder = { clientId: randomUUID(), content: 'Please settle up', type: 'payment_reminder', targetUserId: bob.id };
+        const both = await Promise.all([say(alice, group.id, reminder), say(alice, group.id, reminder)]);
+        const ids = await Promise.all(both.map(async (answer) => MessageSent.parse(await answer.json()).message.id));
+        expect(ids[0]).toBe(ids[1]);
+        for (let n = 0; n < 6; n++) await say(alice, group.id, { clientId: randomUUID(), content: `Message ${n}` });
+        expect((await say(alice, group.id, reminder)).ok).toBe(true);
+        expect(await prisma.groupMessage.count({ where: { type: 'payment_reminder' } })).toBe(1);
+        expect(await prisma.notification.count({ where: { userId: bob.id, type: { contains: 'remind' } } })).toBe(1);
+    });
+});

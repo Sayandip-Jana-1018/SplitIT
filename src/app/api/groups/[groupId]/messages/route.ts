@@ -2,6 +2,8 @@ import { NextResponse } from 'next/server';
 import { z } from 'zod';
 import { prisma } from '@/lib/db';
 import { auth } from '@/lib/auth';
+import { IDEMPOTENCY_KEY_PATTERN } from '@/lib/idempotency';
+import { keyedId } from '@/lib/keyedId';
 import { logger } from '@/lib/logger';
 import { ChatRefused, listGroupMessages, sendGroupMessage } from '@/lib/services/groupChat';
 
@@ -9,6 +11,8 @@ const SendMessageSchema = z.object({
     content: z.string().trim().min(1).max(1_000),
     type: z.enum(['text', 'payment_reminder']).default('text'),
     targetUserId: z.string().min(1).max(64).optional(),
+    /** The browser's key for this message: sent again under it, the one already posted is answered. */
+    clientId: z.string().regex(IDEMPOTENCY_KEY_PATTERN).optional(),
 });
 
 // GET /api/groups/:groupId/messages — Fetch paginated group messages
@@ -64,13 +68,13 @@ export async function POST(
                 { status: 400 }
             );
         }
-        const { content, type, targetUserId } = parsed.data;
+        const { content, type, targetUserId, clientId } = parsed.data;
 
         const user = await prisma.user.findUnique({ where: { email: session.user.email } });
         if (!user) return NextResponse.json({ error: 'User not found' }, { status: 404 });
 
         try {
-            const message = await sendGroupMessage(user, groupId, { content, type, targetUserId });
+            const message = await sendGroupMessage(user, groupId, { ...(clientId ? { id: keyedId(user.id, clientId) } : {}), content, type, targetUserId });
             return NextResponse.json({ message });
         } catch (error) {
             if (error instanceof ChatRefused) return NextResponse.json({ error: error.message }, { status: error.status });

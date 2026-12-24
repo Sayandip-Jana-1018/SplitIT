@@ -43,6 +43,23 @@ describe('making a group from the phone', () => {
         expect(synced.changed.find((group) => group.id === groupId)).toMatchObject({ name: 'Hampi', emoji: '🏛️' });
     });
 
+    it('makes one group when the first try’s answer was lost, and another for a new key or a person of the same key', async () => {
+        const [asha, ravi] = [await person('Asha'), await person('Ravi')];
+        const ask = async (user: { id: string }, clientId: string) =>
+            GroupMade.parse(await (await groupsRoute.POST(await post(user, '/api/v1/groups', { name: 'Hampi', clientId }))).json()).groupId;
+        const first = await ask(asha, 'group-key-000000001');
+        expect(await ask(asha, 'group-key-000000001')).toBe(first);
+        expect(await ask(asha, 'group-key-000000002')).not.toBe(first);
+        expect(await ask(ravi, 'group-key-000000001')).not.toBe(first);
+        expect(await prisma.group.count()).toBe(3);
+        expect(await prisma.groupMember.count({ where: { groupId: first } })).toBe(1);
+
+        // Asked five times at the same moment, all get the one group.
+        const together = await Promise.all(Array.from({ length: 5 }, () => ask(asha, 'group-key-000000003')));
+        expect(new Set(together).size).toBe(1);
+        expect(await prisma.group.count()).toBe(4);
+    });
+
     it('refuses a group with no name', async () => {
         const asha = await person('Asha');
         const answer = await groupsRoute.POST(await post(asha, '/api/v1/groups', { name: '   ' }));

@@ -1,6 +1,8 @@
 import { randomBytes } from 'node:crypto';
+import { Prisma } from '@prisma/client';
 import { createAuditLog } from '@/lib/auditLog';
 import { prisma } from '@/lib/db';
+import { keyedId } from '@/lib/keyedId';
 import { pushToPhones } from '@/lib/notifications';
 import type { GroupOutcome } from './groups';
 import { isNewcomer, recordInviter } from './inviter';
@@ -33,18 +35,36 @@ async function memberOf(userId: string, groupId: string) {
     return prisma.groupMember.findFirst({ where: { groupId, userId, group: { deletedAt: null } }, select: { id: true } });
 }
 
-/** Adds someone by name. Any member may; the name is what the group will see until they claim it. */
-export async function addPlaceholder(actor: { id: string }, groupId: string, rawName: string): Promise<GroupOutcome<{ userId: string; name: string; claimToken: string }>> {
+/**
+ * Adds someone by name. Any member may; the name is what the group will see until they claim it.
+ * `clientId` is the asker's key for them: asked again after a lost answer, or twice at the same moment,
+ * the same friend is the answer.
+ */
+export async function addPlaceholder(actor: { id: string }, groupId: string, rawName: string, clientId?: string): Promise<GroupOutcome<{ userId: string; name: string; claimToken: string }>> {
     const name = rawName.trim().replace(/\s+/g, ' ');
     if (name.length === 0 || name.length > NAME_MAX) return { ok: false, status: 400, error: `A name of 1 to ${NAME_MAX} characters, please.`, code: 'invalid_name' };
     if (!(await memberOf(actor.id, groupId))) return { ok: false, status: 404, error: 'Group not found', code: 'not_found' };
 
+    const id = clientId ? keyedId(actor.id, clientId) : undefined;
+    const sameOne = async () => {
+        const found = id ? await prisma.user.findFirst({ where: { id, placeholder: true, memberships: { some: { groupId } } }, select: { id: true, name: true, claimToken: true } }) : null;
+        return found?.claimToken ? { ok: true as const, value: { userId: found.id, name: found.name ?? name, claimToken: found.claimToken } } : null;
+    };
+    const before = await sameOne();
+    if (before) return before;
+
     const claimToken = newClaimToken();
-    const user = await prisma.user.create({
-        data: { name, placeholder: true, claimToken, placeholderById: actor.id, memberships: { create: { groupId, role: 'member' } } },
-    });
-    await createAuditLog({ userId: actor.id, action: 'create', entityType: 'group_member', entityId: user.id, details: { groupId, name, placeholder: true } });
-    return { ok: true, value: { userId: user.id, name, claimToken } };
+    try {
+        const user = await prisma.user.create({
+            data: { ...(id ? { id } : {}), name, placeholder: true, claimToken, placeholderById: actor.id, memberships: { create: { groupId, role: 'member' } } },
+        });
+        await createAuditLog({ userId: actor.id, action: 'create', entityType: 'group_member', entityId: user.id, details: { groupId, name, placeholder: true } });
+        return { ok: true, value: { userId: user.id, name, claimToken } };
+    } catch (error) {
+        const winner = error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002' ? await sameOne() : null;
+        if (winner) return winner;
+        throw error;
+    }
 }
 
 /** A placeholder's claim link, for a member of one of their groups to send; `renew` replaces it (sent to the wrong person). */

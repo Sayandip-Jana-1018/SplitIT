@@ -101,8 +101,11 @@ export async function editPersonal(userId: string, id: string, edit: PersonalEdi
     return { ok: true, value: { expense: shape(row) } };
 }
 
-/** Gone for good: it was only ever yours, and touched no one's balance. */
+/**
+ * Gone for good: it was only ever yours, and touched no one's balance. `id` may be the clientId it
+ * was saved under: a phone that never got the answer to that save knows it by no other name.
+ */
 export async function removePersonal(userId: string, id: string): Promise<PersonalOutcome<null>> {
-    const removed = await prisma.personalExpense.deleteMany({ where: { id, userId } });
+    const removed = await prisma.personalExpense.deleteMany({ where: { userId, OR: [{ id }, { idempotencyKey: `${userId}:${id}` }] } });
     return removed.count === 0 ? NOT_FOUND : { ok: true, value: null };
 }

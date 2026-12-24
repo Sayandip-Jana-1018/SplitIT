@@ -429,6 +429,8 @@ export const GroupReceipts = z.object({ receipts: z.array(z.object({ expenseId: 
 export type GroupReceipts = z.infer<typeof GroupReceipts>;
 
 export const NewSettlement = z.object({
+    /** Made on the phone (a UUID), and the payment's key: asked again, it finds the same payment. */
+    clientId: z.string().regex(IDEMPOTENCY_KEY_PATTERN).optional(),
     groupId: z.string().max(64),
     toUserId: z.string().max(64),
     /** Set when you are the receiver, recording a payment made to you (cash, say). */
@@ -492,6 +494,8 @@ export const MessagePage = z.object({ messages: z.array(ChatMessage), nextCursor
 export type MessagePage = z.infer<typeof MessagePage>;
 
 export const NewMessage = z.object({
+    /** Made on the phone (a UUID), and the message's key: sent again, it isn't posted twice. */
+    clientId: z.string().regex(IDEMPOTENCY_KEY_PATTERN).optional(),
     content: z.string().trim().min(1).max(1000),
     type: z.enum(['text', 'payment_reminder']).default('text'),
     /** payment_reminder: who is reminded. */
@@ -507,6 +511,8 @@ export type MessageSent = z.infer<typeof MessageSent>;
 export const NewGroup = z.object({
     name: z.string().trim().min(1, 'Give the group a name').max(50),
     emoji: z.string().min(1).max(16).default('✈️'),
+    /** The asker's key for it: asked again after a lost answer, it isn't made twice. */
+    clientId: z.string().regex(IDEMPOTENCY_KEY_PATTERN).optional(),
 });
 export type NewGroup = z.infer<typeof NewGroup>;
 
@@ -618,7 +624,11 @@ export type GroupBadges = z.infer<typeof GroupBadges>;
 // ── Friends not on SplitIT yet (Phase 6 step 1) ─────────────
 
 /** Someone added to a group by name. */
-export const NewPlaceholder = z.object({ name: z.string().trim().min(1, 'Give them a name').max(60) });
+export const NewPlaceholder = z.object({
+    name: z.string().trim().min(1, 'Give them a name').max(60),
+    /** The asker's key for them: asked again after a lost answer, they aren't added twice. */
+    clientId: z.string().regex(IDEMPOTENCY_KEY_PATTERN).optional(),
+});
 export type NewPlaceholder = z.infer<typeof NewPlaceholder>;
 
 /** Their claim link: whoever opens it and signs in becomes them. */

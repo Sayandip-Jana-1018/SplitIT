@@ -35,6 +35,22 @@ describe('placeholders', () => {
         expect(row).toMatchObject({ placeholder: true, email: null, password: null, placeholderById: alice.id });
     });
 
+    it('are added once when the first try’s answer was lost, with the same link', async () => {
+        const alice = await person('Alice');
+        const [goa, home] = [await groupOf(alice, []), await groupOf(alice, [])];
+        const ask = (groupId: string, key: string) => addPlaceholder(alice, groupId, 'Ravi', key);
+        const first = await ask(goa.group.id, 'friend-key-00000001');
+        expect(await ask(goa.group.id, 'friend-key-00000001')).toEqual(first);
+        expect(await ask(home.group.id, 'friend-key-00000002')).not.toEqual(first);
+        expect(await prisma.user.count({ where: { placeholder: true } })).toBe(2);
+
+        // Asked five times at the same moment, all get the one friend and the one link.
+        const together = await Promise.all(Array.from({ length: 5 }, () => ask(goa.group.id, 'friend-key-00000003')));
+        expect(together[0].ok).toBe(true);
+        for (const answer of together) expect(answer).toEqual(together[0]);
+        expect(await prisma.user.count({ where: { placeholder: true } })).toBe(3);
+    });
+
     it('move everything to whoever claims them, and nobody else’s balance moves', async () => {
         const [alice, bob, ravi] = [await person('Alice'), await person('Bob'), await person('Ravi')];
         const { group, trip } = await groupOf(alice, [bob]);

@@ -14,7 +14,7 @@ export async function POST(request: Request, { params }: { params: Promise<{ gro
     if (!body.ok) return body.response;
     const { groupId } = await params;
     try {
-        const added = await addPlaceholder({ id: auth.caller.userId }, groupId, body.data.name);
+        const added = await addPlaceholder({ id: auth.caller.userId }, groupId, body.data.name, body.data.clientId);
         if (!added.ok) return v1Error(added.error, added.status, added.code);
         return v1Json({ userId: added.value.userId, name: added.value.name, url: claimUrl(new URL(request.url).origin, added.value.claimToken) }, 201);
     } catch (error) {

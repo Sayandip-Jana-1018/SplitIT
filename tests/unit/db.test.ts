@@ -23,4 +23,10 @@ describe('the Prisma client', () => {
         expect(second === first).toBe(true);
         await first.$disconnect();
     });
+
+    it('gives connecting and every query a time limit, unless the address has its own', async () => {
+        const { withLimits } = await import('@/lib/db');
+        expect(withLimits('postgresql://u:p%40ss@host/db')).toBe('postgresql://u:p%40ss@host/db?connect_timeout=10&socket_timeout=10');
+        expect(withLimits('postgresql://u:p@host/db?sslmode=require&connect_timeout=15')).toBe('postgresql://u:p@host/db?sslmode=require&connect_timeout=15&socket_timeout=10');
+    });
 });

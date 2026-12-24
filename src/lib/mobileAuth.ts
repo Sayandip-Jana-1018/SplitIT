@@ -16,15 +16,17 @@ import { currentTokenVersion } from '@/lib/sessionVersion';
  *   same way they end the website's (src/lib/sessionVersion.ts).
  * - A refresh token: random, valid for 60 days, kept by the server only as its
  *   SHA-256. Each use retires it and issues the next one in the same family. A
- *   retired one coming back means someone copied it, so the whole family is
- *   revoked and the phone signs in again. The exception is a few seconds after
- *   it was used: a phone that lost the answer to its refresh and asks again gets
- *   a fresh token rather than being signed out.
+ *   retired one coming back after a later one was used means someone copied it,
+ *   so the whole family is revoked and the phone signs in again. If no later one
+ *   was ever used, the phone never got the answer to its refresh (bad signal, or
+ *   the app was closed just then), however long ago: it gets a fresh token, and
+ *   the ones it never received stop working. Should one of those turn up after
+ *   all, there are two holders, and the family is revoked.
  */
 
 export const ACCESS_TTL_SECONDS = 15 * 60;
 export const REFRESH_TTL_MS = 60 * 24 * 60 * 60 * 1000;
-/** How long a used refresh token may come back as an honest retry. */
+/** For this long the tokens an honest retry replaces keep working too: its two answers may arrive in either order. */
 export const RETRY_LEEWAY_MS = 30_000;
 
 const ISSUER = 'splitit';
@@ -114,17 +116,25 @@ export async function rotateRefreshToken(refreshToken: string, now = new Date())
     const tokenHash = hashSecretToken(refreshToken);
     const stored = await prisma.refreshToken.findUnique({ where: { tokenHash } });
     if (!stored) return { ok: false, reason: 'invalid' };
-    if (stored.revokedAt) return { ok: false, reason: 'ended' };
+    if (stored.revokedAt) {
+        // Signed out already, or replaced by an honest retry's token: then someone else holds that one.
+        await revokeFamily(stored.familyId, now);
+        return { ok: false, reason: 'ended' };
+    }
     if (stored.expiresAt <= now) return { ok: false, reason: 'expired' };
 
     // Retire it, unless another request already has: only one use wins.
     const claimed = await prisma.refreshToken.updateMany({ where: { id: stored.id, usedAt: null, revokedAt: null }, data: { usedAt: now } });
     if (claimed.count === 0) {
         const again = await prisma.refreshToken.findUnique({ where: { id: stored.id }, select: { usedAt: true, revokedAt: true } });
-        const retry = again?.usedAt && !again.revokedAt && now.getTime() - again.usedAt.getTime() <= RETRY_LEEWAY_MS;
-        if (!retry) {
+        const later = !again?.usedAt || now.getTime() - again.usedAt.getTime() > RETRY_LEEWAY_MS;
+        const movedOn = later && (!again?.usedAt || (await prisma.refreshToken.count({ where: { familyId: stored.familyId, usedAt: { gt: again.usedAt } } })) > 0);
+        if (again?.revokedAt || movedOn) {
             await revokeFamily(stored.familyId, now);
             return { ok: false, reason: 'reused' };
+        }
+        if (later) {
+            await prisma.refreshToken.updateMany({ where: { familyId: stored.familyId, usedAt: null, revokedAt: null }, data: { revokedAt: now } });
         }
     }
 

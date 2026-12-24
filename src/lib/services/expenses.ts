@@ -369,14 +369,17 @@ const sameMembers = (a: readonly string[], b: readonly string[]) => {
 
 /** Whether the expense already holds everything the edit asks for. */
 function alreadyAsAsked(
-    existing: { title: string; category: string; method: string | null; description: string | null; amount: number; splitType: string; splits: { userId: string; amount: number }[] },
+    existing: { title: string; category: string; method: string | null; description: string | null; amount: number; splitType: string; payerId: string; payers?: PayerPart[]; splits: { userId: string; amount: number }[] },
     edit: ExpenseEdit,
 ): boolean {
     const same = (a: { userId: string; amount: number }[], b: { userId: string; amount: number }[]) => {
         const key = (shares: { userId: string; amount: number }[]) => shares.map((share) => `${share.userId}:${share.amount}`).sort((a, b) => a.localeCompare(b)).join(',');
         return key(a) === key(b);
     };
-    return (edit.title === undefined || edit.title === existing.title)
+    const paid = existing.payers && existing.payers.length > 1 ? existing.payers : [{ userId: existing.payerId, amount: existing.amount }];
+    const asked = edit.payers?.length === 1 ? [{ userId: edit.payers[0].userId, amount: existing.amount }] : edit.payers;
+    return (asked === undefined || same(asked, paid))
+        && (edit.title === undefined || edit.title === existing.title)
         && (edit.category === undefined || edit.category === existing.category)
         && (edit.method === undefined || edit.method === existing.method)
         && (edit.description === undefined || edit.description === existing.description)

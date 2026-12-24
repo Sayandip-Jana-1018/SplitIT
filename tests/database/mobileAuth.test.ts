@@ -71,17 +71,46 @@ describe('refreshing', () => {
         expect(third.ok).toBe(true);
     });
 
-    it('revokes the whole family when a used token comes back later: a copy', async () => {
+    it('revokes the whole family when a used token comes back after a later one was used: a copy', async () => {
         const alice = await person('Alice');
         const first = await startSession(alice.id, PHONE);
         const now = new Date();
         const next = await rotateRefreshToken(first.refreshToken, now);
         if (!next.ok) throw new Error('first refresh failed');
+        const third = await rotateRefreshToken(next.tokens.refreshToken, new Date(now.getTime() + 1000));
+        if (!third.ok) throw new Error('second refresh failed');
 
         const copy = await rotateRefreshToken(first.refreshToken, new Date(now.getTime() + RETRY_LEEWAY_MS + 1000));
         expect(copy).toEqual({ ok: false, reason: 'reused' });
         // The honest phone's newer token dies with it: both have to sign in again.
-        expect(await rotateRefreshToken(next.tokens.refreshToken, new Date(now.getTime() + RETRY_LEEWAY_MS + 2000))).toEqual({ ok: false, reason: 'ended' });
+        expect(await rotateRefreshToken(third.tokens.refreshToken, new Date(now.getTime() + RETRY_LEEWAY_MS + 2000))).toEqual({ ok: false, reason: 'ended' });
+    });
+
+    it('lets a phone that never got the answer refresh again, however much later', async () => {
+        const alice = await person('Alice');
+        const first = await startSession(alice.id, PHONE);
+        const now = new Date();
+        const lost = await rotateRefreshToken(first.refreshToken, now);
+        if (!lost.ok) throw new Error('first refresh failed');
+
+        const days = new Date(now.getTime() + 3 * 24 * 60 * 60_000);
+        const again = await rotateRefreshToken(first.refreshToken, days);
+        if (!again.ok) throw new Error(`refused: ${again.reason}`);
+        expect((await rotateRefreshToken(again.tokens.refreshToken, new Date(days.getTime() + 60_000))).ok).toBe(true);
+    });
+
+    it('ends the session for both holders if the token that never arrived turns up after all', async () => {
+        const alice = await person('Alice');
+        const stolen = await startSession(alice.id, PHONE);
+        const now = new Date();
+        // Someone with a copy refreshes first; the phone, still on the old token, comes later and looks like a lost answer.
+        const theirs = await rotateRefreshToken(stolen.refreshToken, now);
+        const later = new Date(now.getTime() + RETRY_LEEWAY_MS + 1000);
+        const phones = await rotateRefreshToken(stolen.refreshToken, later);
+        if (!theirs.ok || !phones.ok) throw new Error('refresh failed');
+        // The copy's token was replaced: using it gives it away, and nobody keeps a session.
+        expect(await rotateRefreshToken(theirs.tokens.refreshToken, new Date(later.getTime() + 1000))).toEqual({ ok: false, reason: 'ended' });
+        expect(await rotateRefreshToken(phones.tokens.refreshToken, new Date(later.getTime() + 2000))).toEqual({ ok: false, reason: 'ended' });
     });
 
     it('treats the same token again within seconds as a retry, not a copy', async () => {

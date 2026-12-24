@@ -79,6 +79,8 @@ export async function listGroupMessages(userId: string, groupId: string, page: {
 }
 
 export interface ChatSend {
+    /** The message's own id, when the sender made a key for it (src/lib/keyedId.ts): sent again, it isn't posted twice. */
+    id?: string;
     content: string;
     type: 'text' | 'payment_reminder';
     targetUserId?: string;
@@ -100,6 +102,11 @@ export async function sendGroupMessage(actor: { id: string; name: string | null 
         if (!allowedTargetIds.has(input.targetUserId)) throw new ChatRefused('Target user is not a member of this group', 400, 'bad_target');
     }
 
+    // Sent again, its answer lost on the way: the one already posted.
+    const sameOne = () => prisma.groupMessage.findFirst({ where: { id: input.id, groupId, senderId: actor.id }, include: messageInclude });
+    const before = input.id ? await sameOne() : null;
+    if (before) return before;
+
     // Rate limit: max 5 messages per 10 seconds per user per group
     const tenSecondsAgo = new Date(Date.now() - 10_000);
     const recentCount = await prisma.groupMessage.count({
@@ -107,10 +114,18 @@ export async function sendGroupMessage(actor: { id: string; name: string | null 
     });
     if (recentCount >= 5) throw new ChatRefused('Slow down! You\'re sending messages too quickly.', 429, 'too_fast');
 
-    const message = await prisma.groupMessage.create({
-        data: { groupId, senderId: actor.id, content: input.content, type: input.type },
-        include: messageInclude,
-    });
+    let message: ChatMessageRow;
+    try {
+        message = await prisma.groupMessage.create({
+            data: { ...(input.id ? { id: input.id } : {}), groupId, senderId: actor.id, content: input.content, type: input.type },
+            include: messageInclude,
+        });
+    } catch (error) {
+        // Twice at the same moment under one id: the other one got in first.
+        const winner = input.id && error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002' ? await sameOne() : null;
+        if (winner) return winner;
+        throw error;
+    }
 
     // For payment_reminder type → also create a notification for the target user
     if (input.type === 'payment_reminder' && input.targetUserId) {

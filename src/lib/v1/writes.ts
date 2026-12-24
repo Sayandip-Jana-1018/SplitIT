@@ -1,5 +1,6 @@
 import { prisma } from '@/lib/db';
 import type { ChatMessage, Expense, ExpenseEdit, MessagePage, NewExpense, NewMessage, NewSettlement, Settlement, SettlementMove } from '@/lib/contract/v1';
+import { keyedId } from '@/lib/keyedId';
 import { createExpense, deleteExpense, updateExpense } from '@/lib/services/expenses';
 import { planFromExpense, repeatGroupExpense } from '@/lib/services/recurring';
 import { ChatRefused, listGroupMessages, sendGroupMessage, type ChatMessageRow } from '@/lib/services/groupChat';
@@ -84,11 +85,18 @@ export async function editExpense(userId: string, expenseId: string, edit: Expen
     return { ok: true, value: { expense: expenseOf(outcome.expense, outcome.expense.trip.group.id) } };
 }
 
-/** Deletes an expense you paid, or one in a group you own. */
+/**
+ * Deletes an expense you paid, or one in a group you own. `expenseId` may be the clientId you saved it
+ * under: a phone that never got the answer to that save knows it by no other name.
+ */
 export async function removeExpense(userId: string, expenseId: string): Promise<WriteOutcome<null>> {
     const actor = await actorOf(userId);
     if (!actor) return { ok: false, status: 401, error: 'Your session has ended. Sign in again.', code: 'unauthenticated' };
-    const outcome = await deleteExpense(actor, expenseId);
+    let outcome = await deleteExpense(actor, expenseId);
+    if (!outcome.ok) {
+        const saved = await prisma.transaction.findUnique({ where: { idempotencyKey: `${userId}:${expenseId}` }, select: { id: true } });
+        if (saved) outcome = await deleteExpense(actor, saved.id);
+    }
     return outcome.ok ? { ok: true, value: null } : { ok: false, status: 404, error: 'That expense isn’t here, or isn’t yours to delete.', code: 'not_found' };
 }
 
@@ -136,7 +144,7 @@ function refused(error: unknown): WriteOutcome<never> | null {
 }
 
 /** Asks for a payment in a group you're in (or records one made to you), on its current trip. */
-export async function askSettlement(userId: string, input: NewSettlement): Promise<WriteOutcome<{ settlement: Settlement; reused: boolean }>> {
+export async function askSettlement(userId: string, { clientId, ...input }: NewSettlement): Promise<WriteOutcome<{ settlement: Settlement; reused: boolean }>> {
     const actor = await actorOf(userId);
     if (!actor) return { ok: false, status: 401, error: 'Your session has ended. Sign in again.', code: 'unauthenticated' };
     const trip = await prisma.trip.findFirst({
@@ -146,7 +154,7 @@ export async function askSettlement(userId: string, input: NewSettlement): Promi
     });
     if (!trip) return { ok: false, status: 404, error: 'That group isn’t here.', code: 'not_found' };
     try {
-        const { settlement, reused } = await requestSettlement(actor, { ...input, tripId: trip.id });
+        const { settlement, reused } = await requestSettlement(actor, { ...input, ...(clientId ? { id: keyedId(userId, clientId) } : {}), tripId: trip.id });
         return { ok: true, value: { settlement: settlementOf(settlement), reused } };
     } catch (error) {
         const answer = refused(error);
@@ -206,11 +214,11 @@ export async function readMessages(userId: string, groupId: string, page: { curs
 }
 
 /** Sends a message to a group you're in. */
-export async function postMessage(userId: string, groupId: string, input: NewMessage): Promise<WriteOutcome<{ message: ChatMessage }>> {
+export async function postMessage(userId: string, groupId: string, { clientId, ...input }: NewMessage): Promise<WriteOutcome<{ message: ChatMessage }>> {
     const actor = await actorOf(userId);
     if (!actor) return { ok: false, status: 401, error: 'Your session has ended. Sign in again.', code: 'unauthenticated' };
     try {
-        return { ok: true, value: { message: chatMessageOf(await sendGroupMessage(actor, groupId, input)) } };
+        return { ok: true, value: { message: chatMessageOf(await sendGroupMessage(actor, groupId, { ...input, ...(clientId ? { id: keyedId(userId, `${groupId}:${clientId}`) } : {}) })) } };
     } catch (error) {
         if (error instanceof ChatRefused) return { ok: false, status: error.status === 403 ? 404 : error.status, error: error.status === 403 ? 'That group isn’t here.' : error.message, code: error.status === 403 ? 'not_found' : error.code };
         throw error;

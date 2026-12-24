@@ -1,6 +1,7 @@
 import nodemailer, { type Transporter } from 'nodemailer';
 import { Resend } from 'resend';
 import { siteUrl } from '@/lib/siteUrl';
+import { withTimeout } from '@/lib/withTimeout';
 
 /**
  * How SplitIT sends email: password resets and address verification.
@@ -84,10 +85,10 @@ export async function sendEmail(mail: OutgoingEmail) {
         return;
     }
     if (transport === 'resend') {
-        const { error } = await new Resend(process.env.RESEND_API_KEY).emails.send({
+        const { error } = await withTimeout(new Resend(process.env.RESEND_API_KEY).emails.send({
             from: process.env.EMAIL_FROM as string,
             ...mail,
-        });
+        }), 20_000);
         if (error) throw new Error(`Resend refused the email: ${error.message}`);
         return;
     }

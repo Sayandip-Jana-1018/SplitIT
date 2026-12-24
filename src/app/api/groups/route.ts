@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { prisma } from '@/lib/db';
 import { auth } from '@/lib/auth';
 import { z } from 'zod';
+import { IDEMPOTENCY_KEY_PATTERN } from '@/lib/idempotency';
 import { logger } from '@/lib/logger';
 import { invalidInput } from '@/lib/invalidInput';
 import { createGroup } from '@/lib/services/groups';
@@ -9,6 +10,8 @@ import { createGroup } from '@/lib/services/groups';
 const CreateGroupSchema = z.object({
     name: z.string().min(1).max(50),
     emoji: z.string().default('✈️'),
+    /** The browser's key for it: asked again after a lost answer, the group already made is answered. */
+    clientId: z.string().regex(IDEMPOTENCY_KEY_PATTERN).optional(),
 });
 
 // GET /api/groups — list groups for current user

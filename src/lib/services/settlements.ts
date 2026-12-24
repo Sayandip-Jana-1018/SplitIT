@@ -55,6 +55,8 @@ const requestInclude = {
 export type RequestedSettlement = Prisma.SettlementGetPayload<{ include: typeof requestInclude }>;
 
 export interface SettlementRequest {
+    /** The row's own id, when the asker made a key for it (src/lib/keyedId.ts): asked again, the same payment is found. */
+    id?: string;
     tripId: string;
     toUserId: string;
     /** Set when the receiver records a payment made to them (e.g. cash) on the debtor's behalf. */
@@ -65,7 +67,8 @@ export interface SettlementRequest {
 }
 
 /**
- * Asks for (or, as the receiver, records) a payment. An identical request
+ * Asks for (or, as the receiver, records) a payment. One asked for under the
+ * same id is answered wherever it has got to since; an identical request
  * still open is answered as it is (`reused`), so a retry never makes two; one
  * completed in the last minute is refused as a duplicate; and the amount must
  * fit the group's balances, checked in the same serializable transaction as
@@ -100,6 +103,11 @@ export async function requestSettlement(actor: Actor, input: SettlementRequest):
     if (!memberIds.includes(actor.id)) throw new TransitionRefused('You are not a member of this group', 403);
     if (!memberIds.includes(debtorId)) throw new TransitionRefused('Payer is not a member of this group', 403);
     if (!memberIds.includes(input.toUserId)) throw new TransitionRefused('Recipient is not a member of this group', 403);
+
+    // ── The same request again, its answer lost on the way: as it is now ──
+    const sameOne = () => prisma.settlement.findFirst({ where: { id: input.id, fromId: debtorId, toId: input.toUserId }, include: requestInclude });
+    const before = input.id ? await sameOne() : null;
+    if (before) return { settlement: before, reused: true };
 
     // ── Reuse any in-flight request for the same pair + amount ──
     // Anywhere in the group: balances are the group's, not one trip's.
@@ -149,6 +157,7 @@ export async function requestSettlement(actor: Actor, input: SettlementRequest):
 
             return tx.settlement.create({
                 data: {
+                    ...(input.id ? { id: input.id } : {}),
                     tripId: input.tripId,
                     fromId: debtorId,
                     toId: input.toUserId,
@@ -161,6 +170,11 @@ export async function requestSettlement(actor: Actor, input: SettlementRequest):
             });
         }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
     } catch (error) {
+        // Twice at the same moment under one id: the other one got in first.
+        if (input.id && error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2002') {
+            const winner = await sameOne();
+            if (winner) return { settlement: winner, reused: true };
+        }
         if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === 'P2034') {
             throw new TransitionRefused('The group changed at the same moment. Please try again.', 409, 'retry');
         }
