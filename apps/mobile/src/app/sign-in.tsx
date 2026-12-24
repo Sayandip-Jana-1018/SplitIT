@@ -4,11 +4,12 @@
  * the password? A code sets a new one. New here? Create an account, or just try the demo.
  */
 import { router, useLocalSearchParams } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { ApiError } from '~/api';
 import { useAuth } from '~/auth/AuthProvider';
 import { enterApp, LOOKS_LIKE_EMAIL, useStep } from '~/auth/flow';
+import { unsentOnPhone } from '~/data/unsent';
 import { Coin } from '~/glass/Coin';
 import { useLook } from '~/theme/ThemeProvider';
 import { Field, type FieldRef } from '~/ui/Field';
@@ -28,6 +29,8 @@ export default function SignIn() {
     const [password, setPassword] = useState('');
     const passwordField = useRef<FieldRef>(null);
     const { busy, error, setError, run } = useStep();
+    const [unsent, setUnsent] = useState(0);
+    useEffect(() => void unsentOnPhone().then(setUnsent), []);
     const ready = LOOKS_LIKE_EMAIL.test(email.trim()) && password.length > 0;
 
     const withPassword = () =>
@@ -66,6 +69,11 @@ export default function SignIn() {
                 <Text variant="body" tone="secondary" onLiquid style={{ maxWidth: 300 }}>
                     Your groups and balances, on every phone and the website.
                 </Text>
+                {unsent > 0 ? (
+                    <Text variant="label" onLiquid style={{ maxWidth: 300 }}>
+                        {unsent === 1 ? '1 change is still on this phone, not sent yet. Sign in to the same account to send it.' : `${unsent} changes are still on this phone, not sent yet. Sign in to the same account to send them.`} Another account clears {unsent === 1 ? 'it' : 'them'}.
+                    </Text>
+                ) : null}
             </View>
 
             <ProviderButtons onError={setError} />

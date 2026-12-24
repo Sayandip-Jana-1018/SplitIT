@@ -7,6 +7,9 @@
  * - Every failure is an ApiError saying what kind it was, so a screen can say the right thing:
  *   offline, too slow, signed out, refused (with the server's own sentence), server trouble, or
  *   an answer this app doesn't understand (an old app on a newer server).
+ * - An answer counts only once it has been read to its end, within the time limit: on a bad line the
+ *   start can arrive and the rest never come. And only in SplitIT's own words: a Wi-Fi's sign-in
+ *   page or a proxy's error page neither refuses anything nor signs anyone out.
  *
  * Pure TypeScript: the phone's secure storage comes in as a SessionStore (session.ts), so the
  * website's test runner can test this file (tests/unit/mobileApiClient.test.ts).
@@ -65,6 +68,7 @@ import {
     type PersonalEdit,
     type RecurringEdit,
     type NewGroup,
+    type NewPlaceholder,
     type NewMessage,
     type NewSettlement,
     type SettlementMove,
@@ -79,6 +83,8 @@ export class ApiError extends Error {
         message: string,
         readonly status: number | null = null,
         readonly code: string | null = null,
+        /** Too many requests: how long the server asks to be left alone. */
+        readonly retryAfterMs: number | null = null,
     ) {
         super(message);
         this.name = 'ApiError';
@@ -114,8 +120,27 @@ const EARLY_MS = 30_000;
 
 const OFFLINE = 'You’re offline. Your changes are kept and sent when you’re back.';
 
-/** A request's own time limit, for the few that take longer than most (a receipt scan). */
-type RequestOptions = RequestInit & { timeoutMs?: number };
+/** `timeoutMs`: a request's own limit, for the few that take longer than most (a receipt scan). `picture`: it asks for an image. */
+type RequestOptions = RequestInit & { timeoutMs?: number; picture?: boolean };
+
+/** An answer, read to its end. `picture` only when one was asked for and one came. */
+interface Answer {
+    status: number;
+    ok: boolean;
+    text: string;
+    picture: ArrayBuffer | null;
+    retryAfterMs: number | null;
+}
+
+/** The body as JSON; `undefined` when it isn't any. Empty (204) reads as null. */
+function parsed(text: string): unknown {
+    if (!text) return null;
+    try {
+        return JSON.parse(text);
+    } catch {
+        return undefined;
+    }
+}
 
 export function createApi(options: ApiOptions) {
     const send = options.fetch ?? fetch;
@@ -124,37 +149,59 @@ export function createApi(options: ApiOptions) {
     let access: { token: string; expiresAt: number } | null = null;
     let refreshing: Promise<void> | null = null;
 
-    async function request(path: string, { timeoutMs: own, ...init }: RequestOptions = {}): Promise<Response> {
+    async function request(path: string, { timeoutMs: own, picture = false, ...init }: RequestOptions = {}): Promise<Answer> {
         const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), own ?? timeoutMs);
-        try {
-            return await send(`${options.baseUrl}${path}`, {
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        const late = new Promise<never>((_, reject) => {
+            timer = setTimeout(() => {
+                reject(new ApiError('timeout', 'The server is taking too long. Try again in a moment.'));
+                controller.abort();
+            }, own ?? timeoutMs);
+        });
+        const whole = async (): Promise<Answer> => {
+            const response = await send(`${options.baseUrl}${path}`, {
                 ...init,
                 headers: { Accept: 'application/json', ...(init.body ? { 'Content-Type': 'application/json' } : {}), ...init.headers },
                 signal: controller.signal,
             });
+            const { status, ok, headers } = response;
+            const isPicture = picture && ok && (headers.get('content-type')?.startsWith('image/') ?? false);
+            const seconds = Number(headers.get('retry-after') ?? '');
+            return {
+                status,
+                ok,
+                picture: isPicture ? await response.arrayBuffer() : null,
+                text: isPicture ? '' : await response.text(),
+                retryAfterMs: seconds > 0 ? seconds * 1000 : null,
+            };
+        };
+        try {
+            return await Promise.race([whole(), late]);
         } catch (error) {
-            if (controller.signal.aborted) throw new ApiError('timeout', 'The server is taking too long. Try again in a moment.');
+            if (error instanceof ApiError) throw error;
             throw new ApiError('offline', OFFLINE, null, error instanceof Error ? error.name : null);
         } finally {
             clearTimeout(timer);
         }
     }
 
-    async function read<T>(response: Response, schema: z.ZodType<T>): Promise<T> {
-        const body: unknown = await response.json().catch(() => null);
-        if (!response.ok) {
+    function read<T>(answer: Answer, schema: z.ZodType<T>): T {
+        const { status } = answer;
+        const body = parsed(answer.text);
+        if (!answer.ok) {
             const error = ErrorBody.safeParse(body);
-            const message = error.success ? error.data.error : 'Something went wrong. Try again.';
-            const code = error.success ? error.data.code : null;
-            if (response.status === 401) throw new ApiError('signed_out', message, 401, code);
-            // A 404 without the contract's error body: this server doesn't have the call yet (it is older than the app).
-            if (response.status === 404 && !error.success) throw new ApiError('bad_answer', 'The server doesn’t have this yet. It needs an update.', 404, 'not_on_server');
-            throw new ApiError(response.status >= 500 ? 'server' : 'refused', message, response.status, code);
+            if (!error.success) {
+                // A 404 without the contract's error body: this server doesn't have the call yet (it is older than the app).
+                if (status === 404) throw new ApiError('bad_answer', 'The server doesn’t have this yet. It needs an update.', 404, 'not_on_server');
+                throw new ApiError('server', 'SplitIT isn’t answering properly right now. Try again in a moment.', status);
+            }
+            if (status === 401) throw new ApiError('signed_out', error.data.error, 401, error.data.code);
+            throw new ApiError(status >= 500 ? 'server' : 'refused', error.data.error, status, error.data.code, answer.retryAfterMs);
         }
-        const parsed = schema.safeParse(body);
-        if (!parsed.success) throw new ApiError('bad_answer', 'This version of SplitIT doesn’t understand the server. Update the app.', response.status);
-        return parsed.data;
+        if (body === undefined) throw new ApiError('offline', 'Something on this network answered instead of SplitIT. If this Wi-Fi asks you to sign in, do that first.', status, 'not_splitit');
+        const result = schema.safeParse(body);
+        if (!result.success) throw new ApiError('bad_answer', 'This version of SplitIT doesn’t understand the server. Update the app.', status);
+        return result.data;
     }
 
     function keep(tokens: TokenPair) {
@@ -176,7 +223,7 @@ export function createApi(options: ApiOptions) {
             if (!stored) throw new ApiError('signed_out', 'Sign in to continue.', null, 'no_session');
             const response = await request('/api/v1/auth/refresh', { method: 'POST', body: JSON.stringify({ refreshToken: stored.refreshToken }) });
             try {
-                const { tokens } = await read(response, Refreshed);
+                const { tokens } = read(response, Refreshed);
                 await keep(tokens);
             } catch (error) {
                 if (error instanceof ApiError && error.kind === 'signed_out') await endLocally(error.code);
@@ -189,7 +236,7 @@ export function createApi(options: ApiOptions) {
     }
 
     /** The answer as it came, with the access token on the request: refreshed first, or once after a 401. */
-    async function answered(path: string, init: RequestOptions = {}): Promise<Response> {
+    async function answered(path: string, init: RequestOptions = {}): Promise<Answer> {
         if (!access || access.expiresAt - EARLY_MS <= now()) await refresh();
         const go = () => request(path, { ...init, headers: { ...init.headers, Authorization: `Bearer ${access?.token ?? ''}` } });
         let response = await go();
@@ -268,11 +315,11 @@ export function createApi(options: ApiOptions) {
             if (stored) void request('/api/v1/auth/sign-out', { method: 'POST', body: JSON.stringify({ refreshToken: stored.refreshToken }) }).catch(() => undefined);
         },
         me: () => authed('/api/v1/me', MeAnswer).then((answer) => answer.me),
-        /** Saves an expense; the same clientId again saves nothing new (`replayed`). */
         /** A photo of a bill (a JPEG data URL) read by the server's AI, which answers within 25 s; the rest is the photo's journey. */
         scanReceipt: (image: string) => authed('/api/v1/receipts/scan', ReceiptScan, { method: 'POST', body: JSON.stringify({ image }), timeoutMs: 40_000 }),
         /** A recording of someone saying an expense, heard and read by the server's AI. */
         parseVoice: (request: VoiceParseRequest) => authed('/api/v1/voice/parse', ParsedVoice, { method: 'POST', body: JSON.stringify(request), timeoutMs: 40_000 }),
+        /** Saves an expense; the same clientId again saves nothing new (`replayed`). */
         saveExpense: (expense: NewExpense) => authed('/api/v1/expenses', ExpenseSaved, { method: 'POST', body: JSON.stringify(expense) }),
         editExpense: (id: string, edit: ExpenseEdit) => authed(`/api/v1/expenses/${encodeURIComponent(id)}`, ExpenseEdited, { method: 'PATCH', body: JSON.stringify(edit) }),
         /** 204: no body, which the client reads as null. */
@@ -299,12 +346,9 @@ export function createApi(options: ApiOptions) {
         /** A trip's recap drawn by the server in your palette, as a PNG to share. No `trip`: the group's current one. */
         async recapPicture(groupId: string, { trip, hideAmounts, palette }: { trip: string | null; hideAmounts: boolean; palette: string }): Promise<ArrayBuffer> {
             const query = new URLSearchParams({ palette, ...(trip ? { trip } : {}), ...(hideAmounts ? { amounts: 'hidden' } : {}) });
-            const response = await answered(`/api/v1/groups/${encodeURIComponent(groupId)}/recap/picture?${query.toString()}`, { headers: { Accept: 'image/png' }, timeoutMs: 30_000 });
+            const answer = await answered(`/api/v1/groups/${encodeURIComponent(groupId)}/recap/picture?${query.toString()}`, { headers: { Accept: 'image/png' }, timeoutMs: 30_000, picture: true });
             // Refused, or something that isn't a picture (a sign-in page of the Wi-Fi's, say): an ApiError that says which.
-            if (!response.ok || !response.headers.get('content-type')?.startsWith('image/png')) return read(response, z.never());
-            return response.arrayBuffer().catch(() => {
-                throw new ApiError('offline', OFFLINE);
-            });
+            return answer.picture ?? read(answer, z.never());
         },
         askSettlement: (settlement: NewSettlement) => authed('/api/v1/settlements', SettlementSaved, { method: 'POST', body: JSON.stringify(settlement) }),
         moveSettlement: (id: string, move: SettlementMove) => authed(`/api/v1/settlements/${encodeURIComponent(id)}`, SettlementMoved, { method: 'POST', body: JSON.stringify(move) }),
@@ -331,7 +375,7 @@ export function createApi(options: ApiOptions) {
         markRead: (which: MarkRead) => authed('/api/v1/notifications/read', z.null(), { method: 'POST', body: JSON.stringify(which) }),
         inviteLink: (groupId: string) => authed(`/api/v1/groups/${encodeURIComponent(groupId)}/invite`, InviteLink, { method: 'POST' }),
         /** Adds a friend not on SplitIT yet, by name; answers the link to send them (Phase 6). */
-        addPlaceholder: (groupId: string, name: string) => authed(`/api/v1/groups/${encodeURIComponent(groupId)}/placeholders`, PlaceholderLink, { method: 'POST', body: JSON.stringify({ name }) }),
+        addPlaceholder: (groupId: string, friend: NewPlaceholder) => authed(`/api/v1/groups/${encodeURIComponent(groupId)}/placeholders`, PlaceholderLink, { method: 'POST', body: JSON.stringify(friend) }),
         /** Their link again, or a new one (`renew`) that ends the old. */
         placeholderLink: (groupId: string, userId: string, renew = false) =>
             authed(`/api/v1/groups/${encodeURIComponent(groupId)}/placeholders/${encodeURIComponent(userId)}/link`, PlaceholderLink, { method: 'POST', body: JSON.stringify({ renew }) }),

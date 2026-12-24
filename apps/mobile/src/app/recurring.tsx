@@ -14,9 +14,10 @@
 import * as Crypto from 'expo-crypto';
 import { router } from 'expo-router';
 import { Plus, Repeat as RepeatIcon } from '~/ui/icons';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, Pressable, View } from 'react-native';
 import type { Recurring as Rule, RecurringList, RepeatSuggestion } from '@/lib/contract/v1';
+import { attemptFor, type SaveAttempt } from '@/lib/idempotency';
 import { REPEAT_LABEL, repeatPhrase } from '@/lib/recurring';
 import { api } from '~/api';
 import { authErrorMessage, useAuth } from '~/auth/AuthProvider';
@@ -92,19 +93,22 @@ export default function RecurringScreen() {
         void refresh();
     };
 
+    // The key the last try was sent with: pressed again after a lost answer, no second repeat.
+    const attempt = useRef<SaveAttempt | null>(null);
     const takeUp = async (suggestion: RepeatSuggestion) => {
         const key = `${suggestion.groupId ?? ''}:${suggestion.title}`;
         setTaking(key);
         try {
-            const { rule } = await api.startRecurring({
-                clientId: Crypto.randomUUID(),
+            const asked = {
                 groupId: suggestion.groupId,
                 title: suggestion.title,
                 amount: suggestion.amount,
                 category: suggestion.category,
                 every: suggestion.every,
                 startsOn: suggestion.nextOn,
-            });
+            };
+            attempt.current = attemptFor(attempt.current, asked, Crypto.randomUUID);
+            const { rule } = await api.startRecurring({ ...asked, clientId: attempt.current.key });
             setData((current) => (current ? { rules: [...current.rules, rule], suggestions: current.suggestions.filter((other) => other !== suggestion) } : current));
             void refresh();
             toast(`${rule.title} repeats ${REPEAT_LABEL[rule.every].toLowerCase()}`);

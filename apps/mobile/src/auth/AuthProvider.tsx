@@ -25,6 +25,8 @@ type CodePurpose = 'sign_in' | 'confirm_sign_up' | 'password_reset';
 
 interface Auth {
     status: AuthStatus;
+    /** Signed out because you chose to, rather than by the server: this phone then forgets what was never sent, too. */
+    leftByChoice: boolean;
     me: Me | null;
     signInWithPassword: (email: string, password: string) => Promise<void>;
     sendCode: (email: string, purpose: CodePurpose) => Promise<void>;
@@ -68,6 +70,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const toast = useToast();
     const [status, setStatus] = useState<AuthStatus>('loading');
     const [me, setMe] = useState<Me | null>(null);
+    const [leftByChoice, setLeftByChoice] = useState(false);
 
     const remember = useCallback(async (next: Me | null) => {
         setMe(next);
@@ -80,9 +83,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             await AsyncStorage.removeItem(MODE_KEY).catch(() => undefined);
             await remember(next);
             setStatus('signed_in');
+            setLeftByChoice(false);
         },
         [remember],
     );
+    const leave = useCallback(async () => {
+        await remember(null);
+        setLeftByChoice(true);
+        setStatus('signed_out');
+    }, [remember]);
 
     // Where the app was when it closed.
     useEffect(() => {
@@ -137,6 +146,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const value = useMemo<Auth>(
         () => ({
             status,
+            leftByChoice,
             me,
             async signInWithPassword(email, password) {
                 await signedIn(await api.signInWithPassword(email.trim(), password));
@@ -173,18 +183,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             },
             async signOut() {
                 await api.signOut();
-                await remember(null);
-                setStatus('signed_out');
+                await leave();
             },
             async signOutEverywhere() {
                 await api.signOutEverywhere();
-                await remember(null);
-                setStatus('signed_out');
+                await leave();
             },
             async deleteAccount() {
                 await api.deleteAccount();
-                await remember(null);
-                setStatus('signed_out');
+                await leave();
             },
             async startDemo() {
                 await AsyncStorage.setItem(MODE_KEY, 'demo').catch(() => undefined);
@@ -201,7 +208,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
                 if (me && me.finish !== finish) await remember({ ...me, finish });
             },
         }),
-        [status, me, signedIn, remember],
+        [status, leftByChoice, me, signedIn, leave, remember],
     );
 
     return <Context.Provider value={value}>{children}</Context.Provider>;
@@ -230,6 +237,6 @@ export function authErrorMessage(error: unknown): string {
     // Accounts reach the live server with the go-live step; until then only the demo works there.
     if (error.code === 'not_on_server') return 'Accounts aren’t open yet. Try the demo for now.';
     if (error.code === 'invalid_invite') return 'That link doesn’t match any group. Check it, or ask for a new one.';
-    if (error.kind === 'offline') return 'You’re offline. Connect and try again.';
+    if (error.kind === 'offline' && error.code !== 'not_splitit') return 'You’re offline. Connect and try again.';
     return error.message;
 }

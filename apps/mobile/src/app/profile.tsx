@@ -51,7 +51,7 @@ export default function Profile() {
     const large = largeText();
     const auth = useAuth();
     const you = useYou();
-    const { ledger, resetLedger } = useLedger();
+    const { ledger, resetLedger, waiting, stuck } = useLedger();
     const toast = useToast();
     const [asking, setAsking] = useState<Asking>(null);
     const { busy, run } = useStep();
@@ -90,6 +90,9 @@ export default function Profile() {
 
     // Signing out ends capture on this phone (~/capture/forget); said only when it's on.
     const captureEnds = captureStatus()?.capturing ? ' Payment capture turns off too, and what it kept on this phone is deleted.' : '';
+
+    const unsent = waiting + stuck.length;
+    const losesUnsent = unsent === 0 ? '' : ` ${unsent === 1 ? '1 change hasn’t reached SplitIT yet and is' : `${unsent} changes haven’t reached SplitIT yet and are`} lost if you sign out now.`;
 
     const confirm = (step: () => Promise<void>) =>
         run(async () => {
@@ -204,7 +207,7 @@ export default function Profile() {
                 </Text>
             </Screen>
 
-            <Sheet open={asking === 'sign_out'} onClose={() => setAsking(null)} title="Sign out?" hint={`You can sign back in any time with your email, Google or GitHub.${captureEnds}`}>
+            <Sheet open={asking === 'sign_out'} onClose={() => setAsking(null)} title="Sign out?" hint={`You can sign back in any time with your email, Google or GitHub.${losesUnsent}${captureEnds}`}>
                 <GlassButton kind="reg" contentStyle={{ height: 54, flexDirection: 'row', gap: 10 }} onPress={() => confirm(async () => {
                     await auth.signOut();
                     toWelcome();
@@ -221,7 +224,7 @@ export default function Profile() {
                 </GlassButton>
             </Sheet>
 
-            <Sheet open={asking === 'everywhere'} onClose={() => setAsking(null)} title="Sign out of all devices?" hint={`Every phone and browser signed in to your account is signed out, this one included. Do this if a device was lost or someone else knows your password.${captureEnds}`}>
+            <Sheet open={asking === 'everywhere'} onClose={() => setAsking(null)} title="Sign out of all devices?" hint={`Every phone and browser signed in to your account is signed out, this one included. Do this if a device was lost or someone else knows your password.${losesUnsent}${captureEnds}`}>
                 <GlassButton kind="reg" contentStyle={{ height: 54, flexDirection: 'row', gap: 10 }} onPress={() => confirm(async () => {
                     await auth.signOutEverywhere();
                     toast('Signed out of every device');

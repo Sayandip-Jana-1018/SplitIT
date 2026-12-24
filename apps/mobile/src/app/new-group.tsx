@@ -1,7 +1,9 @@
 /** A new group for your real account: a name and an emoji. You're its admin; invite people from its page. */
 import { router } from 'expo-router';
-import { useState } from 'react';
+import * as Crypto from 'expo-crypto';
+import { useRef, useState } from 'react';
 import { View } from 'react-native';
+import { attemptFor, type SaveAttempt } from '@/lib/idempotency';
 import { useStep } from '~/auth/flow';
 import { useLedger } from '~/data/LedgerProvider';
 import { Chips, type Chip } from '~/ui/Chips';
@@ -29,11 +31,15 @@ export default function NewGroup() {
     const [name, setName] = useState('');
     const [kind, setKind] = useState<Kind>('trip');
     const { busy, error, run } = useStep();
+    // The key the last try was sent with: pressed again after a lost answer, no second group.
+    const attempt = useRef<SaveAttempt | null>(null);
     const ready = name.trim().length > 0;
 
     const make = () =>
         run(async () => {
-            const groupId = await createGroup(name.trim(), KINDS.find((option) => option.id === kind)!.emoji);
+            const group = { name: name.trim(), emoji: KINDS.find((option) => option.id === kind)!.emoji };
+            attempt.current = attemptFor(attempt.current, group, Crypto.randomUUID);
+            const groupId = await createGroup({ ...group, clientId: attempt.current.key });
             toast(`${name.trim()} is ready. Invite people next`);
             router.replace(`/group/${groupId}`);
         });

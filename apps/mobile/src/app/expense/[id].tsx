@@ -40,13 +40,13 @@ export default function ExpenseScreen() {
     const { tokens } = useLook();
     const large = largeText();
     const third: ViewStyle = large ? { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12, paddingVertical: 10 } : { flex: 1, gap: 2 };
-    const { ledger, personOf, deleteExpense, setReceipt } = useLedger();
+    const { ledger, personOf, idNow, deleteExpense, setReceipt } = useLedger();
     const toast = useToast();
     const [asking, setAsking] = useState<'delete' | 'receipt' | null>(null);
     const [photoReady, setPhotoReady] = useState(false);
     // The phone may clear a picked photo from its cache; then say so rather than show an empty box.
     const [photoGone, setPhotoGone] = useState(false);
-    const expense = ledger.expenses.find((candidate) => candidate.id === id);
+    const expense = ledger.expenses.find((candidate) => candidate.id === idNow(id));
     // A photo from this phone opens as it is; one saved on the server needs its signed link.
     const links = useReceiptLinks(expense?.groupId);
     const photo = onPhone(expense?.receipt) ? expense?.receipt : expense ? links[expense.id] : undefined;

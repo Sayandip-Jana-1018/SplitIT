@@ -127,10 +127,10 @@ export default function Add() {
 
 function AddExpense() {
     const params = useLocalSearchParams<{ group?: string; edit?: string; personal?: string; amount?: string; title?: string; category?: string; receipt?: string; repeat?: string }>();
-    const { ledger } = useLedger();
+    const { ledger, idNow } = useLedger();
     // The expense as it was when the screen opened: what the edit is measured against.
-    const [original] = useState(() => (params.edit ? ledger.expenses.find((expense) => expense.id === params.edit) : undefined));
-    const [originalPersonal] = useState(() => (params.personal ? ledger.personal.find((item) => item.id === params.personal) : undefined));
+    const [original] = useState(() => (params.edit ? ledger.expenses.find((expense) => expense.id === idNow(params.edit!)) : undefined));
+    const [originalPersonal] = useState(() => (params.personal ? ledger.personal.find((item) => item.id === idNow(params.personal!)) : undefined));
     if ((params.edit && !original) || (params.personal && !originalPersonal)) {
         return (
             <Screen tabBar={false}>

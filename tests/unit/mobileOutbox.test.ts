@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createApi, type StoredSession } from '../../apps/mobile/src/api/client';
 import { ME, seedLedger, type Expense, type Ledger } from '../../apps/mobile/src/data/ledger';
-import { deleting, editBody, editing, groupOf, reviveChanges, send, withChanges, type Change } from '../../apps/mobile/src/data/outbox';
+import { changingExpense, deleting, editBody, editing, following, givenUp, groupOf, reviveChanges, send, withChanges, type Change } from '../../apps/mobile/src/data/outbox';
 import type { SyncGroup } from '@/lib/contract/v1';
 
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
@@ -166,5 +166,55 @@ describe('editing an expense', () => {
 
         const conflict = apiWith(() => json(409, { error: 'Someone changed this expense before your edit arrived. Open it again to see theirs.', code: 'conflict' }));
         expect((await send(conflict.api, { kind: 'edit_expense', id: 'e', expenseId: 'srv-9', groupId: 'g1', body: { title: 'x' }, local: saved })).outcome).toBe('refused');
+    });
+});
+
+describe('a change that has set off is never altered', () => {
+    const serverId = (id: string) => (id === ME ? 'u1' : id);
+    const gone: Change = { ...addLunch, tried: true };
+    const dearer: Expense = { ...lunch, amount: 800, splits: [{ userId: ME, amount: 400 }, { userId: 'u2', amount: 400 }] };
+
+    it('an edit or a delete waits behind it, and learns the server’s id when it is saved', () => {
+        const edited = changingExpense([gone], { before: lunch, after: dearer, among: [ME, 'u2'], serverId });
+        expect(edited.map((change) => change.kind)).toEqual(['expense', 'edit_expense']);
+        expect(edited[0]).toBe(gone);
+        expect(following(edited.slice(1), gone, { id: 'srv-1', updatedAt: 'v2' })[0]).toMatchObject({ expenseId: 'srv-1', body: { amount: 800, expectedUpdatedAt: 'v2' } });
+        const deleted = deleting(edited, lunch.id, 'g1');
+        expect(deleted).toEqual([{ kind: 'delete_expense', id: `delete-${lunch.id}`, expenseId: lunch.id, groupId: 'g1' }]);
+        expect(following(deleted, gone, { id: 'srv-1' })[0]).toMatchObject({ expenseId: 'srv-1' });
+        // Never sent: what will be sent just changes.
+        expect(changingExpense([addLunch], { before: lunch, after: dearer, among: [ME, 'u2'], serverId })).toMatchObject([{ kind: 'expense', body: { amount: 800, clientId: lunch.id } }]);
+        // Nothing changed: the same list, so nothing is sent.
+        const same = [gone];
+        expect(changingExpense(same, { before: lunch, after: { ...lunch }, among: [ME, 'u2'], serverId })).toBe(same);
+    });
+
+    it('a second edit waits behind the first under its own name', () => {
+        const first: Change = { kind: 'edit_expense', id: 'edit-srv-9', expenseId: 'srv-9', groupId: 'g1', body: { title: 'A' }, local: { ...lunch, id: 'srv-9', title: 'A' }, tried: true };
+        const both = editing([first], { ...first, tried: undefined, body: { title: 'B' }, local: { ...first.local, title: 'B' } } as typeof first);
+        expect(both.map((change) => change.id)).toEqual(['edit-srv-9', 'edit-srv-9-2']);
+    });
+
+    it('refused for good, it is kept for you as you last had it, or let go if you had deleted it', () => {
+        const edited = changingExpense([gone], { before: lunch, after: { ...dearer, title: 'Long lunch' }, among: [ME, 'u2'], serverId });
+        const { changes, kept } = givenUp(edited, gone);
+        expect(changes).toEqual([]);
+        expect(kept).toMatchObject({ kind: 'expense', local: { title: 'Long lunch', amount: 800 }, body: { title: 'Long lunch', amount: 800, clientId: lunch.id } });
+        expect(givenUp([gone, { kind: 'delete_expense', id: 'd', expenseId: lunch.id, groupId: 'g1' }], gone)).toEqual({ changes: [], kept: null });
+
+        const chai: Change = { kind: 'personal', id: 'p1', local: { id: 'p1', title: 'Chai', amount: 20, category: 'food', date: new Date() }, body: { clientId: 'p1', title: 'Chai', amount: 20, category: 'food' }, tried: true };
+        const dearerChai: Change = { kind: 'edit_personal', id: 'edit-p1', personalId: 'p1', body: { amount: 30 }, local: { ...chai.local, amount: 30 } };
+        expect(givenUp([chai, dearerChai], chai)).toMatchObject({ changes: [], kept: { local: { amount: 30 }, body: { amount: 30, title: 'Chai' } } });
+        expect(givenUp([chai, { kind: 'delete_personal', id: 'd', personalId: 'p1' }], chai).kept).toBeNull();
+        expect(givenUp([gone, chai], chai)).toEqual({ changes: [gone], kept: chai });
+    });
+
+    it('one that can’t be read from the phone’s storage doesn’t take the others with it', () => {
+        expect(reviveChanges(JSON.stringify([{ kind: 'expense', id: 'broken' }, null, gone])).map((change) => change.id)).toEqual([lunch.id]);
+    });
+
+    it('a 404 of somebody else’s doesn’t count as deleted', async () => {
+        const { api } = apiWith(() => new Response('<h1>Not found</h1>', { status: 404 }));
+        expect(await send(api, { kind: 'delete_expense', id: 'delete-x', expenseId: 'x', groupId: 'g1' })).toMatchObject({ outcome: 'wait', because: 'trouble' });
     });
 });

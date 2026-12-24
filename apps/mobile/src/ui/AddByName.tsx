@@ -4,8 +4,10 @@
  * with their own link. Whoever opens it and signs in becomes them, with everything under the name.
  */
 import { UserPlus } from '~/ui/icons';
-import { useState } from 'react';
+import * as Crypto from 'expo-crypto';
+import { useRef, useState } from 'react';
 import { Share, View } from 'react-native';
+import { attemptFor, type SaveAttempt } from '@/lib/idempotency';
 import { api } from '~/api';
 import { authErrorMessage } from '~/auth/AuthProvider';
 import { useLook } from '~/theme/ThemeProvider';
@@ -25,12 +27,16 @@ export function AddByName({ open, onClose, groupId, groupName, onAdded }: { open
     const toast = useToast();
     const [name, setName] = useState('');
     const [busy, setBusy] = useState(false);
+    // The key the last try was sent with: pressed again after a lost answer, they aren't added twice.
+    const attempt = useRef<SaveAttempt | null>(null);
 
     const add = async () => {
         if (!name.trim() || busy) return;
         setBusy(true);
         try {
-            const added = await api.addPlaceholder(groupId, name.trim());
+            attempt.current = attemptFor(attempt.current, { groupId, name: name.trim() }, Crypto.randomUUID);
+            const added = await api.addPlaceholder(groupId, { name: name.trim(), clientId: attempt.current.key });
+            attempt.current = null;
             await onAdded();
             setName('');
             onClose();

@@ -182,6 +182,23 @@ describe('the phone’s sign-in calls', () => {
         expect(onSignedOut).not.toHaveBeenCalled();
     });
 
+    it('gives up on an answer that starts and never finishes', async () => {
+        const store = memoryStore({ refreshToken: tokens(1).refreshToken, deviceId: 'device-1' });
+        const half = () => new Response(new ReadableStream({ start: (controller) => controller.enqueue(new TextEncoder().encode('{"tokens":')) }), { headers: { 'content-type': 'application/json' } });
+        const api = createApi({ baseUrl: 'https://splitit.test', store, device: () => ({ platform: 'android', name: 'Test', appVersion: '0.1.0' }), fetch: (async () => half()) as unknown as typeof fetch, timeoutMs: 40 });
+        await expect(api.groups()).rejects.toMatchObject({ kind: 'timeout' });
+        expect(store.peek()).not.toBeNull();
+    });
+
+    it('takes only SplitIT’s own words for a refusal: a proxy’s error page signs nobody out', async () => {
+        for (const status of [400, 401, 403, 502]) {
+            const { api, store, onSignedOut } = setup(() => new Response('<h1>Blocked by the network</h1>', { status }), { refreshToken: tokens(1).refreshToken, deviceId: 'device-1' });
+            await expect(api.groups()).rejects.toMatchObject({ kind: 'server', status });
+            expect(store.peek()).not.toBeNull();
+            expect(onSignedOut).not.toHaveBeenCalled();
+        }
+    });
+
     it('brings a trip’s picture as it was drawn, refreshing first like any call, and says why when there is none', async () => {
         const png = () => new Response(new Uint8Array([137, 80, 78, 71]), { headers: { 'content-type': 'image/png' } });
         const stored = { refreshToken: tokens(1).refreshToken, deviceId: 'device-1' };
@@ -211,7 +228,7 @@ describe('the phone’s sign-in calls', () => {
         await expect(api.recapPicture('g1', of)).rejects.toMatchObject({ kind: 'refused', code: 'not_found' });
         // A page that isn't a picture (a Wi-Fi's own sign-in, say) is never shared as one.
         answer = () => new Response('<html>Welcome to the café</html>', { headers: { 'content-type': 'text/html' } });
-        await expect(api.recapPicture('g1', of)).rejects.toMatchObject({ kind: 'bad_answer' });
+        await expect(api.recapPicture('g1', of)).rejects.toMatchObject({ kind: 'offline', code: 'not_splitit' });
         // The connection lost halfway.
         answer = () => Object.assign(png(), { arrayBuffer: () => Promise.reject(new TypeError('lost')) });
         await expect(api.recapPicture('g1', of)).rejects.toMatchObject({ kind: 'offline' });
