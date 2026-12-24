@@ -21,10 +21,10 @@ import { getNetworkErrorCopy, NetworkTaggedError } from '@/lib/networkErrors';
 import { percentWords, recapCategoryName, recapStory, type RecapCategory, type RecapPage, type TripRecap } from '@/lib/recap';
 import { groupSymbol } from '@/lib/recapIcons';
 import type { GroupRecap } from '@/lib/services/recap';
-import { sessionEnded } from '@/lib/signOut';
 import { fetcher } from '@/lib/swr';
 import { formatCurrency } from '@/lib/utils';
 import styles from './recap.module.css';
+import { webFetch } from '@/lib/webFetch';
 
 type RecapAnswer = GroupRecap & { currentUserId: string };
 type Amounts = 'shown' | 'hidden';
@@ -62,8 +62,7 @@ function usePicture(url: string | null, name: string) {
         const controller = new AbortController();
         void (async () => {
             try {
-                const response = await fetch(wanted, { signal: controller.signal, credentials: 'same-origin' });
-                if (response.status === 401) return sessionEnded();
+                const response = await webFetch(wanted, { signal: controller.signal, timeoutMs: 45_000 });
                 if (!response.ok) throw new Error(`The picture answered ${response.status}`);
                 const blob = await response.blob();
                 if (controller.signal.aborted) return;

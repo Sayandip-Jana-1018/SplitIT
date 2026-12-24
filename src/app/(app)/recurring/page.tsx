@@ -7,7 +7,7 @@
  * pause it or delete it. New ones come from Add expense ("Repeat"), or from
  * the suggestions: payments that already look like they come round.
  */
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import useSWR from 'swr';
 import { Pause, Play, Plus, Repeat as RepeatIcon, Sparkles } from 'lucide-react';
@@ -19,12 +19,13 @@ import Skeleton from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/Toast';
 import { CategoryTile, getCategoryConfig } from '@/components/ui/Icons';
 import type { Recurring, RecurringList, RepeatSuggestion } from '@/lib/contract/v1';
-import { newIdempotencyKey } from '@/lib/idempotency';
-import { getNetworkErrorCopy, NetworkTaggedError } from '@/lib/networkErrors';
+import { attemptFor, type SaveAttempt } from '@/lib/idempotency';
+import { failureText, getNetworkErrorCopy, NetworkTaggedError } from '@/lib/networkErrors';
 import { REPEAT_LABEL, repeatPhrase } from '@/lib/recurring';
 import { fetcher, refreshMoneyData } from '@/lib/swr';
 import { formatCurrency } from '@/lib/utils';
 import styles from './recurring.module.css';
+import { webFetch } from '@/lib/webFetch';
 
 const DAY = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', timeZone: 'UTC' });
 /** "7 Dec" for an India date ("2026-12-07"). */
@@ -47,22 +48,25 @@ export default function RecurringPage() {
     const monthly = Math.round(running.reduce((sum, rule) => sum + perMonth(rule), 0));
     const today = todayInIndia();
 
+    // The key the last try was sent with (lib/idempotency.ts).
+    const takeUpAttempt = useRef<SaveAttempt | null>(null);
     const takeUp = async (suggestion: RepeatSuggestion) => {
         const key = `${suggestion.groupId ?? ''}:${suggestion.title}`;
         setAdding(key);
+        const asked = {
+            groupId: suggestion.groupId,
+            title: suggestion.title,
+            amount: suggestion.amount,
+            category: suggestion.category,
+            every: suggestion.every,
+            startsOn: suggestion.nextOn,
+        };
+        takeUpAttempt.current = attemptFor(takeUpAttempt.current, asked);
         try {
-            const res = await fetch('/api/recurring', {
+            const res = await webFetch('/api/recurring', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    clientId: newIdempotencyKey(),
-                    groupId: suggestion.groupId,
-                    title: suggestion.title,
-                    amount: suggestion.amount,
-                    category: suggestion.category,
-                    every: suggestion.every,
-                    startsOn: suggestion.nextOn,
-                }),
+                body: JSON.stringify({ ...asked, clientId: takeUpAttempt.current.key }),
             });
             if (!res.ok) {
                 const err = await res.json().catch(() => ({}));
@@ -71,8 +75,8 @@ export default function RecurringPage() {
             }
             toast(`${suggestion.title} repeats ${REPEAT_LABEL[suggestion.every].toLowerCase()} from ${dayOf(suggestion.nextOn)}`, 'success');
             void refreshMoneyData();
-        } catch {
-            toast('Network error — please check your connection', 'error');
+        } catch (error) {
+            toast(failureText(error), 'error');
         } finally {
             setAdding(null);
         }
@@ -207,7 +211,7 @@ function RuleSheet({ rule, onClose, onDone }: { rule: Recurring; onClose: () => 
     const send = async (body: object, done: string) => {
         setBusy(true);
         try {
-            const res = await fetch(`/api/recurring/${rule.id}`, {
+            const res = await webFetch(`/api/recurring/${rule.id}`, {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(body),
@@ -219,8 +223,8 @@ function RuleSheet({ rule, onClose, onDone }: { rule: Recurring; onClose: () => 
             }
             toast(done, 'success');
             onDone();
-        } catch {
-            toast('Network error — please check your connection', 'error');
+        } catch (error) {
+            toast(failureText(error), 'error');
         } finally {
             setBusy(false);
         }
@@ -242,15 +246,15 @@ function RuleSheet({ rule, onClose, onDone }: { rule: Recurring; onClose: () => 
         }
         setBusy(true);
         try {
-            const res = await fetch(`/api/recurring/${rule.id}`, { method: 'DELETE' });
+            const res = await webFetch(`/api/recurring/${rule.id}`, { method: 'DELETE' });
             if (!res.ok && res.status !== 404) {
                 toast('Could not delete it', 'error');
                 return;
             }
             toast('It won’t repeat any more. What it added stays', 'info');
             onDone();
-        } catch {
-            toast('Network error — please check your connection', 'error');
+        } catch (error) {
+            toast(failureText(error), 'error');
         } finally {
             setBusy(false);
         }

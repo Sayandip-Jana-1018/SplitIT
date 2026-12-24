@@ -8,6 +8,10 @@
  * asks before anything else.
  */
 
+import { webFetch } from '@/lib/webFetch';
+
+/** Signing out runs these too, when the session may already be over: a 401 is just an answer. */
+const ASK = { signedOutOk: true } as const;
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
 
 /** Whether this browser can receive web notifications at all. */
@@ -44,7 +48,8 @@ export async function currentSubscription(): Promise<PushSubscription | null> {
 
 async function send(method: 'POST' | 'DELETE', subscription: PushSubscription | PushSubscriptionJSON): Promise<void> {
     const json = 'toJSON' in subscription ? subscription.toJSON() : subscription;
-    const response = await fetch('/api/push/web', {
+    const response = await webFetch('/api/push/web', {
+        ...ASK,
         method,
         headers: JSON_HEADERS,
         body: JSON.stringify(method === 'POST' ? { endpoint: json.endpoint, keys: json.keys } : { endpoint: json.endpoint }),
@@ -101,7 +106,8 @@ export async function turnOffWebPush(): Promise<void> {
 export async function testWebPush(): Promise<void> {
     const subscription = await currentSubscription();
     if (!subscription) throw new Error('Notifications are off on this device');
-    const response = await fetch('/api/push/web/test', {
+    const response = await webFetch('/api/push/web/test', {
+        ...ASK,
         method: 'POST',
         headers: JSON_HEADERS,
         body: JSON.stringify({ endpoint: subscription.endpoint }),

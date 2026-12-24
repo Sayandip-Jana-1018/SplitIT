@@ -19,10 +19,11 @@ import Skeleton from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/Toast';
 import { CategoryTile, getCategoryConfig } from '@/components/ui/Icons';
 import type { PersonalExpense } from '@/lib/contract/v1';
-import { getNetworkErrorCopy, NetworkTaggedError } from '@/lib/networkErrors';
+import { failureText, getNetworkErrorCopy, NetworkTaggedError } from '@/lib/networkErrors';
 import { fetcher, refreshMoneyData } from '@/lib/swr';
 import { CATEGORIES, formatCurrency } from '@/lib/utils';
 import styles from './personal.module.css';
+import { webFetch } from '@/lib/webFetch';
 
 const MONTH = new Intl.DateTimeFormat('en-IN', { month: 'long', year: 'numeric' });
 const DAY = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short' });
@@ -143,7 +144,7 @@ function EditSheet({ expense, onClose, onDone }: { expense: PersonalExpense; onC
         const when = new Date(year, month - 1, date, before.getHours(), before.getMinutes(), before.getSeconds());
         setBusy(true);
         try {
-            const res = await fetch(`/api/personal/${expense.id}`, {
+            const res = await webFetch(`/api/personal/${expense.id}`, {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ title: title.trim(), amount, category, date: when.toISOString() }),
@@ -155,8 +156,8 @@ function EditSheet({ expense, onClose, onDone }: { expense: PersonalExpense; onC
             }
             toast('Saved', 'success');
             onDone();
-        } catch {
-            toast('Network error — please check your connection', 'error');
+        } catch (error) {
+            toast(failureText(error), 'error');
         } finally {
             setBusy(false);
         }
@@ -169,15 +170,15 @@ function EditSheet({ expense, onClose, onDone }: { expense: PersonalExpense; onC
         }
         setBusy(true);
         try {
-            const res = await fetch(`/api/personal/${expense.id}`, { method: 'DELETE' });
+            const res = await webFetch(`/api/personal/${expense.id}`, { method: 'DELETE' });
             if (!res.ok && res.status !== 404) {
                 toast('Could not delete it', 'error');
                 return;
             }
             toast('Deleted', 'info');
             onDone();
-        } catch {
-            toast('Network error — please check your connection', 'error');
+        } catch (error) {
+            toast(failureText(error), 'error');
         } finally {
             setBusy(false);
         }

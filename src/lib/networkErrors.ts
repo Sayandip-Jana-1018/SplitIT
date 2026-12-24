@@ -1,6 +1,6 @@
 'use client';
 
-export type NetworkErrorVariant = 'default' | 'network' | 'restricted' | 'offline' | 'server';
+export type NetworkErrorVariant = 'default' | 'network' | 'restricted' | 'offline' | 'slow' | 'server';
 
 export class NetworkTaggedError extends Error {
     variant: NetworkErrorVariant;
@@ -14,7 +14,7 @@ export class NetworkTaggedError extends Error {
 
 const RESTRICTED_NETWORK_EVENT = 'splitit:network-blocked';
 
-function emitRestrictedNetworkSignal() {
+export function emitRestrictedNetworkSignal() {
     if (typeof window === 'undefined') return;
     window.dispatchEvent(new CustomEvent(RESTRICTED_NETWORK_EVENT));
 }
@@ -56,6 +56,11 @@ export function getNetworkErrorCopy(variant: NetworkErrorVariant) {
                 title: 'You are offline',
                 message: 'Reconnect to the internet and try again. SplitIT will be ready when your connection returns.',
             };
+        case 'slow':
+            return {
+                title: 'Taking too long',
+                message: 'SplitIT didn’t answer in time. Check your connection and try again.',
+            };
         case 'restricted':
             return {
                 title: 'Out of network',
@@ -84,10 +89,13 @@ export function toNetworkTaggedError(params: {
     response?: Response | null;
 }) {
     const variant = classifyNetworkError(params);
-    if (variant === 'restricted') {
-        emitRestrictedNetworkSignal();
-    }
+    return new NetworkTaggedError(variant, getNetworkErrorCopy(variant).message);
+}
 
-    const copy = getNetworkErrorCopy(variant);
-    return new NetworkTaggedError(variant, copy.message);
+/** One sentence for a request that failed, to show where it was asked for. */
+export function failureText(error: unknown): string {
+    if (!(error instanceof NetworkTaggedError)) return 'Something went wrong. Please try again.';
+    if (error.variant === 'offline') return 'You’re offline. Reconnect and try again.';
+    if (error.variant === 'restricted') return 'Couldn’t reach SplitIT. Check your connection and try again.';
+    return error.message;
 }

@@ -9,6 +9,8 @@ import Avatar from '@/components/ui/Avatar';
 import Button from '@/components/ui/Button';
 import { adjustmentLooksWrong, splitReceipt, type ReceiptLine } from '@/lib/receiptSplit';
 import { formatCurrency } from '@/lib/utils';
+import { failureText } from '@/lib/networkErrors';
+import { fetcher } from '@/lib/swr';
 
 /* ── Types ── */
 interface MemberInfo {
@@ -46,6 +48,8 @@ export default function SplitByItems({
     const [groups, setGroups] = useState<GroupOption[]>([]);
     const [chosenGroupId, setChosenGroupId] = useState<string | null>(null);
     const [loadingMembers, setLoadingMembers] = useState(true);
+    const [loadFailed, setLoadFailed] = useState<string | null>(null);
+    const [loadTry, setLoadTry] = useState(0);
     // For each item index → set of member IDs who had that item
     const [assignments, setAssignments] = useState<Record<number, Set<string>>>({});
     const [expandedItem, setExpandedItem] = useState<number | null>(null);
@@ -63,10 +67,9 @@ export default function SplitByItems({
         let cancelled = false;
         void (async () => {
             try {
-                const res = await fetch('/api/groups');
-                if (!res.ok) return;
-                const data = await res.json();
+                const data = await fetcher<unknown>('/api/groups');
                 if (cancelled || !Array.isArray(data)) return;
+                setLoadFailed(null);
 
                 const options: GroupOption[] = data.map((group: {
                     id: string;
@@ -87,14 +90,14 @@ export default function SplitByItems({
                 setGroups(options);
                 setChosenGroupId(chosen?.id ?? null);
                 setAssignments(everyoneHadEverything(items, chosen?.members ?? []));
-            } catch (e) {
-                console.error('Failed to fetch members:', e);
+            } catch (error) {
+                if (!cancelled) setLoadFailed(failureText(error));
             } finally {
                 if (!cancelled) setLoadingMembers(false);
             }
         })();
         return () => { cancelled = true; };
-    }, [isOpen, items, groupId]);
+    }, [isOpen, items, groupId, loadTry]);
 
     const chooseGroup = (id: string) => {
         setChosenGroupId(id);
@@ -281,7 +284,12 @@ export default function SplitByItems({
                                 display: 'flex', alignItems: 'center', justifyContent: 'center', textAlign: 'center',
                                 height: 200, color: 'var(--fg-tertiary)', fontSize: '14px', fontWeight: 500, padding: '0 24px',
                             }}>
-                                Create a group first, then split this bill by item with the people in it.
+                                {loadFailed ? (
+                                    <div role="alert" style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 14 }}>
+                                        Couldn’t load your groups. {loadFailed}
+                                        <Button variant="secondary" size="sm" onClick={() => { setLoadingMembers(true); setLoadTry((tries) => tries + 1); }}>Try again</Button>
+                                    </div>
+                                ) : 'Create a group first, then split this bill by item with the people in it.'}
                             </div>
                         ) : (
                             <>

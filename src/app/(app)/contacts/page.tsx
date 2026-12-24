@@ -38,9 +38,10 @@ import {
     Tag,
 } from '@/components/ui/kit';
 import { useToast } from '@/components/ui/Toast';
-import { getNetworkErrorCopy, NetworkTaggedError } from '@/lib/networkErrors';
+import { failureText, getNetworkErrorCopy, NetworkTaggedError } from '@/lib/networkErrors';
 import { fetcher } from '@/lib/swr';
 import styles from './contacts.module.css';
+import { webFetch } from '@/lib/webFetch';
 
 interface Contact {
     id: string;
@@ -146,7 +147,7 @@ export default function ContactsPage() {
 
         setSaving(true);
         try {
-            const res = await fetch('/api/contacts', {
+            const res = await webFetch('/api/contacts', {
                 method: 'POST',
                 headers: JSON_HEADERS,
                 body: JSON.stringify({ name, email, phone: phone || undefined }),
@@ -182,7 +183,7 @@ export default function ContactsPage() {
         }
         setRemoving(true);
         try {
-            const res = await fetch(`/api/contacts?id=${encodeURIComponent(selected.id)}`, { method: 'DELETE' });
+            const res = await webFetch(`/api/contacts?id=${encodeURIComponent(selected.id)}`, { method: 'DELETE' });
             if (res.ok) {
                 const removedId = selected.id;
                 await mutate((prev) => (prev ?? []).filter((contact) => contact.id !== removedId), { revalidate: false });
@@ -191,8 +192,8 @@ export default function ContactsPage() {
             } else {
                 toast(errorMessage(await res.json().catch(() => null), 'Could not remove this contact'), 'error');
             }
-        } catch {
-            toast('Network error — try again', 'error');
+        } catch (error) {
+            toast(failureText(error), 'error');
         } finally {
             setRemoving(false);
         }
@@ -209,7 +210,7 @@ export default function ContactsPage() {
         if (!groupPickerFor || !invitee) return;
         setSendingTo(groupId);
         try {
-            const res = await fetch('/api/invitations', {
+            const res = await webFetch('/api/invitations', {
                 method: 'POST',
                 headers: JSON_HEADERS,
                 body: JSON.stringify({ groupId, inviteeId: invitee.id }),
@@ -221,8 +222,8 @@ export default function ContactsPage() {
             } else {
                 toast(errorMessage(payload, 'Could not send the invite'), 'error');
             }
-        } catch {
-            toast('Network error — try again', 'error');
+        } catch (error) {
+            toast(failureText(error), 'error');
         } finally {
             setSendingTo(null);
         }
@@ -235,7 +236,7 @@ export default function ContactsPage() {
         setShareData(null);
         setCopied(false);
         try {
-            const res = await fetch('/api/contacts/invite', {
+            const res = await webFetch('/api/contacts/invite', {
                 method: 'POST',
                 headers: JSON_HEADERS,
                 body: JSON.stringify({ contactId: contact.id }),
@@ -247,8 +248,8 @@ export default function ContactsPage() {
                 toast('Could not create an invite link', 'error');
                 setShareFor(null);
             }
-        } catch {
-            toast('Network error — try again', 'error');
+        } catch (error) {
+            toast(failureText(error), 'error');
             setShareFor(null);
         }
     };

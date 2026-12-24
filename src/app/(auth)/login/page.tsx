@@ -12,6 +12,8 @@ import { Notice } from '@/components/ui/kit';
 import { AgreeNote, AuthCard, authErrorMessage, PasswordToggle, safeCallbackUrl, SocialSignIn } from '@/components/auth/AuthKit';
 import styles from '@/components/auth/auth.module.css';
 import { authHref } from '@/lib/returnTo';
+import { failureText } from '@/lib/networkErrors';
+import { inTime, webFetch } from '@/lib/webFetch';
 
 export default function LoginPage() {
     return (
@@ -36,21 +38,28 @@ function LoginForm() {
         setLoading(true);
         setError('');
         try {
+            // Asked first: next-auth's signIn leaves this page for an error page when it can't reach the server.
+            await webFetch('/api/auth/csrf');
             // `invite`: an address still to be confirmed gets a new link, which leads back to it too.
-            const result = await signIn('credentials', { email: email.trim(), password, invite: callbackUrl, redirect: false });
+            const result = await inTime(signIn('credentials', { email: email.trim(), password, invite: callbackUrl, redirect: false }));
             if (result?.code === 'email_unverified') {
                 setError('Confirm your email first: we’ve sent a link to your inbox. Open it, then sign in. It can take a minute; check spam too.');
                 setLoading(false);
                 return;
             }
-            if (!result || result.error) {
+            if (!result || (result.error && result.error !== 'CredentialsSignin')) {
+                setError(authErrorMessage('Configuration'));
+                setLoading(false);
+                return;
+            }
+            if (result.error) {
                 setError('That email and password don’t match. Try again, or reset your password.');
                 setLoading(false);
                 return;
             }
             router.replace(callbackUrl);
-        } catch {
-            setError('Something went wrong. Please try again.');
+        } catch (error) {
+            setError(failureText(error));
             setLoading(false);
         }
     };

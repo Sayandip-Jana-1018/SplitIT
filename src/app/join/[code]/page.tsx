@@ -9,9 +9,10 @@ import Button from '@/components/ui/Button';
 import { Notice, Spinner } from '@/components/ui/kit';
 import { AuthCard, PublicShell, apiErrorMessage } from '@/components/auth/AuthKit';
 import { joinPath, readJoinLink } from '@/lib/joinLink';
-import { sessionEnded } from '@/lib/signOut';
 import { cn } from '@/lib/utils';
 import styles from '@/components/auth/auth.module.css';
+import { failureText } from '@/lib/networkErrors';
+import { webFetch } from '@/lib/webFetch';
 
 interface GroupPreview {
     id: string;
@@ -22,7 +23,7 @@ interface GroupPreview {
 
 /** Resolves to null when the invite code is unknown or expired. */
 async function previewFetcher(url: string): Promise<GroupPreview | null> {
-    const response = await fetch(url);
+    const response = await webFetch(url, { signedOutOk: true });
     if (!response.ok) {
         if (response.status >= 500) throw new Error('Server error');
         return null;
@@ -49,15 +50,12 @@ export default function JoinGroupPage() {
         // Who sent the link, kept through signing in too.
         const { by } = readJoinLink(window.location.href);
         try {
-            const res = await fetch('/api/groups/join', {
+            const res = await webFetch('/api/groups/join', {
                 method: 'POST',
+                returnTo: joinPath(code, by),
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ inviteCode: code, by }),
             });
-            if (res.status === 401) {
-                sessionEnded(joinPath(code, by));
-                return;
-            }
             const data = await res.json().catch(() => null);
             if (res.ok || data?.message === 'Already a member') {
                 setJoined(true);
@@ -65,8 +63,8 @@ export default function JoinGroupPage() {
             } else {
                 setJoinError(apiErrorMessage(data, 'We couldn’t add you to this group. Please try again.'));
             }
-        } catch {
-            setJoinError('Network error — please try again.');
+        } catch (error) {
+            setJoinError(failureText(error));
         } finally {
             setJoining(false);
         }

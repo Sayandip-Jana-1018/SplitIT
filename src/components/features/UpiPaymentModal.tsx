@@ -12,6 +12,8 @@ import { pulse } from '@/hooks/useHaptics';
 import { isAppleMobile, upiAppLinks } from '@/lib/upi';
 import { cn, formatCurrency } from '@/lib/utils';
 import styles from './upi.module.css';
+import { webFetch } from '@/lib/webFetch';
+import { failureText } from '@/lib/networkErrors';
 
 interface UpiPaymentModalProps {
     isOpen: boolean;
@@ -115,7 +117,7 @@ function UpiFlow({ amount, payeeName, settlementId, payeeUpiId: knownUpiId, onCl
 
         setLoading(true);
         try {
-            const res = await fetch(`/api/settlements/${settlementId}/pay`, { method: 'POST' });
+            const res = await webFetch(`/api/settlements/${settlementId}/pay`, { method: 'POST' });
             const data = await res.json().catch(() => null);
             if (!res.ok || !data?.upiUrl) {
                 // Only a payee without a UPI ID is worked around, by typing theirs in.
@@ -130,8 +132,8 @@ function UpiFlow({ amount, payeeName, settlementId, payeeUpiId: knownUpiId, onCl
                 return;
             }
             openPayment(data.upiUrl, data.payeeUpiId || '');
-        } catch {
-            setError('Network error — please try again.');
+        } catch (error) {
+            setError(failureText(error));
         } finally {
             setLoading(false);
         }
@@ -145,7 +147,7 @@ function UpiFlow({ amount, payeeName, settlementId, payeeUpiId: knownUpiId, onCl
         }
         setLoading(true);
         try {
-            const res = await fetch(`/api/settlements/${settlementId}/confirm`, {
+            const res = await webFetch(`/api/settlements/${settlementId}/confirm`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ action: 'paid', utrNumber: utr.trim() || undefined }),
@@ -157,8 +159,8 @@ function UpiFlow({ amount, payeeName, settlementId, payeeUpiId: knownUpiId, onCl
             }
             pulse('success');
             setStep('done');
-        } catch {
-            setError('Network error — please try again.');
+        } catch (error) {
+            setError(failureText(error));
         } finally {
             setLoading(false);
         }

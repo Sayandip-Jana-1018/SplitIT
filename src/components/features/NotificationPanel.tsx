@@ -11,6 +11,9 @@ import { useDialogFocus } from '@/hooks/useDialogFocus';
 import { useIsClient } from '@/hooks/useMediaQuery';
 import { cn, timeAgo } from '@/lib/utils';
 import styles from './notifications.module.css';
+import { useToast } from '@/components/ui/Toast';
+import { failureText } from '@/lib/networkErrors';
+import { webFetch } from '@/lib/webFetch';
 
 interface Notification {
     id: string;
@@ -46,10 +49,11 @@ export default function NotificationPanel() {
     const [actionLoading, setActionLoading] = useState<string | null>(null);
     const mounted = useIsClient();
     const router = useRouter();
+    const { toast } = useToast();
 
     const fetchNotifications = useCallback(async () => {
         try {
-            const res = await fetch('/api/notifications');
+            const res = await webFetch('/api/notifications');
             if (res.ok) {
                 const data = await res.json();
                 setNotifications(data.data || []);
@@ -67,18 +71,23 @@ export default function NotificationPanel() {
 
         setActionLoading(`${notif.id}-${status}`);
         try {
-            const res = await fetch(`/api/invitations/${invitationId}`, {
+            const res = await webFetch(`/api/invitations/${invitationId}`, {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ status }),
             });
-            const data = await res.json();
+            const data = await res.json().catch(() => ({}));
+            if (!res.ok) {
+                toast(typeof data.error === 'string' ? data.error : 'Could not answer the invite. Try again in a moment.', 'error');
+                return;
+            }
 
-            await fetch('/api/notifications', {
+            // The answer is in; that the notice was read can wait for the next look.
+            await webFetch('/api/notifications', {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ ids: [notif.id] }),
-            });
+            }).catch(() => undefined);
 
             setNotifications(prev => prev.map(n => n.id === notif.id ? { ...n, read: true } : n));
             setUnreadCount(prev => Math.max(0, prev - 1));
@@ -89,8 +98,8 @@ export default function NotificationPanel() {
             }
 
             setTimeout(fetchNotifications, 500);
-        } catch {
-            // silent
+        } catch (error) {
+            toast(failureText(error), 'error');
         } finally {
             setActionLoading(null);
         }
@@ -107,7 +116,7 @@ export default function NotificationPanel() {
 
     const markAllRead = async () => {
         try {
-            await fetch('/api/notifications', {
+            await webFetch('/api/notifications', {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ markAll: true }),
@@ -120,7 +129,7 @@ export default function NotificationPanel() {
     const handleNotificationClick = async (notif: Notification) => {
         if (!notif.read) {
             try {
-                await fetch('/api/notifications', {
+                await webFetch('/api/notifications', {
                     method: 'PATCH',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ ids: [notif.id] }),

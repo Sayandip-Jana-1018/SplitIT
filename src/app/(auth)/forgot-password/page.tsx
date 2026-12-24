@@ -10,6 +10,8 @@ import { Notice } from '@/components/ui/kit';
 import { AuthCard, apiErrorMessage } from '@/components/auth/AuthKit';
 import { cn } from '@/lib/utils';
 import styles from '@/components/auth/auth.module.css';
+import { EMAIL_LIMIT_MS, webFetch } from '@/lib/webFetch';
+import { failureText } from '@/lib/networkErrors';
 
 export default function ForgotPasswordPage() {
     const [email, setEmail] = useState('');
@@ -22,7 +24,8 @@ export default function ForgotPasswordPage() {
         setLoading(true);
         setError('');
         try {
-            const res = await fetch('/api/auth/forgot-password', {
+            const res = await webFetch('/api/auth/forgot-password', {
+                timeoutMs: EMAIL_LIMIT_MS,
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ email: address }),
@@ -33,8 +36,8 @@ export default function ForgotPasswordPage() {
                 return false;
             }
             return true;
-        } catch {
-            setError('Network error. Please try again.');
+        } catch (error) {
+            setError(failureText(error));
             return false;
         } finally {
             setLoading(false);

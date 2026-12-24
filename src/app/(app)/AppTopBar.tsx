@@ -28,7 +28,7 @@ import BrandMark from '@/components/ui/BrandMark';
 import { IconButton } from '@/components/ui/kit';
 import type { useCurrentUser } from '@/hooks/useCurrentUser';
 import { isNavActive } from '@/lib/navigation';
-import { signOutAndForget } from '@/lib/signOut';
+import { useSignOut } from '@/hooks/useSignOut';
 import { cn } from '@/lib/utils';
 import styles from './appTopBar.module.css';
 
@@ -160,6 +160,7 @@ export default function AppTopBar({
 }
 
 function AccountMenu({ user, pathname }: { user: CurrentUser; pathname: string }) {
+    const signOut = useSignOut();
     // Tied to the path it was opened on, so any navigation closes it (as the drawer does).
     const [openPath, setOpenPath] = useState<string | null>(null);
     const open = openPath === pathname;
@@ -263,7 +264,7 @@ function AccountMenu({ user, pathname }: { user: CurrentUser; pathname: string }
                             type="button"
                             role="menuitem"
                             className={cn(styles.menuItem, styles.menuDanger)}
-                            onClick={() => signOutAndForget('/login')}
+                            onClick={() => void signOut()}
                         >
                             <span className={styles.menuIcon}><LogOut size={16} /></span>
                             Sign out

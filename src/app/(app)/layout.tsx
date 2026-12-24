@@ -5,7 +5,7 @@ import Link from 'next/link';
 import dynamic from 'next/dynamic';
 import { usePathname, useRouter } from 'next/navigation';
 import { AnimatePresence, motion, type PanInfo } from 'framer-motion';
-import { signOutAndForget } from '@/lib/signOut';
+import { useSignOut } from '@/hooks/useSignOut';
 import {
     ArrowLeft,
     ArrowRightLeft,
@@ -42,11 +42,12 @@ import { isNavActive } from '@/lib/navigation';
 import { UI_EVENTS } from '@/lib/uiEvents';
 import { cn } from '@/lib/utils';
 import styles from './app.module.css';
+import { goWithout } from '@/components/ui/MissingPart';
 
-const NotificationPanel = dynamic(() => import('@/components/features/NotificationPanel'), { ssr: false });
-const AIChatPanel = dynamic(() => import('@/components/features/AIChatPanel'), { ssr: false });
-const OnboardingTour = dynamic(() => import('@/components/features/OnboardingTour'), { ssr: false });
-const GlobalSearch = dynamic(() => import('@/components/ui/GlobalSearch'), { ssr: false });
+const NotificationPanel = dynamic(() => import('@/components/features/NotificationPanel').catch(goWithout), { ssr: false });
+const AIChatPanel = dynamic(() => import('@/components/features/AIChatPanel').catch(goWithout), { ssr: false });
+const OnboardingTour = dynamic(() => import('@/components/features/OnboardingTour').catch(goWithout), { ssr: false });
+const GlobalSearch = dynamic(() => import('@/components/ui/GlobalSearch').catch(goWithout), { ssr: false });
 
 interface NavEntry {
     href: string;
@@ -533,6 +534,7 @@ function NavPanel({
     onSearch: () => void;
     onClose?: () => void;
 }) {
+    const signOut = useSignOut();
     return (
         <div className={styles.nav}>
             <div className={styles.navTop}>
@@ -580,7 +582,7 @@ function NavPanel({
             </nav>
 
             <div className={styles.navFooter}>
-                <button type="button" className={styles.signOut} onClick={() => signOutAndForget('/login')}>
+                <button type="button" className={styles.signOut} onClick={() => void signOut()}>
                     <LogOut size={17} />
                     Sign out
                 </button>

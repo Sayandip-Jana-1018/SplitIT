@@ -11,6 +11,8 @@ import { AuthCard, PublicShell, apiErrorMessage } from '@/components/auth/AuthKi
 import { sessionEnded } from '@/lib/signOut';
 import { cn } from '@/lib/utils';
 import styles from '@/components/auth/auth.module.css';
+import { failureText } from '@/lib/networkErrors';
+import { webFetch } from '@/lib/webFetch';
 
 /**
  * A friend's claim link (src/lib/services/placeholders.ts): someone added you to a group by name
@@ -26,7 +28,7 @@ interface ClaimPreview {
 }
 
 async function previewFetcher(url: string): Promise<ClaimPreview | null> {
-    const response = await fetch(url);
+    const response = await webFetch(url, { signedOutOk: true });
     if (!response.ok) {
         if (response.status >= 500) throw new Error('Server error');
         return null;
@@ -49,11 +51,7 @@ export default function ClaimPage() {
         setClaiming(true);
         setClaimError('');
         try {
-            const res = await fetch(`/api/claim/${encodeURIComponent(token)}`, { method: 'POST' });
-            if (res.status === 401) {
-                sessionEnded(`/claim/${token}`);
-                return;
-            }
+            const res = await webFetch(`/api/claim/${encodeURIComponent(token)}`, { method: 'POST' });
             const data = await res.json().catch(() => null);
             if (res.ok) {
                 const first = (data?.groupIds as string[] | undefined)?.[0];
@@ -62,8 +60,8 @@ export default function ClaimPage() {
             } else {
                 setClaimError(apiErrorMessage(data, 'We couldn’t finish that. Please try again.'));
             }
-        } catch {
-            setClaimError('Network error — please try again.');
+        } catch (error) {
+            setClaimError(failureText(error));
         } finally {
             setClaiming(false);
         }

@@ -25,6 +25,7 @@ import Button from '@/components/ui/Button';
 import Modal from '@/components/ui/Modal';
 import Avatar from '@/components/ui/Avatar';
 import EmptyState from '@/components/ui/EmptyState';
+import ErrorState from '@/components/ui/ErrorState';
 import Skeleton from '@/components/ui/Skeleton';
 import { useToast } from '@/components/ui/Toast';
 import { CategoryTile, PaymentIcon, getCategoryConfig } from '@/components/ui/Icons';
@@ -33,8 +34,8 @@ import { isRepeat, REPEAT_LABEL, type Repeat } from '@/lib/recurring';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { useHaptics } from '@/hooks/useHaptics';
 import { inferCategory } from '@/lib/categoryInference';
-import { newIdempotencyKey } from '@/lib/idempotency';
-import { refreshMoneyData } from '@/lib/swr';
+import { attemptFor, type SaveAttempt } from '@/lib/idempotency';
+import { fetcher, refreshMoneyData } from '@/lib/swr';
 import { CATEGORIES, PAYMENT_METHODS, formatCurrency, toPaise, cn } from '@/lib/utils';
 import { checkPayers, mainPayer } from '@/lib/payers';
 import { lockedFromShares, planSplit, restPhrase, settleRestOn } from '@/lib/splitModel';
@@ -43,6 +44,8 @@ import { sharesByWeight } from '@/lib/splits';
 import styles from './quickadd.module.css';
 import VoiceInput from '@/components/features/VoiceInput';
 import type { VoiceParseResult } from '@/components/features/VoiceInput';
+import { webFetch } from '@/lib/webFetch';
+import { failureText, getNetworkErrorCopy, NetworkTaggedError, type NetworkErrorVariant } from '@/lib/networkErrors';
 
 interface GroupItem {
     id: string;
@@ -63,6 +66,12 @@ interface MemberItem {
     id: string;
     name: string;
     image?: string | null;
+}
+
+/** What this form needs of GET /api/groups/:id. */
+interface GroupDetail {
+    activeTrip?: { id: string } | null;
+    members?: { user: { id: string; name: string | null; image?: string | null } }[];
 }
 
 /**
@@ -116,6 +125,12 @@ function QuickAddContent() {
     const [activeTripId, setActiveTripId] = useState<string>('');
     const [members, setMembers] = useState<MemberItem[]>([]);
     const [loadingGroups, setLoadingGroups] = useState(true);
+    const [groupsError, setGroupsError] = useState<NetworkErrorVariant | null>(null);
+    const [groupsTry, setGroupsTry] = useState(0);
+    // Whose people and trip are in `members` and `activeTripId`: until it's the picked group, nothing saves.
+    const [loadedGroupId, setLoadedGroupId] = useState('');
+    const [membersError, setMembersError] = useState<string | null>(null);
+    const [membersTry, setMembersTry] = useState(0);
     const [recentTransactions, setRecentTransactions] = useState<RecentTransaction[]>([]);
     const [recentGroupIds, setRecentGroupIds] = useState<string[]>([]);
     const [recentPayersByGroup, setRecentPayersByGroup] = useState<Record<string, string[]>>({});
@@ -135,7 +150,7 @@ function QuickAddContent() {
     // A second tap can land before React re-renders the button as busy.
     const saveInFlight = useRef(false);
     // The key the last save of this expense was sent with (lib/idempotency.ts).
-    const saveAttempt = useRef<{ key: string; payload: string } | null>(null);
+    const saveAttempt = useRef<SaveAttempt | null>(null);
     const [selectedMembers, setSelectedMembers] = useState<Set<string>>(new Set());
     const [isCustomCategory, setIsCustomCategory] = useState(false);
     const [customCatValue, setCustomCatValue] = useState('');
@@ -231,22 +246,21 @@ function QuickAddContent() {
     useEffect(() => {
         async function loadGroups() {
             try {
-                const res = await fetch('/api/groups');
-                if (res.ok) {
-                    const data: GroupItem[] = await res.json();
-                    setGroups(data);
-                    const requested = searchParams.get('groupId');
-                    const initial = data.find((group) => group.id === requested) ?? data[0];
-                    if (initial) setSelectedGroupId(initial.id);
-                }
-            } catch {
-                // handled by empty state
+                const data = await fetcher<GroupItem[]>('/api/groups');
+                setGroups(data);
+                setGroupsError(null);
+                const requested = searchParams.get('groupId');
+                const initial = data.find((group) => group.id === requested) ?? data[0];
+                if (initial) setSelectedGroupId(initial.id);
+            } catch (error) {
+                // "Create a group first" is only for someone without one.
+                setGroupsError(error instanceof NetworkTaggedError ? error.variant : 'default');
             } finally {
                 setLoadingGroups(false);
             }
         }
         void loadGroups();
-    }, [searchParams]);
+    }, [searchParams, groupsTry]);
 
     useEffect(() => {
         try {
@@ -263,7 +277,7 @@ function QuickAddContent() {
     useEffect(() => {
         if (loadingGroups || restoredDraftRef.current || groups.length === 0) return;
 
-        const hasUrlPrefill = ['amount', 'title', 'method', 'category', 'splitData', 'receiptUrl', 'groupId']
+        const hasUrlPrefill = ['amount', 'title', 'method', 'category', 'splitData', 'receiptUrl']
             .some((key) => searchParams.has(key));
 
         restoredDraftRef.current = true;
@@ -286,6 +300,10 @@ function QuickAddContent() {
                 locked?: Record<string, string>;
                 customSplits?: { userId: string; amount: number }[];
             };
+
+            // Opened for one group: only what was being typed for that group (signing in again comes back here).
+            const askedFor = searchParams.get('groupId');
+            if (askedFor && askedFor !== draft.selectedGroupId) return;
 
             if (draft.selectedGroupId && groups.some((group) => group.id === draft.selectedGroupId)) {
                 setSelectedGroupId(draft.selectedGroupId);
@@ -337,33 +355,31 @@ function QuickAddContent() {
 
         async function loadGroupDetail() {
             try {
-                const res = await fetch(`/api/groups/${selectedGroupId}`);
-                if (!res.ok || cancelled) return;
-                const data = await res.json();
+                const data = await fetcher<GroupDetail>(`/api/groups/${selectedGroupId}`);
+                if (cancelled) return;
 
-                if (data.activeTrip) {
-                    setActiveTripId(data.activeTrip.id);
-                } else {
+                let tripId = data.activeTrip?.id ?? '';
+                if (!tripId) {
                     try {
-                        const tripRes = await fetch('/api/trips', {
+                        const tripRes = await webFetch('/api/trips', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify({ groupId: selectedGroupId, title: 'General' }),
                         });
-                        if (tripRes.ok && !cancelled) {
-                            const trip = await tripRes.json();
-                            setActiveTripId(trip.id);
-                        }
+                        if (tripRes.ok) tripId = (await tripRes.json()).id;
                     } catch { /* surfaced on save */ }
                 }
 
                 if (cancelled) return;
-                const memberList: MemberItem[] = (data.members || []).map((m: { user: { id: string; name: string | null; image?: string | null } }) => ({
+                const memberList: MemberItem[] = (data.members || []).map((m) => ({
                     id: m.user.id,
                     name: m.user.name || 'Unknown',
                     image: m.user.image || null,
                 }));
                 setMembers(memberList);
+                setActiveTripId(tripId);
+                setLoadedGroupId(selectedGroupId);
+                setMembersError(null);
 
                 const memberIds = new Set(memberList.map((member) => member.id));
                 const switchedGroup = lastLoadedGroupRef.current !== null && lastLoadedGroupRef.current !== selectedGroupId;
@@ -390,14 +406,15 @@ function QuickAddContent() {
                     const fallback = currentUser && memberIds.has(currentUser.id) ? currentUser.id : memberList[0]?.id;
                     if (fallback) setPayerId(fallback);
                 }
-            } catch {
-                // silent — the form stays usable
+            } catch (error) {
+                // Without its people the bill can't be split: said where they would be.
+                if (!cancelled) setMembersError(failureText(error));
             }
         }
 
         void loadGroupDetail();
         return () => { cancelled = true; };
-    }, [selectedGroupId, currentUser]);
+    }, [selectedGroupId, currentUser, membersTry]);
 
     // ── Recents ──
     useEffect(() => {
@@ -424,7 +441,7 @@ function QuickAddContent() {
         let cancelled = false;
         void (async () => {
             try {
-                const res = await fetch(`/api/transactions?tripId=${activeTripId}&limit=20`);
+                const res = await webFetch(`/api/transactions?tripId=${activeTripId}&limit=20`);
                 if (!res.ok) return;
                 const data = await res.json();
                 if (!cancelled) setRecentTransactions(Array.isArray(data) ? data : []);
@@ -684,11 +701,10 @@ function QuickAddContent() {
     /** Just for you (src/lib/services/personal.ts): kept apart from every group and balance. */
     const savePersonal = async () => {
         const payload = { title: effectiveTitle, amount: totalPaise, category, ...(repeat === 'never' ? {} : { repeat }) };
-        const payloadText = JSON.stringify(payload);
         // The same expense keeps its key, so a retry after a lost answer finds the one saved.
-        if (saveAttempt.current?.payload !== payloadText) saveAttempt.current = { key: newIdempotencyKey(), payload: payloadText };
+        saveAttempt.current = attemptFor(saveAttempt.current, payload);
         try {
-            const res = await fetch('/api/personal', {
+            const res = await webFetch('/api/personal', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ ...payload, clientId: saveAttempt.current.key }),
@@ -701,8 +717,8 @@ function QuickAddContent() {
             try { window.localStorage.removeItem(EXPENSE_DRAFT_KEY); } catch { /* ignore */ }
             toast(repeat === 'never' ? `Added ${formatCurrency(totalPaise)} to Personal` : `Added ${formatCurrency(totalPaise)} to Personal · repeats ${REPEAT_LABEL[repeat].toLowerCase()}`, 'success', { moment: 'money' });
             router.push(repeat === 'never' ? '/personal' : '/recurring');
-        } catch {
-            toast('Network error — please check your connection', 'error');
+        } catch (error) {
+            toast(failureText(error), 'error');
         }
     };
 
@@ -717,6 +733,11 @@ function QuickAddContent() {
         }
         if (!selectedGroupId) {
             toast('Pick a group first', 'error');
+            return;
+        }
+        if (loadedGroupId !== selectedGroupId) {
+            // Saved now, it would go to the group picked before this one.
+            toast(membersError ?? 'Still loading the people in this group. Try again in a moment.', membersError ? 'error' : 'info');
             return;
         }
         if (duplicateCandidates.length > 0 && !duplicateAcknowledged) {
@@ -749,7 +770,7 @@ function QuickAddContent() {
         let tripId = activeTripId;
         if (!tripId) {
             try {
-                const tripRes = await fetch('/api/trips', {
+                const tripRes = await webFetch('/api/trips', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ groupId: selectedGroupId, title: 'General' }),
@@ -761,8 +782,8 @@ function QuickAddContent() {
                 const trip = await tripRes.json();
                 tripId = trip.id;
                 setActiveTripId(trip.id);
-            } catch {
-                toast('Network error — please try again', 'error');
+            } catch (error) {
+                toast(failureText(error), 'error');
                 return;
             }
         }
@@ -794,14 +815,11 @@ function QuickAddContent() {
             // The same expense keeps its key: a retry after an answer that got
             // lost finds the expense the first try saved instead of adding it
             // twice. A changed expense is a new one, with a new key.
-            const payloadText = JSON.stringify(payload);
-            if (saveAttempt.current?.payload !== payloadText) {
-                saveAttempt.current = { key: newIdempotencyKey(), payload: payloadText };
-            }
-            const res = await fetch('/api/transactions', {
+            saveAttempt.current = attemptFor(saveAttempt.current, payload);
+            const res = await webFetch('/api/transactions', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json', 'Idempotency-Key': saveAttempt.current.key },
-                body: payloadText,
+                body: saveAttempt.current.payload,
             });
 
             if (res.ok) {
@@ -823,12 +841,12 @@ function QuickAddContent() {
                             label: 'Undo',
                             onClick: async () => {
                                 try {
-                                    const undo = await fetch(`/api/transactions/${created.id}`, { method: 'DELETE' });
-                                    if (undo.ok) {
-                                        toast('Expense removed', 'info');
-                                        void refreshMoneyData();
-                                    }
-                                } catch { /* ignore */ }
+                                    const undo = await webFetch(`/api/transactions/${created.id}`, { method: 'DELETE' });
+                                    toast(undo.ok ? 'Expense removed' : 'Could not remove it. Open the expense to delete it', undo.ok ? 'info' : 'error');
+                                    void refreshMoneyData();
+                                } catch (error) {
+                                    toast(failureText(error), 'error');
+                                }
                             },
                         },
                     } : { moment: 'money' });
@@ -838,8 +856,8 @@ function QuickAddContent() {
                 const err = await res.json().catch(() => ({}));
                 toast(err.error || 'Could not add this expense', 'error');
             }
-        } catch {
-            toast('Network error — please check your connection', 'error');
+        } catch (error) {
+            toast(failureText(error), 'error');
         }
     };
 
@@ -882,6 +900,15 @@ function QuickAddContent() {
                 <Skeleton variant="rectangular" height={56} radius={20} />
                 <Skeleton variant="rectangular" height={78} radius={18} />
                 <Skeleton variant="rectangular" height={240} radius={20} />
+            </div>
+        );
+    }
+
+    if (groupsError && groups.length === 0 && !personal) {
+        const copy = getNetworkErrorCopy(groupsError);
+        return (
+            <div className={styles.composer} style={{ paddingTop: 24 }}>
+                <ErrorState variant={groupsError} title={copy.title} message={copy.message} onRetry={() => { setLoadingGroups(true); setGroupsTry((tries) => tries + 1); }} />
             </div>
         );
     }
@@ -1082,7 +1109,17 @@ function QuickAddContent() {
             )}
 
             {/* ── Split ── */}
-            {members.length > 1 && !personal && (
+            {membersError && loadedGroupId !== selectedGroupId && !personal && (
+                <section className={styles.card} data-glass="reg" aria-label="Split">
+                    <Notice tone="warning">
+                        Couldn’t load the people in this group. {membersError}
+                    </Notice>
+                    <Button variant="secondary" size="sm" style={{ alignSelf: 'center', marginTop: 12 }} onClick={() => { setMembersError(null); setMembersTry((tries) => tries + 1); }}>
+                        Load them again
+                    </Button>
+                </section>
+            )}
+            {members.length > 1 && !personal && !(membersError && loadedGroupId !== selectedGroupId) && (
                 <section className={styles.card} data-glass="reg" aria-label="Split">
                     <div className={styles.cardHead}>
                         <span className={styles.cardTitle}>{splitType === 'amounts' ? 'Who’s in' : 'Split between'}</span>

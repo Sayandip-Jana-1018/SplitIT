@@ -14,6 +14,8 @@ import styles from '@/components/auth/auth.module.css';
 import { PASSWORD_MIN_CHARS, passwordProblem } from '@/lib/password';
 import { authHref } from '@/lib/returnTo';
 import { cn } from '@/lib/utils';
+import { EMAIL_LIMIT_MS, inTime, webFetch } from '@/lib/webFetch';
+import { failureText } from '@/lib/networkErrors';
 
 export default function RegisterPage() {
     return (
@@ -49,7 +51,8 @@ function RegisterForm() {
         setLoading(true);
         setError('');
         try {
-            const res = await fetch('/api/register', {
+            const res = await webFetch('/api/register', {
+                timeoutMs: EMAIL_LIMIT_MS,
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ name: name.trim(), email: email.trim(), password, invite: callbackUrl }),
@@ -68,10 +71,10 @@ function RegisterForm() {
                 return;
             }
 
-            const result = await signIn('credentials', { email: email.trim(), password, redirect: false });
+            const result = await inTime(signIn('credentials', { email: email.trim(), password, redirect: false })).catch(() => null);
             router.replace(!result || result.error ? loginHref : callbackUrl);
-        } catch {
-            setError('Something went wrong. Please try again.');
+        } catch (error) {
+            setError(failureText(error));
             setLoading(false);
         }
     };
@@ -81,15 +84,16 @@ function RegisterForm() {
         setLoading(true);
         setError('');
         try {
-            const res = await fetch('/api/auth/resend-verification', {
+            const res = await webFetch('/api/auth/resend-verification', {
+                timeoutMs: EMAIL_LIMIT_MS,
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ email: sentTo, invite: callbackUrl }),
             });
             if (res.ok) setResent(true);
             else setError(apiErrorMessage(await res.json().catch(() => null), 'We couldn’t send the link. Please try again.'));
-        } catch {
-            setError('Network error. Please try again.');
+        } catch (error) {
+            setError(failureText(error));
         } finally {
             setLoading(false);
         }

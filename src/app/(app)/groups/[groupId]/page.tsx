@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useRef } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import useSWR from 'swr';
 import { AnimatePresence, motion } from 'framer-motion';
@@ -59,12 +59,13 @@ import { isFeatureEnabled } from '@/lib/featureFlags';
 import type { GroupBadges } from '@/lib/contract/v1';
 import { istDateKey } from '@/lib/indiaTime';
 import { joinPath } from '@/lib/joinLink';
-import { getNetworkErrorCopy, NetworkTaggedError, toNetworkTaggedError } from '@/lib/networkErrors';
-import { sessionEnded } from '@/lib/signOut';
+import { failureText, getNetworkErrorCopy, NetworkTaggedError, toNetworkTaggedError } from '@/lib/networkErrors';
 import { refreshMoneyData } from '@/lib/swr';
 import { cn, formatCurrency, formatDate, timeAgo } from '@/lib/utils';
 import styles from './groupDetail.module.css';
 import { whoPaid } from '@/lib/payers';
+import { attemptFor, type SaveAttempt } from '@/lib/idempotency';
+import { webFetch } from '@/lib/webFetch';
 
 interface ContactForInvite {
     id: string;
@@ -145,16 +146,7 @@ const firstName = (name?: string | null) => (name || 'Member').split(' ')[0];
 
 /** Resolves to null for 403/404 so the page can show a friendly "not found". */
 async function groupFetcher<T>(url: string): Promise<T | null> {
-    let response: Response;
-    try {
-        response = await fetch(url);
-    } catch (error) {
-        throw toNetworkTaggedError({ error });
-    }
-    if (response.status === 401) {
-        sessionEnded();
-        return null;
-    }
+    const response = await webFetch(url);
     if (response.status === 403 || response.status === 404) return null;
     if (!response.ok) throw toNetworkTaggedError({ response });
     return response.json() as Promise<T>;
@@ -172,6 +164,7 @@ export default function GroupDetailPage() {
     const [sheet, setSheet] = useState<'invite' | 'contacts' | 'trip' | 'delete' | 'byName' | 'friendLink' | null>(null);
     // A friend added by name, and the claim link to send them.
     const [friendName, setFriendName] = useState('');
+    const friendAttempt = useRef<SaveAttempt | null>(null);
     const [friendLink, setFriendLink] = useState<{ userId: string; name: string; url: string } | null>(null);
     const [friendBusy, setFriendBusy] = useState(false);
     const [memberToRemove, setMemberToRemove] = useState<MemberData | null>(null);
@@ -313,11 +306,7 @@ export default function GroupDetailPage() {
         const wasLive = Boolean(group.inviteCode);
         setRenewingLink(true);
         try {
-            const res = await fetch(`/api/groups/${group.id}/invite`, { method: 'POST' });
-            if (res.status === 401) {
-                sessionEnded();
-                return;
-            }
+            const res = await webFetch(`/api/groups/${group.id}/invite`, { method: 'POST' });
             const data = await res.json().catch(() => ({}));
             if (!res.ok) {
                 toast(data.error || 'Could not make a new link', 'error');
@@ -329,8 +318,8 @@ export default function GroupDetailPage() {
             );
             haptics.success();
             toast(wasLive ? 'New link ready. The old one no longer works.' : 'New link ready', 'success');
-        } catch {
-            toast('Network error', 'error');
+        } catch (error) {
+            toast(failureText(error), 'error');
         } finally {
             setRenewingLink(false);
         }
@@ -340,12 +329,13 @@ export default function GroupDetailPage() {
         setSheet('contacts');
         if (contacts) return;
         try {
-            const res = await fetch('/api/contacts');
-            const data: ContactForInvite[] = res.ok ? await res.json() : [];
+            const res = await webFetch('/api/contacts');
+            if (!res.ok) throw toNetworkTaggedError({ response: res });
+            const data: ContactForInvite[] = await res.json();
             setContacts(data.filter((contact) => contact.linkedUser));
-        } catch {
-            setContacts([]);
-            toast('Could not load your contacts', 'error');
+        } catch (error) {
+            setSheet(null);
+            toast(failureText(error), 'error');
         }
     };
 
@@ -353,17 +343,21 @@ export default function GroupDetailPage() {
     const addByName = async () => {
         if (!friendName.trim()) return;
         setFriendBusy(true);
+        friendAttempt.current = attemptFor(friendAttempt.current, friendName);
         try {
-            const res = await fetch(`/api/groups/${group.id}/placeholders`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: friendName }) });
+            const res = await webFetch(`/api/groups/${group.id}/placeholders`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: friendName, clientId: friendAttempt.current.key }) });
             const data = await res.json().catch(() => ({}));
             if (!res.ok) {
                 toast(data.error || 'Could not add them', 'error');
                 return;
             }
+            friendAttempt.current = null;
             setFriendName('');
             setFriendLink(data);
             setSheet('friendLink');
             await refreshGroup();
+        } catch (error) {
+            toast(failureText(error), 'error');
         } finally {
             setFriendBusy(false);
         }
@@ -373,7 +367,7 @@ export default function GroupDetailPage() {
     const showFriendLink = async (member: MemberData, renew = false) => {
         setFriendBusy(true);
         try {
-            const res = await fetch(`/api/groups/${group.id}/placeholders/${member.userId}/link`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ renew }) });
+            const res = await webFetch(`/api/groups/${group.id}/placeholders/${member.userId}/link`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ renew }) });
             const data = await res.json().catch(() => ({}));
             if (!res.ok) {
                 toast(data.error || 'Could not get their link', 'error');
@@ -382,6 +376,8 @@ export default function GroupDetailPage() {
             setFriendLink({ userId: member.userId, name: member.user.name || 'Your friend', url: data.url });
             setSheet('friendLink');
             if (renew) toast('New link made. The old one no longer works.', 'success');
+        } catch (error) {
+            toast(failureText(error), 'error');
         } finally {
             setFriendBusy(false);
         }
@@ -391,15 +387,15 @@ export default function GroupDetailPage() {
         if (!contact.linkedUser) return;
         setSendingInviteTo(contact.linkedUser.id);
         try {
-            const res = await fetch('/api/invitations', {
+            const res = await webFetch('/api/invitations', {
                 method: 'POST',
                 headers: JSON_HEADERS,
                 body: JSON.stringify({ groupId: group.id, inviteeId: contact.linkedUser.id }),
             });
             const data = await res.json().catch(() => ({}));
             toast(res.ok ? `Invite sent to ${firstName(contact.name)}` : data.error || 'Could not send the invite', res.ok ? 'success' : 'error');
-        } catch {
-            toast('Network error', 'error');
+        } catch (error) {
+            toast(failureText(error), 'error');
         } finally {
             setSendingInviteTo(null);
         }
@@ -409,7 +405,7 @@ export default function GroupDetailPage() {
         if (!tripTitle.trim()) return;
         setBusy(true);
         try {
-            const res = await fetch('/api/trips', {
+            const res = await webFetch('/api/trips', {
                 method: 'POST',
                 headers: JSON_HEADERS,
                 body: JSON.stringify({
@@ -429,8 +425,8 @@ export default function GroupDetailPage() {
             } else {
                 toast('Could not create the trip', 'error');
             }
-        } catch {
-            toast('Network error', 'error');
+        } catch (error) {
+            toast(failureText(error), 'error');
         } finally {
             setBusy(false);
         }
@@ -440,7 +436,7 @@ export default function GroupDetailPage() {
         if (!memberToRemove) return;
         setBusy(true);
         try {
-            const res = await fetch(`/api/groups/${groupId}/members`, {
+            const res = await webFetch(`/api/groups/${groupId}/members`, {
                 method: 'DELETE',
                 headers: JSON_HEADERS,
                 body: JSON.stringify({ userId: memberToRemove.userId }),
@@ -453,8 +449,8 @@ export default function GroupDetailPage() {
                 const data = await res.json().catch(() => ({}));
                 toast(data.error || 'Could not remove this member', 'error');
             }
-        } catch {
-            toast('Network error', 'error');
+        } catch (error) {
+            toast(failureText(error), 'error');
         } finally {
             setBusy(false);
         }
@@ -463,7 +459,7 @@ export default function GroupDetailPage() {
     const deleteGroup = async () => {
         setBusy(true);
         try {
-            const res = await fetch(`/api/groups/${groupId}`, { method: 'DELETE' });
+            const res = await webFetch(`/api/groups/${groupId}`, { method: 'DELETE' });
             if (res.ok) {
                 toast(`${group.name} was deleted`, 'success');
                 void refreshMoneyData();
@@ -472,8 +468,8 @@ export default function GroupDetailPage() {
                 const data = await res.json().catch(() => ({}));
                 toast(data.error || 'Could not delete the group', 'error');
             }
-        } catch {
-            toast('Network error', 'error');
+        } catch (error) {
+            toast(failureText(error), 'error');
         } finally {
             setBusy(false);
             setSheet(null);

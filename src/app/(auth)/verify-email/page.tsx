@@ -9,6 +9,7 @@ import { AuthCard, apiErrorMessage } from '@/components/auth/AuthKit';
 import { authHref, invitePath } from '@/lib/returnTo';
 import { cn } from '@/lib/utils';
 import styles from '@/components/auth/auth.module.css';
+import { webFetch } from '@/lib/webFetch';
 
 export default function VerifyEmailPage() {
     return (
@@ -33,7 +34,7 @@ function VerifyEmail() {
     useEffect(() => {
         if (!token || sent.current) return;
         sent.current = true;
-        fetch('/api/auth/verify-email', {
+        webFetch('/api/auth/verify-email', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ token }),

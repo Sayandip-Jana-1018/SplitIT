@@ -20,6 +20,8 @@ import { useDialogFocus } from '@/hooks/useDialogFocus';
 import { useIsClient } from '@/hooks/useMediaQuery';
 import { cn } from '@/lib/utils';
 import styles from './search.module.css';
+import { failureText } from '@/lib/networkErrors';
+import { fetcher } from '@/lib/swr';
 
 interface SearchGroup {
     id: string;
@@ -103,6 +105,7 @@ function SearchPalette({ onClose }: { onClose: () => void }) {
     const [query, setQuery] = useState('');
     const [results, setResults] = useState<SearchResults>(EMPTY_RESULTS);
     const [searching, setSearching] = useState(false);
+    const [failed, setFailed] = useState<string | null>(null);
     const [activeIndex, setActiveIndex] = useState(0);
     const inputRef = useRef<HTMLInputElement>(null);
     const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -125,11 +128,14 @@ function SearchPalette({ onClose }: { onClose: () => void }) {
         }
         setSearching(true);
         try {
-            const response = await fetch(`/api/search?q=${encodeURIComponent(trimmed)}`);
-            const data: SearchResults = response.ok ? await response.json() : EMPTY_RESULTS;
-            if (requestId === requestRef.current) setResults(data);
-        } catch {
-            if (requestId === requestRef.current) setResults(EMPTY_RESULTS);
+            const data = await fetcher<SearchResults>(`/api/search?q=${encodeURIComponent(trimmed)}`);
+            if (requestId !== requestRef.current) return;
+            setResults(data);
+            setFailed(null);
+        } catch (error) {
+            if (requestId !== requestRef.current) return;
+            setResults(EMPTY_RESULTS);
+            setFailed(failureText(error));
         } finally {
             if (requestId === requestRef.current) setSearching(false);
         }
@@ -230,10 +236,10 @@ function SearchPalette({ onClose }: { onClose: () => void }) {
 
                 <div className={styles.results}>
                     <span className="sr-only" role="status">
-                        {query.trim().length >= 2 && !searching && (items.length === 1 ? '1 result' : `${items.length || 'No'} results`)}
+                        {query.trim().length >= 2 && !searching && (failed ? `Couldn’t search. ${failed}` : items.length === 1 ? '1 result' : `${items.length || 'No'} results`)}
                     </span>
                     {showNoResults ? (
-                        <div className={styles.empty}>No results for “{query.trim()}”</div>
+                        <div className={styles.empty}>{failed ? `Couldn’t search. ${failed}` : `No results for “${query.trim()}”`}</div>
                     ) : (
                         items.map((item, index) => {
                             const header = item.section !== lastSection ? item.section : null;

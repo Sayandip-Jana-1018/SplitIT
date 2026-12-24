@@ -17,12 +17,15 @@ import { fetcher } from '@/lib/swr';
 import { cn, formatCurrency } from '@/lib/utils';
 import styles from './analytics.module.css';
 
+/** The numbers around a chart stand without it. */
+const ChartMissing = () => <p role="note" style={{ padding: 24, textAlign: 'center', fontSize: 13, color: 'var(--fg-tertiary)' }}>This chart didn’t load. Reload the page to see it.</p>;
+
 const MonthlyTrendChart = dynamic(
-    () => import('@/components/charts/SpendingCharts').then((mod) => mod.MonthlyTrendChart),
+    () => import('@/components/charts/SpendingCharts').then((mod) => mod.MonthlyTrendChart, () => ChartMissing),
     { ssr: false, loading: () => <div className={styles.chartFallback} /> }
 );
 const CategoryDonut = dynamic(
-    () => import('@/components/charts/SpendingCharts').then((mod) => mod.CategoryDonut),
+    () => import('@/components/charts/SpendingCharts').then((mod) => mod.CategoryDonut, () => ChartMissing),
     { ssr: false, loading: () => <div className={styles.donutFallback} /> }
 );
 

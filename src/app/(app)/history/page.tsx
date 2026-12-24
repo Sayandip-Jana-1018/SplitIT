@@ -12,6 +12,7 @@ import { getNetworkErrorCopy, NetworkTaggedError } from '@/lib/networkErrors';
 import { fetcher } from '@/lib/swr';
 import { formatCurrency } from '@/lib/utils';
 import styles from './history.module.css';
+import { webFetch } from '@/lib/webFetch';
 
 interface GroupSummary {
     id: string;
@@ -33,7 +34,7 @@ async function fetchPreviews(key: string): Promise<Record<string, JourneyPreview
     const ids = key.slice(PREVIEW_PREFIX.length).split(',').filter(Boolean);
     const results = await Promise.all(ids.map(async (id) => {
         try {
-            const response = await fetch(`/api/groups/${id}/balance-history?limit=1`);
+            const response = await webFetch(`/api/groups/${id}/balance-history?limit=1`);
             if (!response.ok) return null;
             const history = await response.json();
             const preview: JourneyPreview = {

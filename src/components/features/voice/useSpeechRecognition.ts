@@ -5,6 +5,8 @@ import { deduplicateTranscript } from '@/lib/deduplicateTranscript';
 import { getSpeechRecognition } from './speechEngine';
 import type { SpeechRecognitionInstance, SpeechRecognitionEvent, SpeechRecognitionErrorEvent } from './speechEngine';
 import type { VoiceState, VoiceParseResult } from './types';
+import { failureText, NetworkTaggedError } from '@/lib/networkErrors';
+import { webFetch } from '@/lib/webFetch';
 
 /**
  * useSpeechRecognition — Custom hook encapsulating the Web Speech API.
@@ -78,8 +80,9 @@ export function useSpeechRecognition({
         if (navigator.vibrate) navigator.vibrate([30, 50, 30]);
 
         try {
-            const res = await fetch('/api/ai/parse-voice', {
+            const res = await webFetch('/api/ai/parse-voice', {
                 method: 'POST',
+                timeoutMs: 45_000,
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ transcript, memberNames: memberNamesRef.current, groupName: groupNameRef.current }),
             });
@@ -91,9 +94,8 @@ export function useSpeechRecognition({
             syncState('result');
             if (navigator.vibrate) navigator.vibrate([50, 100, 50]);
         } catch (err) {
-            console.error('Parse error:', err);
             syncState('error');
-            onError('Could not understand the expense. Please try again.');
+            onError(err instanceof NetworkTaggedError ? failureText(err) : 'Could not understand the expense. Please try again.');
         } finally {
             processingRef.current = false;
         }

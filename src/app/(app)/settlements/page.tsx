@@ -37,7 +37,7 @@ import { useHaptics } from '@/hooks/useHaptics';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { usePerformanceMode } from '@/hooks/usePerformanceMode';
 import { isFeatureEnabled } from '@/lib/featureFlags';
-import { getNetworkErrorCopy, NetworkTaggedError } from '@/lib/networkErrors';
+import { failureText, getNetworkErrorCopy, NetworkTaggedError } from '@/lib/networkErrors';
 import { exportAsText, shareSettlement } from '@/lib/export';
 import { settlementMoment } from '@/lib/moments';
 import { refreshMoneyData } from '@/lib/swr';
@@ -49,6 +49,7 @@ import {
     isPendingSettlementStatus,
 } from '@/lib/settlementStatus';
 import styles from './settlements.module.css';
+import { webFetch } from '@/lib/webFetch';
 
 interface PersonRef {
     id: string;
@@ -209,8 +210,10 @@ export default function SettlementsPage() {
         try {
             const changed = await action();
             if (changed) await refresh();
-        } catch {
-            toast('Network error — please try again', 'error');
+        } catch (error) {
+            toast(failureText(error), 'error');
+            // It may have gone through with only its answer lost: show where the payment stands.
+            void refresh();
         } finally {
             setBusyId(null);
         }
@@ -223,7 +226,7 @@ export default function SettlementsPage() {
     };
 
     const createSettlement = async (item: TransferItem, method: string, asReceiver = false) => {
-        const res = await fetch('/api/settlements', {
+        const res = await webFetch('/api/settlements', {
             method: 'POST',
             headers: JSON_HEADERS,
             body: JSON.stringify({
@@ -258,7 +261,7 @@ export default function SettlementsPage() {
             settlementId = (await createSettlement(item, 'cash')) ?? undefined;
             if (!settlementId) return false;
         }
-        const res = await fetch(`/api/settlements/${settlementId}/confirm`, {
+        const res = await webFetch(`/api/settlements/${settlementId}/confirm`, {
             method: 'POST',
             headers: JSON_HEADERS,
             body: JSON.stringify({ action: 'paid', method: 'cash' }),
@@ -274,7 +277,7 @@ export default function SettlementsPage() {
     });
 
     const respondToPayment = (item: TransferItem, action: 'approve' | 'reject') => runAction(item, async () => {
-        const res = await fetch(`/api/settlements/${item.settlementId}/approve`, {
+        const res = await webFetch(`/api/settlements/${item.settlementId}/approve`, {
             method: 'POST',
             headers: JSON_HEADERS,
             body: JSON.stringify({ action }),
@@ -300,7 +303,7 @@ export default function SettlementsPage() {
             settlementId = (await createSettlement(item, 'cash', true)) ?? undefined;
             if (!settlementId) return false;
         }
-        const res = await fetch(`/api/settlements/${settlementId}/confirm-by-receiver`, {
+        const res = await webFetch(`/api/settlements/${settlementId}/confirm-by-receiver`, {
             method: 'POST',
             headers: JSON_HEADERS,
             body: JSON.stringify({ action: 'accept_cash' }),
@@ -316,7 +319,7 @@ export default function SettlementsPage() {
     });
 
     const declineRequest = (item: TransferItem) => runAction(item, async () => {
-        const res = await fetch(`/api/settlements/${item.settlementId}/confirm-by-receiver`, {
+        const res = await webFetch(`/api/settlements/${item.settlementId}/confirm-by-receiver`, {
             method: 'POST',
             headers: JSON_HEADERS,
             body: JSON.stringify({ action: 'reject' }),
@@ -333,7 +336,7 @@ export default function SettlementsPage() {
 
     const remind = (item: TransferItem) => runAction(item, async () => {
         haptics.light();
-        const res = await fetch('/api/notifications', {
+        const res = await webFetch('/api/notifications', {
             method: 'POST',
             headers: JSON_HEADERS,
             body: JSON.stringify({ userId: item.from.id, groupId: item.groupId }),

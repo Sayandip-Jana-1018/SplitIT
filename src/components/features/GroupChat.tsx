@@ -9,6 +9,11 @@ import {
 } from 'lucide-react';
 import { formatCurrency, timeAgo } from '@/lib/utils';
 import Avatar from '@/components/ui/Avatar';
+import { attemptFor, type SaveAttempt } from '@/lib/idempotency';
+import { failureText, toNetworkTaggedError } from '@/lib/networkErrors';
+import { webFetch } from '@/lib/webFetch';
+import Button from '@/components/ui/Button';
+import { useToast } from '@/components/ui/Toast';
 
 interface MessageData {
     id: string;
@@ -77,6 +82,9 @@ export default function GroupChat({ groupId, currentUserId, members, balances, o
     const [loading, setLoading] = useState(true);
     const [input, setInput] = useState('');
     const [sending, setSending] = useState(false);
+    const [loadFailed, setLoadFailed] = useState<string | null>(null);
+    const { toast } = useToast();
+    const sendAttempt = useRef<SaveAttempt | null>(null);
     const [showReminder, setShowReminder] = useState(false);
     const [sendingReminder, setSendingReminder] = useState<string | null>(null);
     const [inputFocused, setInputFocused] = useState(false);
@@ -94,9 +102,10 @@ export default function GroupChat({ groupId, currentUserId, members, balances, o
     const fetchMessages = useCallback(async (initial = false) => {
         try {
             const url = `/api/groups/${groupId}/messages?limit=50`;
-            const res = await fetch(url);
-            if (!res.ok) return;
+            const res = await webFetch(url);
+            if (!res.ok) throw toNetworkTaggedError({ response: res });
             const data = await res.json();
+            setLoadFailed(null);
 
             if (data.messages && data.messages.length > 0) {
                 const newLastId = data.messages[data.messages.length - 1]?.id;
@@ -113,7 +122,8 @@ export default function GroupChat({ groupId, currentUserId, members, balances, o
                 setMessages([]);
             }
         } catch (err) {
-            console.error('Failed to fetch messages:', err);
+            // One missed look while messages are on screen is no news; an empty chat has to say why.
+            setLoadFailed(failureText(err));
         } finally {
             if (initial) setLoading(false);
         }
@@ -129,18 +139,25 @@ export default function GroupChat({ groupId, currentUserId, members, balances, o
     const sendMessage = async (content: string, type = 'text', extra: Record<string, string> = {}) => {
         if (!content.trim()) return;
         setSending(true);
+        // Sent again after a lost answer, the same words are the same message.
+        sendAttempt.current = attemptFor(sendAttempt.current, { content, type, ...extra });
         try {
-            const res = await fetch(`/api/groups/${groupId}/messages`, {
+            const res = await webFetch(`/api/groups/${groupId}/messages`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ content, type, ...extra }),
+                body: JSON.stringify({ content, type, ...extra, clientId: sendAttempt.current.key }),
             });
-            if (res.ok) {
-                setInput('');
-                await fetchMessages(false);
+            if (!res.ok) {
+                const refused = await res.json().catch(() => null);
+                toast(res.status < 500 && typeof refused?.error === 'string' ? refused.error : 'That wasn’t sent. Try again in a moment.', 'error');
+                return;
             }
+            sendAttempt.current = null;
+            if (type === 'text') setInput('');
+            else toast('Reminder sent', 'success');
+            await fetchMessages(false);
         } catch (err) {
-            console.error('Failed to send message:', err);
+            toast(failureText(err), 'error');
         } finally {
             setSending(false);
         }
@@ -208,6 +225,12 @@ export default function GroupChat({ groupId, currentUserId, members, balances, o
                         <span style={{ fontSize: 13, color: 'var(--fg-tertiary)', fontWeight: 500 }}>
                             Loading conversation…
                         </span>
+                    </div>
+                ) : messages.length === 0 && loadFailed ? (
+                    <div role="alert" style={{ height: '100%', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 12, padding: '0 24px', textAlign: 'center' }}>
+                        <div style={{ fontSize: 15, fontWeight: 700, color: 'var(--fg-primary)' }}>Couldn’t load the chat</div>
+                        <div style={{ fontSize: 13, color: 'var(--fg-tertiary)', lineHeight: 1.5 }}>{loadFailed}</div>
+                        <Button variant="secondary" size="sm" onClick={() => { setLoading(true); void fetchMessages(true); }}>Try again</Button>
                     </div>
                 ) : messages.length === 0 ? (
                     <div style={{

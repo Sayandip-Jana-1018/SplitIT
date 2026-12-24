@@ -13,6 +13,7 @@ import {
     turnOnWebPush,
     webPushSupported,
 } from '@/lib/webPushClient';
+import { webFetch } from '@/lib/webFetch';
 
 type State =
     | { kind: 'loading' }
@@ -38,7 +39,7 @@ export function WebNotificationRows() {
 
     const read = useCallback(async () => {
         try {
-            const response = await fetch('/api/push/web');
+            const response = await webFetch('/api/push/web');
             const data = response.ok ? await response.json() as { enabled: boolean; publicKey: string | null } : null;
             if (!data?.enabled || !data.publicKey) return setState({ kind: 'hidden' });
             if (!webPushSupported()) return setState({ kind: apple && !standalone() ? 'install' : 'hidden' });

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type ChangeEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
 import { signOutAndForget } from '@/lib/signOut';
+import { useSignOut } from '@/hooks/useSignOut';
 import {
     AlertTriangle,
     AtSign,
@@ -13,7 +14,7 @@ import {
     Info,
     LogOut,
     MonitorSmartphone,
-    PencilLine,
+    PencilLine, RefreshCw,
     ShieldCheck,
     Smartphone,
     Sparkles,
@@ -34,6 +35,8 @@ import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { useMediaQuery } from '@/hooks/useMediaQuery';
 import { openAssistant, startTour } from '@/lib/uiEvents';
 import styles from './settings.module.css';
+import { webFetch } from '@/lib/webFetch';
+import { failureText } from '@/lib/networkErrors';
 
 interface BeforeInstallPromptEvent extends Event {
     prompt: () => Promise<void>;
@@ -52,8 +55,9 @@ function errorMessage(data: unknown, fallback: string) {
 
 export default function SettingsPage() {
     const router = useRouter();
-    const { user, loading, refresh } = useCurrentUser();
+    const { user, loading, failed, refresh } = useCurrentUser();
     const { toast } = useToast();
+    const signOut = useSignOut();
     const standalone = useMediaQuery('(display-mode: standalone)', false);
     const fileRef = useRef<HTMLInputElement>(null);
 
@@ -94,14 +98,19 @@ export default function SettingsPage() {
         : null;
 
     const openProfile = () => {
-        setForm({ name: user?.name || '', phone: user?.phone || '', upiId: user?.upiId || '' });
+        // Never a form of blanks for a profile that couldn't be read: saving it would wipe the real one.
+        if (!user) {
+            void refresh();
+            return;
+        }
+        setForm({ name: user.name || '', phone: user.phone || '', upiId: user.upiId || '' });
         setSheet('profile');
     };
 
     const saveProfile = async () => {
         setSaving(true);
         try {
-            const res = await fetch('/api/me', {
+            const res = await webFetch('/api/me', {
                 method: 'PATCH',
                 headers: JSON_HEADERS,
                 body: JSON.stringify({ name: form.name.trim(), phone: form.phone.trim(), upiId: upiValue }),
@@ -113,8 +122,8 @@ export default function SettingsPage() {
             } else {
                 toast(errorMessage(await res.json().catch(() => null), 'Could not update your profile'), 'error');
             }
-        } catch {
-            toast('Network error — try again', 'error');
+        } catch (error) {
+            toast(failureText(error), 'error');
         } finally {
             setSaving(false);
         }
@@ -137,15 +146,15 @@ export default function SettingsPage() {
         try {
             const body = new FormData();
             body.append('file', file);
-            const res = await fetch('/api/me/avatar', { method: 'POST', body });
+            const res = await webFetch('/api/me/avatar', { method: 'POST', body, timeoutMs: 60_000 });
             if (res.ok) {
                 toast('Photo updated', 'success');
                 await refresh();
             } else {
                 toast(errorMessage(await res.json().catch(() => null), 'Upload failed'), 'error');
             }
-        } catch {
-            toast('Network error — try again', 'error');
+        } catch (error) {
+            toast(failureText(error), 'error');
         } finally {
             setUploading(false);
         }
@@ -154,7 +163,7 @@ export default function SettingsPage() {
     const exportData = async () => {
         setExporting(true);
         try {
-            const res = await fetch('/api/me/export');
+            const res = await webFetch('/api/me/export', { timeoutMs: 60_000 });
             if (!res.ok) {
                 toast('Could not export your data', 'error');
                 return;
@@ -168,8 +177,8 @@ export default function SettingsPage() {
             link.click();
             URL.revokeObjectURL(url);
             toast('Your data is downloading', 'success');
-        } catch {
-            toast('Network error — try again', 'error');
+        } catch (error) {
+            toast(failureText(error), 'error');
         } finally {
             setExporting(false);
         }
@@ -194,7 +203,7 @@ export default function SettingsPage() {
     const deleteAccount = async () => {
         setDeleting(true);
         try {
-            const res = await fetch('/api/me', { method: 'DELETE' });
+            const res = await webFetch('/api/me', { method: 'DELETE' });
             if (res.ok) {
                 toast('Your account was deleted', 'success');
                 await signOutAndForget('/login');
@@ -202,8 +211,8 @@ export default function SettingsPage() {
                 toast(errorMessage(await res.json().catch(() => null), 'Could not delete your account'), 'error');
                 setDeleting(false);
             }
-        } catch {
-            toast('Network error — try again', 'error');
+        } catch (error) {
+            toast(failureText(error), 'error');
             setDeleting(false);
         }
     };
@@ -211,7 +220,7 @@ export default function SettingsPage() {
     const signOutEverywhere = async () => {
         setEndingSessions(true);
         try {
-            const res = await fetch('/api/me/sessions', { method: 'DELETE' });
+            const res = await webFetch('/api/me/sessions', { method: 'DELETE' });
             if (res.ok) {
                 toast('Signed out of every device', 'success');
                 await signOutAndForget('/login');
@@ -219,19 +228,9 @@ export default function SettingsPage() {
                 toast(errorMessage(await res.json().catch(() => null), 'Could not sign out of your other devices'), 'error');
                 setEndingSessions(false);
             }
-        } catch {
-            toast('Network error — try again', 'error');
+        } catch (error) {
+            toast(failureText(error), 'error');
             setEndingSessions(false);
-        }
-    };
-
-    const handleSignOut = async () => {
-        try {
-            await signOutAndForget('/login');
-        } catch {
-            // A full reload on purpose: it drops everything the failed sign-out left in memory.
-            // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-            window.location.href = '/login';
         }
     };
 
@@ -252,6 +251,14 @@ export default function SettingsPage() {
                                 <span className={styles.skeletonLine} style={{ width: 150, height: 20 }} />
                                 <span className={styles.skeletonLine} style={{ width: 200 }} />
                             </div>
+                        ) : failed ? (
+                            <>
+                                <h2 className={styles.name}>Couldn’t load your profile</h2>
+                                <p className={styles.email} role="alert">Check your connection and try again.</p>
+                                <Button variant="secondary" size="sm" className={styles.editButton} leftIcon={<RefreshCw size={15} />} onClick={() => void refresh()}>
+                                    Try again
+                                </Button>
+                            </>
                         ) : (
                             <>
                                 <div className={styles.avatarWrap}>
@@ -306,17 +313,17 @@ export default function SettingsPage() {
                             <ListGroup>
                                 <ListRow
                                     onClick={openProfile}
-                                    leading={<IconTile tone={user?.upiId ? 'success' : 'warning'}><Wallet size={18} /></IconTile>}
+                                    leading={<IconTile tone={!user ? 'neutral' : user.upiId ? 'success' : 'warning'}><Wallet size={18} /></IconTile>}
                                     title="UPI ID"
-                                    subtitle={user?.upiId || 'Add yours to get paid in one tap'}
-                                    trailing={user?.upiId ? undefined : <Tag tone="warning">Add</Tag>}
+                                    subtitle={user ? user.upiId || 'Add yours to get paid in one tap' : failed ? 'Couldn’t load it. Tap to try again' : 'Loading…'}
+                                    trailing={!user || user.upiId ? undefined : <Tag tone="warning">Add</Tag>}
                                     chevron
                                 />
                                 <ListRow
                                     onClick={openProfile}
                                     leading={<IconTile tone="neutral"><Smartphone size={18} /></IconTile>}
                                     title="Phone"
-                                    subtitle={user?.phone || 'Not added'}
+                                    subtitle={user ? user.phone || 'Not added' : failed ? 'Couldn’t load it. Tap to try again' : 'Loading…'}
                                     chevron
                                 />
                             </ListGroup>
@@ -427,7 +434,7 @@ export default function SettingsPage() {
                 </div>
 
                 <StaggerItem className={styles.signOutArea}>
-                    <motion.button type="button" whileTap={{ scale: 0.98 }} className={styles.signOut} data-glass="thin" onClick={handleSignOut}>
+                    <motion.button type="button" whileTap={{ scale: 0.98 }} className={styles.signOut} data-glass="thin" onClick={signOut}>
                         <LogOut size={17} />
                         Sign out
                     </motion.button>

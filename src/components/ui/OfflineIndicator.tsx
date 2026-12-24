@@ -91,7 +91,7 @@ export default function OfflineIndicator() {
         <AnimatePresence>
             {!isOnline && (
                 <StatusPill key="offline" tone="offline" icon={<WifiOff size={15} />}>
-                    You&apos;re offline — changes sync when you reconnect
+                    You&apos;re offline. Reconnect to save anything new
                 </StatusPill>
             )}
             {isOnline && showReconnected && (

@@ -21,11 +21,12 @@ import { wearFinish } from '@/lib/coinFinish';
 import type { Habits, HabitsChange, Progress } from '@/lib/contract/v1';
 import { FINISHES, finishOf, type FinishId } from '@/lib/finishes';
 import { awardLine, dueLine, HABIT_KINDS, HABIT_NOTES, HABIT_RULES, plusPoints, streakLine, streakTitle } from '@/lib/habits';
-import { getNetworkErrorCopy, NetworkTaggedError } from '@/lib/networkErrors';
+import { failureText, getNetworkErrorCopy, NetworkTaggedError } from '@/lib/networkErrors';
 import { badgeLine, badgesEarned, finishOpen, levelLine, levelShare, newFinish, QUEST_NOTE, questLine, questsTitle } from '@/lib/progress';
 import { fetcher } from '@/lib/swr';
 import { cn, formatCurrency } from '@/lib/utils';
 import styles from './habits.module.css';
+import { webFetch } from '@/lib/webFetch';
 
 const ICONS: Record<string, LucideIcon> = { quick: Zap, settled: ArrowRightLeft, friend: UserPlus, quest: ListChecks, receipt: ReceiptText, expense: Plus };
 const QUEST_ICONS: Record<string, LucideIcon> = { expenses: Plus, days: CalendarDays, receipts: ReceiptText, receiptDays: ReceiptText, weeks: ShieldCheck };
@@ -45,7 +46,7 @@ export default function ProgressPage() {
 
     const change: Change = async (body) => {
         try {
-            const res = await fetch('/api/habits', {
+            const res = await webFetch('/api/habits', {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify(body),
@@ -58,8 +59,8 @@ export default function ProgressPage() {
             await mutate(next, { revalidate: false });
             wearFinish(next.progress?.finish);
             return next;
-        } catch {
-            toast('Network error — please check your connection', 'error');
+        } catch (error) {
+            toast(failureText(error), 'error');
             return null;
         }
     };

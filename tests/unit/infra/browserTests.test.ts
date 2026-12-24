@@ -75,6 +75,7 @@ describe('the suite', () => {
             '08-appearance.spec.ts',
             '09-phone-layout.spec.ts',
             '10-accessibility.spec.ts',
+            '11-failures.spec.ts',
         ]);
     });
 });

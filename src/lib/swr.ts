@@ -1,28 +1,25 @@
 'use client';
 
 import { mutate } from 'swr';
-import { NetworkTaggedError, toNetworkTaggedError } from '@/lib/networkErrors';
-import { sessionEnded } from '@/lib/signOut';
+import { emitRestrictedNetworkSignal, NetworkTaggedError, toNetworkTaggedError } from '@/lib/networkErrors';
+import { webFetch } from '@/lib/webFetch';
 
 /**
- * Shared SWR fetcher: tags network failures so screens can render the right
- * error copy, and signs out to /login when the session has ended.
+ * Shared SWR fetcher: tags failures so screens can render the right error copy.
+ * An answer that isn't SplitIT's (a network's own page) is a failure too, never
+ * an empty list: "no expenses yet" must not stand in for "couldn't be read".
  */
 export async function fetcher<T = unknown>(url: string): Promise<T> {
-    let response: Response;
     try {
-        response = await fetch(url, { credentials: 'same-origin' });
+        const response = await webFetch(url);
+        if (!response.ok) throw toNetworkTaggedError({ response });
+        return await response.json().catch(() => {
+            throw new NetworkTaggedError('restricted');
+        }) as T;
     } catch (error) {
-        throw toNetworkTaggedError({ error });
+        if (error instanceof NetworkTaggedError && error.variant === 'restricted') emitRestrictedNetworkSignal();
+        throw error;
     }
-
-    if (response.status === 401) {
-        if (typeof window !== 'undefined') sessionEnded();
-        throw new NetworkTaggedError('default', 'Your session has expired.');
-    }
-
-    if (!response.ok) throw toNetworkTaggedError({ response });
-    return response.json() as Promise<T>;
 }
 
 const MONEY_KEY_PREFIXES = [

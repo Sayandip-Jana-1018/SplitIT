@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useMemo, useState } from 'react';
+import { Suspense, useMemo, useState, useRef } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import useSWR from 'swr';
@@ -33,9 +33,11 @@ import { useBalances } from '@/hooks/useBalances';
 import { useHaptics } from '@/hooks/useHaptics';
 import { joinPath, readJoinLink } from '@/lib/joinLink';
 import { fetcher, refreshMoneyData } from '@/lib/swr';
-import { getNetworkErrorCopy, NetworkTaggedError } from '@/lib/networkErrors';
+import { failureText, getNetworkErrorCopy, NetworkTaggedError } from '@/lib/networkErrors';
 import { cn, formatCurrency, timeAgo } from '@/lib/utils';
 import styles from './groups.module.css';
+import { attemptFor, type SaveAttempt } from '@/lib/idempotency';
+import { webFetch } from '@/lib/webFetch';
 
 const GROUP_EMOJIS = ['✈️', '🏖️', '🏔️', '🏠', '🍕', '🎉', '🚗', '🎮', '💼', '🎓', '🏋️', '🎵', '☕', '🛒', '⚽', '🎬'];
 
@@ -94,25 +96,30 @@ function GroupsContent() {
         if (searchParams.get('create') || searchParams.get('join')) router.replace('/groups');
     };
 
+    // The key the last try was sent with (lib/idempotency.ts): pressed again after a lost answer, no second group.
+    const createAttempt = useRef<SaveAttempt | null>(null);
     const handleCreate = async () => {
         if (!groupName.trim() || creating) return;
         setCreating(true);
+        const asked = { name: groupName.trim(), emoji: selectedEmoji };
+        createAttempt.current = attemptFor(createAttempt.current, asked);
         try {
-            const res = await fetch('/api/groups', {
+            const res = await webFetch('/api/groups', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ name: groupName.trim(), emoji: selectedEmoji }),
+                body: JSON.stringify({ ...asked, clientId: createAttempt.current.key }),
             });
             if (!res.ok) {
                 toast('Could not create the group — please try again', 'error');
                 return;
             }
             const group = await res.json();
+            createAttempt.current = null;
             haptics.success();
             setCreatedGroup({ id: group.id, inviteLink: `${window.location.origin}${joinPath(group.inviteCode, group.members?.[0]?.id)}` });
             await Promise.all([mutate(), refreshMoneyData()]);
-        } catch {
-            toast('Network error — please check your connection', 'error');
+        } catch (error) {
+            toast(failureText(error), 'error');
         } finally {
             setCreating(false);
         }
@@ -152,7 +159,7 @@ function GroupsContent() {
         if (!code || joining) return;
         setJoining(true);
         try {
-            const res = await fetch('/api/groups/join', {
+            const res = await webFetch('/api/groups/join', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ inviteCode: code, by }),
@@ -167,8 +174,8 @@ function GroupsContent() {
             } else {
                 toast(result.error || 'That invite link or code is not valid', 'error');
             }
-        } catch {
-            toast('Network error — please try again', 'error');
+        } catch (error) {
+            toast(failureText(error), 'error');
         } finally {
             setJoining(false);
         }

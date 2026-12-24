@@ -12,6 +12,8 @@ import { AuthCard, PasswordStrength, PasswordToggle, apiErrorMessage } from '@/c
 import { cn } from '@/lib/utils';
 import styles from '@/components/auth/auth.module.css';
 import { PASSWORD_MIN_CHARS, passwordProblem } from '@/lib/password';
+import { webFetch } from '@/lib/webFetch';
+import { failureText } from '@/lib/networkErrors';
 
 export default function ResetPasswordPage() {
     return (
@@ -48,7 +50,7 @@ function ResetPasswordForm() {
 
         setLoading(true);
         try {
-            const res = await fetch('/api/auth/reset-password', {
+            const res = await webFetch('/api/auth/reset-password', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ token, password }),
@@ -60,8 +62,8 @@ function ResetPasswordForm() {
             }
             setSuccess(true);
             window.setTimeout(() => router.push('/login'), 3000);
-        } catch {
-            setError('Network error. Please try again.');
+        } catch (error) {
+            setError(failureText(error));
         } finally {
             setLoading(false);
         }

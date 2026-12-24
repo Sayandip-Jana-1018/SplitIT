@@ -5,6 +5,9 @@ import { useEffect } from 'react';
 import { useParams } from 'next/navigation';
 import useSWR from 'swr';
 import { formatCurrency, formatDate } from '@/lib/utils';
+import Button from '@/components/ui/Button';
+import { failureText } from '@/lib/networkErrors';
+import { fetcher } from '@/lib/swr';
 
 interface PrintResponse {
     group: { id: string; name: string; emoji: string };
@@ -24,39 +27,43 @@ interface PrintResponse {
     }[];
 }
 
-const fetcher = async (url: string) => {
-    const response = await fetch(url);
-    if (!response.ok) {
-        throw new Error('Failed to load print report');
-    }
-    return response.json();
-};
-
 export default function GroupJourneyPrintPage() {
     const params = useParams();
     const groupId = params.groupId as string;
-    const { data } = useSWR<PrintResponse>(`/api/groups/${groupId}/balance-history?limit=200`, fetcher);
+    const { data, error, mutate } = useSWR<PrintResponse>(`/api/groups/${groupId}/balance-history?limit=200`, fetcher);
 
+    // Printed once there is a report to print, not after a fixed wait that a slow connection outlasts.
+    const ready = data !== undefined;
     useEffect(() => {
+        if (!ready) return;
         const timer = window.setTimeout(() => {
             window.print();
         }, 700);
 
         return () => window.clearTimeout(timer);
-    }, []);
+    }, [ready]);
 
     if (!data) {
         return (
             <div style={{
                 minHeight: '100vh',
                 display: 'flex',
+                flexDirection: 'column',
+                gap: 16,
+                textAlign: 'center',
                 alignItems: 'center',
                 justifyContent: 'center',
                 fontFamily: 'var(--font-display)',
                 background: '#fff',
                 color: '#111827',
+                padding: 24,
             }}>
-                Preparing your Balance Journey report...
+                {error ? (
+                    <>
+                        <span role="alert">Couldn’t load the report. {failureText(error)}</span>
+                        <Button variant="secondary" onClick={() => void mutate()}>Try again</Button>
+                    </>
+                ) : 'Preparing your Balance Journey report…'}
             </div>
         );
     }

@@ -21,6 +21,8 @@ import { useDialogFocus } from '@/hooks/useDialogFocus';
 import { useIsClient, useMediaQuery } from '@/hooks/useMediaQuery';
 import { cn } from '@/lib/utils';
 import styles from './assistant.module.css';
+import { failureText } from '@/lib/networkErrors';
+import { webFetch } from '@/lib/webFetch';
 
 interface ChatMsg {
     id: string;
@@ -113,8 +115,9 @@ export default function AIChatPanel({
         setLoading(true);
 
         try {
-            const response = await fetch('/api/ai/chat', {
+            const response = await webFetch('/api/ai/chat', {
                 method: 'POST',
+                timeoutMs: 45_000,
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ message: trimmed }),
             });
@@ -124,11 +127,11 @@ export default function AIChatPanel({
                 role: 'assistant',
                 content: data.reply || data.error || 'Something went wrong.',
             }]);
-        } catch {
+        } catch (error) {
             setMessages((previous) => [...previous, {
                 id: nextMessageId(),
                 role: 'assistant',
-                content: 'I could not reach the network. Please try again.',
+                content: failureText(error),
             }]);
         } finally {
             setLoading(false);

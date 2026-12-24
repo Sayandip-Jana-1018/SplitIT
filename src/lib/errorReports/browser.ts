@@ -1,4 +1,5 @@
 import { cleanMessage, cleanPath } from './clean';
+import { partMissing } from '@/lib/pageRecovery';
 
 /**
  * Tells SplitIT's own server when a page breaks, and the server passes it on to Sentry
@@ -22,12 +23,6 @@ const NOT_A_FAULT = [
     /^Error: Script error\.?$/,
     /ResizeObserver loop/,
 ];
-
-/**
- * A page left open while a new version went live asks for files that are gone, and error.tsx loads
- * the new version. Worth telling only when that didn't help, which is when a boundary reports it.
- */
-const OLD_VERSION = /ChunkLoadError|Loading chunk|Failed to load chunk|dynamically imported module|Importing a module script failed/i;
 
 export interface BrowserReport {
     name: string;
@@ -55,7 +50,9 @@ export function reportPageError(thrown: unknown, { handled = true, at = '' }: { 
         const { name, message, stack } = describe(thrown);
         const said = `${name}: ${message}`;
         if (NOT_A_FAULT.some((pattern) => pattern.test(said) || pattern.test(message))) return;
-        if (!handled && OLD_VERSION.test(said)) return;
+        // A page left open while a new version went live asks for files that are gone, and error.tsx loads
+        // the new version. Worth telling only when that didn't help, which is when a boundary reports it.
+        if (!handled && partMissing(said)) return;
         // React gives an error from the server a digest instead of its words; the server has reported it itself.
         if (thrown instanceof Error && 'digest' in thrown && thrown.digest) return;
 

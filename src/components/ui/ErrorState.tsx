@@ -8,7 +8,7 @@ interface ErrorStateProps {
     title?: string;
     message?: string;
     onRetry?: () => void;
-    variant?: 'default' | 'network' | 'restricted' | 'offline' | 'server' | 'empty';
+    variant?: 'default' | 'network' | 'restricted' | 'offline' | 'slow' | 'server' | 'empty';
 }
 
 export default function ErrorState({
@@ -17,7 +17,7 @@ export default function ErrorState({
     onRetry,
     variant = 'default',
 }: ErrorStateProps) {
-    const isNetwork = variant === 'network' || variant === 'restricted' || variant === 'offline';
+    const isNetwork = variant === 'network' || variant === 'restricted' || variant === 'offline' || variant === 'slow';
     const Icon = isNetwork ? WifiOff : variant === 'server' ? ServerCrash : AlertTriangle;
     const tone = isNetwork ? 'warning' : 'error';
 

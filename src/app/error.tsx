@@ -2,73 +2,81 @@
 
 import { useEffect, useState } from 'react';
 import { reportPageError } from '@/lib/errorReports/browser';
+import { breakageOf, OFFLINE_CACHE, type Breakage } from '@/lib/pageRecovery';
 
 /**
  * Root error boundary.
  *
- * A stale service-worker cache can hand the browser chunks from a previous
- * deploy, which React reports as a minified element/hydration error. When the
- * failure looks like that, we clear the caches and reload once — silently —
- * instead of showing the user a wall of text. Everything here is inline so the
- * screen still renders even when the app's own chunks are broken.
+ * After a deploy, or with a stale service-worker cache, the browser can miss a
+ * part of the page or hold a mix of two versions. When the failure looks like
+ * that, we clear the caches and reload once — silently — instead of showing the
+ * user a wall of text. With no connection there is nothing to reload from: the
+ * page says so, and loads again by itself when the connection is back
+ * (src/lib/pageRecovery.ts). Everything here is inline so the screen still
+ * renders even when the app's own chunks are broken.
  */
 
 const RELOAD_FLAG = 'splitit:self-heal';
-const STALE_BUILD = /ChunkLoadError|Loading chunk|Failed to fetch dynamically imported module|error #(130|418|421|422|423|425)/i;
 
-/** True once per session for errors that smell like a stale build. */
-function claimSelfHeal(error: Error & { digest?: string }) {
-    if (!STALE_BUILD.test(`${error.name} ${error.message} ${error.digest ?? ''}`)) return false;
+/** What to do about `error`; loading a new version is tried once per session. */
+function whatHappened(error: Error & { digest?: string }): Breakage {
+    let reloadedAlready = true;
     try {
-        if (sessionStorage.getItem(RELOAD_FLAG)) return false;
-        sessionStorage.setItem(RELOAD_FLAG, '1');
-    } catch {
-        return false;
-    }
-    return true;
+        reloadedAlready = sessionStorage.getItem(RELOAD_FLAG) !== null;
+    } catch { /* storage blocked: never reload by ourselves, it could go on for ever */ }
+    return breakageOf(error, { online: navigator.onLine, reloadedAlready });
 }
 
 async function dropCachesAndReload() {
     try {
+        sessionStorage.setItem(RELOAD_FLAG, '1');
         const registrations = (await navigator.serviceWorker?.getRegistrations?.()) ?? [];
         await Promise.all(registrations.map((registration) => registration.update().catch(() => undefined)));
         if (typeof caches !== 'undefined') {
-            const keys = await caches.keys();
+            const keys = (await caches.keys()).filter((key) => key !== OFFLINE_CACHE);
             await Promise.all(keys.map((key) => caches.delete(key)));
         }
     } catch { /* best effort */ }
     window.location.reload();
 }
 
+const WORDS: Record<Breakage, { glyph: string; title: string; text: string }> = {
+    new_version: { glyph: '↻', title: 'Updating SplitIT…', text: 'A newer version is available. Loading it now.' },
+    no_connection: { glyph: '⚠', title: 'This screen couldn’t load', text: 'Part of it didn’t arrive. Check your connection and try again — your data is safe.' },
+    broken: { glyph: '⚠', title: 'Something went wrong', text: 'That screen hit an unexpected error. Try again — your data is safe.' },
+};
+
 export default function AppError({ error, reset }: { error: Error & { digest?: string }; reset: () => void }) {
-    const [healing] = useState(() => claimSelfHeal(error));
+    const [breakage] = useState(() => whatHappened(error));
+    const healing = breakage === 'new_version';
+    const words = WORDS[breakage];
 
     useEffect(() => {
         console.error(error);
-        // While it is loading the new version there is nothing to tell anyone.
-        if (!healing) reportPageError(error);
-    }, [error, healing]);
+        // Loading a new version, or being offline, is no fault to report; a part still missing after that is.
+        if (breakage !== 'new_version' && navigator.onLine) reportPageError(error);
+    }, [error, breakage]);
 
     useEffect(() => {
-        if (!healing) return;
-        void dropCachesAndReload();
-    }, [healing]);
+        if (breakage === 'new_version') void dropCachesAndReload();
+        if (breakage !== 'no_connection') return;
+        const again = () => window.location.reload();
+        window.addEventListener('online', again);
+        return () => window.removeEventListener('online', again);
+    }, [breakage]);
 
     return (
         <div style={shell}>
             <div style={card}>
                 <div style={{ ...glyph, animation: healing ? 'splitit-spin 1s linear infinite' : undefined }}>
-                    {healing ? '↻' : '⚠'}
+                    {words.glyph}
                 </div>
-                <h1 style={title}>{healing ? 'Updating SplitIT…' : 'Something went wrong'}</h1>
-                <p style={text}>
-                    {healing
-                        ? 'A newer version is available. Loading it now.'
-                        : 'That screen hit an unexpected error. Try again — your data is safe.'}
-                </p>
+                <h1 style={title}>{words.title}</h1>
+                <p style={text}>{words.text}</p>
                 {!healing && (
                     <div style={row}>
-                        <button type="button" style={primary} onClick={reset}>Try again</button>
+                        {/* A missing part is asked for again only by loading the page afresh. */}
+                        <button type="button" style={primary} onClick={breakage === 'no_connection' ? () => window.location.reload() : reset}>Try again</button>
                         {/* A full reload on purpose: a crashed or outdated client recovers only by loading afresh. */}
                         {/* eslint-disable-next-line @next/next/no-location-assign-relative-destination */}
                         <button type="button" style={ghost} onClick={() => { window.location.href = '/dashboard'; }}>Go home</button>

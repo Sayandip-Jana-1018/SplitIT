@@ -29,11 +29,12 @@ import { Amount, Chip, ChipRow, ListGroup, ListRow, Notice, Segmented, Stagger, 
 import { useToast } from '@/components/ui/Toast';
 import { useCurrentUser } from '@/hooks/useCurrentUser';
 import { fetcher, refreshMoneyData } from '@/lib/swr';
-import { getNetworkErrorCopy, NetworkTaggedError } from '@/lib/networkErrors';
+import { failureText, getNetworkErrorCopy, NetworkTaggedError } from '@/lib/networkErrors';
 import { cn, formatCurrency, formatDate } from '@/lib/utils';
 import { equalSharesById } from '@/lib/splits';
 import styles from './transactions.module.css';
 import { whoPaid } from '@/lib/payers';
+import { webFetch } from '@/lib/webFetch';
 
 interface GroupMemberRef {
     userId: string;
@@ -459,7 +460,7 @@ function ExpenseSheetBody({
         }
         setBusy(true);
         try {
-            const res = await fetch(`/api/transactions/${txn.id}`, {
+            const res = await webFetch(`/api/transactions/${txn.id}`, {
                 method: 'PUT',
                 headers: { 'Content-Type': 'application/json' },
                 // Only what changed, and the version being edited: if someone
@@ -478,8 +479,8 @@ function ExpenseSheetBody({
                 const err = await res.json().catch(() => ({}));
                 toast(err.error || 'Could not update this expense', 'error');
             }
-        } catch {
-            toast('Network error — please try again', 'error');
+        } catch (error) {
+            toast(failureText(error), 'error');
         } finally {
             setBusy(false);
         }
@@ -488,7 +489,7 @@ function ExpenseSheetBody({
     const remove = async () => {
         setBusy(true);
         try {
-            const res = await fetch(`/api/transactions/${txn.id}`, { method: 'DELETE' });
+            const res = await webFetch(`/api/transactions/${txn.id}`, { method: 'DELETE' });
             if (res.ok) {
                 toast('Expense deleted', 'success');
                 onClose();
@@ -497,8 +498,8 @@ function ExpenseSheetBody({
                 const err = await res.json().catch(() => ({}));
                 toast(err.error || 'Could not delete this expense', 'error');
             }
-        } catch {
-            toast('Network error — please try again', 'error');
+        } catch (error) {
+            toast(failureText(error), 'error');
         } finally {
             setBusy(false);
         }

@@ -13,6 +13,7 @@ import { MIN_AGE } from '@/lib/legal';
 import { HOME_PATH, returnPath } from '@/lib/returnTo';
 import { cn } from '@/lib/utils';
 import styles from './auth.module.css';
+import { webFetch } from '@/lib/webFetch';
 
 /* ── Helpers ─────────────────────────────────────────────── */
 
@@ -166,7 +167,7 @@ const PROVIDER_ICONS: Record<string, ReactNode> = {
 };
 
 async function providersFetcher(url: string): Promise<Record<string, ProviderInfo>> {
-    const response = await fetch(url);
+    const response = await webFetch(url);
     return response.ok ? response.json() : {};
 }
 

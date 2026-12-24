@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { wearFinish } from '@/lib/coinFinish';
+import { webFetch } from '@/lib/webFetch';
 
 interface CurrentUser {
     id: string;
@@ -21,7 +22,7 @@ let fetchPromise: Promise<CurrentUser | null> | null = null;
 
 async function fetchUser(): Promise<CurrentUser | null> {
     try {
-        const res = await fetch('/api/me');
+        const res = await webFetch('/api/me');
         if (!res.ok) {
             fetchPromise = null; // Allow retry on next mount
             return null;
@@ -38,6 +39,7 @@ async function fetchUser(): Promise<CurrentUser | null> {
 /**
  * Hook to get the current authenticated user.
  * Caches the result in-memory so it's only fetched once per page session.
+ * `failed`: it couldn't be loaded, which is not the same as a profile with nothing in it.
  */
 export function useCurrentUser() {
     const [user, setUser] = useState<CurrentUser | null>(cachedUser);
@@ -74,5 +76,5 @@ export function useCurrentUser() {
         setLoading(false);
     };
 
-    return { user, loading, refresh };
+    return { user, loading, failed: !loading && user === null, refresh };
 }
