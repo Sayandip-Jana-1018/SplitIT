@@ -602,6 +602,18 @@ The phone already keeps every group whole (people, expenses, settlements), so li
     - **A real bug, found this way:** the phone's voice sheet opened almost zero wide above the screen, so the microphone on New expense seemed to do nothing. It's a full sheet again, and waits for you to press start when a screen reader is on.
     - **Kept by tests:** `tests/e2e/10-accessibility.spec.ts` checks 23 pages in light and dark with axe, the panels and the fields; `tests/unit/mobileTokens.test.ts` measures the app's words in every colour.
     - Not tried: TalkBack on a real Android phone, VoiceOver on your iPhone, and recording by voice on a phone. The home-screen widget's own text wasn't changed.
+6. **Failure drills. Built 24 December** (no database change; over the air, the app's native parts are unchanged). Each failure was caused on purpose, on made-up data, and what broke was fixed:
+    - **An answer that gets lost no longer means a second copy.** The server could save something while its answer never arrived; sending it again then added it twice. Every expense, payment, chat message, new group and friend added by name now carries a key made on the phone or the page, and the server gives back the one it already has. Older app versions, which send no key, work as before.
+    - **The app killed while sending:** what was waiting is still there when it opens again and is sent once. Signing out with something unsent says how much would be lost.
+    - **An ended session:** the website goes to sign-in, and from there back to the same page. On the phone, a lost answer while the session is being renewed no longer signs you out.
+    - **A Wi-Fi's own sign-in page** answers everything with a web page and calls it a success. Both now say the network is in the way: the website used to show "No groups yet" or an empty profile, and on the phone your changes wait until it's gone.
+    - **A slow or silent network:** the website used to wait for ever. It now stops after 20 seconds (longer for a scan, the assistant and email) and offers to try again. A chat message that couldn't be sent stays in the box.
+    - **The database down or silent:** a request gets its answer within about 10 seconds instead of hanging, and the site works again within 9 seconds of the database coming back. Pages still open and say what's wrong.
+    - **Redis down:** the site carries on, a third of a second slower at most, and still limits requests from memory.
+    - **A part of a page that couldn't be downloaded** (the bell, search, the assistant, a chart) is left out, instead of replacing the whole page with "Something went wrong". Being offline is no longer called "a newer version is available".
+    - **Signing out with no connection** says you're still signed in, instead of looking as if it had worked.
+    - **Kept by tests:** `tests/database/failureDrills.test.ts` runs the app's own client and outbox against the server's own routes through a network that fails in six ways; `tests/e2e/11-failures.spec.ts` does it in a browser; `tests/unit/webFetch.test.ts` refuses a page that asks the server without a time limit.
+    - Not tried: any of it on a real phone, or against the live database. The Android app wasn't killed by hand; the drill rebuilds the app from what it had saved.
 
 **Fixed between steps 2 and 3, 20 December,** after a bill failed to scan in a restaurant and the website kept distorting on an iPhone (no database change; over the air):
 
@@ -615,7 +627,7 @@ The phone already keeps every group whole (people, expenses, settlements), so li
 - **Security:** OWASP's mobile checklist as the review guide, token handling, dependency and secret scans.
 - **Privacy:** what's left is under step 2 above: retention, a notice to existing accounts and consent records, for India's DPDP rules, whose main duties start on 13 May 2027.
 - **Accessibility:** done in step 5, except trying TalkBack and VoiceOver on real phones.
-- **Failure drills:** no network, server down, slow network, expired session, app killed mid-sync.
+- **Failure drills:** done in step 6, except on a real phone.
 - **Moved here from the loose ends:** the APK's size (done in step 3: 36.6 MB), and error tracking for the website (done in step 4).
 - **Also:** English text finalised for translation.
 - **Exit test:** written reports with no high issues open; two weeks of real use with at least 99.5% crash-free sessions; memory under Play's lines.
